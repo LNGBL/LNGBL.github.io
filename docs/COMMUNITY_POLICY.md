@@ -36,8 +36,8 @@ Moderators must evaluate meaning and context, not isolated keywords. Political w
 
 - No harassment, threats, hate, impersonation, spam, doxxing or sharing another person's private information.
 - Respect blocks and message-request boundaries.
-- Direct messages are private to their participants and subject to safety reporting.
-- Voice rooms must be hosted and moderated. Unrestricted random voice matching and unsupervised adult/minor one-to-one voice sessions are not part of the initial release.
+- Direct messages and voice rooms are not available in the first public MVP. If introduced later, they must pass a separate privacy, age-appropriateness and moderation review.
+- Do not use external contact details to move conversations off-platform or bypass moderation.
 - Members should not post personal contact details or exact location.
 
 ## Acceptance and policy versioning
