@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const page = read('../social.html');
@@ -55,4 +56,21 @@ test('reports require acceptance and never automatically punish users', () => {
 test('direct messages and voice rooms are explicitly deferred from this MVP', () => {
   assert.match(page, /no direct messages or voice rooms/i);
   assert.doesNotMatch(page, /id="messages"|id="rooms"/);
+});
+
+test('community app JavaScript parses under the project Node runtime', () => {
+  const result = spawnSync(process.execPath, ['--check', new URL('../assets/js/community-app.js', import.meta.url).pathname], { encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+});
+
+test('account, policy, report and moderation dialogs are wired in the page', () => {
+  for (const id of ['accountButton','authDialog','authForm','rulesDialog','rulesForm','profileDialog','profileForm','reportDialog','reportForm','moderationPanel','moderationQueue']) {
+    assert.match(page, new RegExp('id="' + id + '"'));
+  }
+  assert.match(page, /type="module" src="assets\/js\/community-app\.js"/);
+});
+
+test('browser code never trusts user-editable metadata for moderator access', () => {
+  assert.match(app, /app_metadata\?\.role/);
+  assert.doesNotMatch(app, /user_metadata\?\.role/);
 });
