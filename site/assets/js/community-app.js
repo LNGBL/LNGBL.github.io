@@ -704,6 +704,7 @@ document.querySelectorAll('[data-network-link]').forEach(link=>link.addEventList
 }));
 $('privacySettingsLink').addEventListener('click',()=>{if(currentUser)openProfileEditor();else openAuth('login');});
 $('editProfileButton').addEventListener('click', () => openProfileEditor());
+$('closeProfileDialog').addEventListener('click', () => profileDialog.close());
 $('accountButton').addEventListener('click', () => { if (!currentUser) openAuth('signup'); else openProfileEditor(); });
 $('signOutButton').addEventListener('click', async () => {
   const { error } = await supabase.auth.signOut();
