@@ -101,9 +101,9 @@ test('follow graph and Close Friends have distinct row-level privacy', () => {
   assert.match(socialGraphMigration, /close friends list is private to its owner/);
   assert.match(app, /toggleFollow/);
   assert.match(app, /toggleCloseFriend/);
-  assert.match(app, /data-network="followers"/);
-  assert.match(app, /data-network="following"/);
-  assert.match(app, /data-network="close"/);
+  assert.match(page, /data-network="followers"/);
+  assert.match(page, /data-network="following"/);
+  assert.match(page, /data-network="close"/);
 });
 test('moderator authority includes the trusted server-side platform admin registry', () => {
   assert.match(socialGraphMigration, /public\.platform_admins/);
