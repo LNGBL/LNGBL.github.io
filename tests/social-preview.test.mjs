@@ -5,6 +5,7 @@ import { spawnSync } from 'node:child_process';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const page = read('../social.html');
+const homepage = read('../index.html');
 const app = read('../assets/js/community-app.js');
 const coreMigration = read('../supabase/migrations/20261210230000_langblue_community_mvp_core.sql');
 const reportMigration = read('../supabase/migrations/20261210231500_community_reports_require_policy_acceptance.sql');
@@ -110,4 +111,9 @@ test('moderator authority includes the trusted server-side platform admin regist
   assert.match(socialGraphMigration, /auth\.jwt\(\)->'app_metadata'->>'role'/);
   assert.match(socialGraphMigration, /security definer/);
   assert.doesNotMatch(socialGraphMigration, /raw_user_meta_data|user_metadata/);
+});
+
+test('root homepage opens the new community platform', () => {
+  assert.match(homepage, /url=\/social\.html/);
+  assert.match(homepage, /location\.replace\('\/social\.html'\)/);
 });
