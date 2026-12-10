@@ -183,7 +183,13 @@ async function loadFeed() {
       report.dataset.action = 'report';
       report.dataset.postId = post.id;
       report.textContent = '⚑ Report';
-      actions.append(report);
+      const block = document.createElement('button');
+      block.type = 'button';
+      block.className = 'action-button';
+      block.dataset.action = 'block';
+      block.dataset.userId = post.author_id;
+      block.textContent = '⊘ Block author';
+      actions.append(report, block);
       article.append(actions);
     }
     postList.append(article);
@@ -332,11 +338,29 @@ $('composer').addEventListener('submit', async (event) => {
 $('postText').addEventListener('input', () => {
   $('counter').textContent = postText.value.length + ' / 1200';
 });
-postList.addEventListener('click', (event) => {
-  const button = event.target.closest('[data-action="report"]');
+postList.addEventListener('click', async (event) => {
+  const button = event.target.closest('[data-action]');
   if (!button) return;
-  activeReportPost = button.dataset.postId;
-  reportDialog.showModal();
+  if (button.dataset.action === 'report') {
+    activeReportPost = button.dataset.postId;
+    reportDialog.showModal();
+    return;
+  }
+  if (button.dataset.action === 'block') {
+    if (!currentUser) { openAuth('signup'); return; }
+    const blockedId = button.dataset.userId;
+    if (!blockedId || blockedId === currentUser.id) return;
+    const { error } = await supabase.from('community_blocks').insert({
+      blocker_id: currentUser.id, blocked_id: blockedId
+    });
+    if (error) {
+      if (String(error.message).toLowerCase().includes('duplicate')) notify('This member is already blocked.');
+      else showError(error);
+      return;
+    }
+    notify('Member blocked. Their posts will no longer appear in your feed.');
+    await loadFeed();
+  }
 });
 $('reportForm').addEventListener('submit', async (event) => {
   if (event.submitter?.value !== 'report') return;
