@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#17251f">
-  <meta name="description" content="LangBlue — a conversation-first community for English and Persian.">
+  <meta name="description" content="LangBlue — a moderated English and Persian conversation community.">
   <title>LangBlue — Conversation, not noise</title>
   <link rel="stylesheet" href="assets/css/social-platform.css">
 </head>
@@ -12,7 +12,7 @@
   <header class="topbar">
     <a class="brand" href="social.html" aria-label="LangBlue home"><span class="brand-mark">L</span><span>LangBlue</span></a>
     <div class="topbar-note">A place for thoughtful conversation</div>
-    <button class="avatar-button" type="button" aria-label="Profile">U</button>
+    <button class="avatar-button" id="accountButton" type="button" aria-label="Account">Sign in</button>
   </header>
 
   <main class="layout">
@@ -20,65 +20,77 @@
       <a class="rail-link active" href="#feed">⌂ <span>Home</span></a>
       <a class="rail-link" href="#discover">⌕ <span>Discover</span></a>
       <a class="rail-link" href="#forums">▤ <span>Forums</span></a>
-      <a class="rail-link" href="#messages">✉ <span>Messages</span></a>
-      <a class="rail-link" href="#rooms">◉ <span>Voice rooms</span></a>
+      <a class="rail-link" href="#moderationPanel">⚑ <span>Safety</span></a>
       <div class="rail-note"><strong>Language</strong><span>English interface</span><span>English + فارسی posts</span></div>
     </aside>
 
     <section class="feed-column" id="feed">
-      <div class="feed-heading"><div><p class="eyebrow">LANGBLUE COMMUNITY</p><h1>Conversations that move us forward.</h1></div><span class="status-pill">Preview build</span></div>
+      <div class="feed-heading"><div><p class="eyebrow">LANGBLUE COMMUNITY</p><h1>Conversations that move us forward.</h1></div><span class="status-pill">Community MVP</span></div>
       <div class="feed-tabs" role="tablist" aria-label="Feed type">
-        <button class="tab active" type="button" data-feed="for-you" role="tab" aria-selected="true">For you</button>
-        <button class="tab" type="button" data-feed="following" role="tab" aria-selected="false">Following</button>
-        <button class="tab" type="button" data-feed="latest" role="tab" aria-selected="false">Latest</button>
+        <button class="tab active" type="button" data-feed="latest" role="tab" aria-selected="true">Latest</button>
+        <button class="tab" type="button" data-feed="mine" role="tab" aria-selected="false">My posts</button>
       </div>
 
       <form class="composer card" id="composer">
         <div class="composer-top"><div class="avatar">Y</div><label class="sr-only" for="postText">Write a post</label><textarea id="postText" maxlength="1200" placeholder="What would you like to discuss? / دوست داری درباره چه چیزی گفتگو کنی؟" required></textarea></div>
-        <div class="composer-bottom"><label class="language-label" for="postLanguage">Post language</label><select id="postLanguage"><option value="en">English</option><option value="fa">فارسی</option></select><span class="counter" id="counter">0 / 1200</span><button class="primary-button" type="submit">Publish</button></div>
+        <div class="composer-bottom"><label class="language-label" for="postLanguage">Post language</label><select id="postLanguage"><option value="en">English</option><option value="fa">فارسی</option></select><span class="counter" id="counter">0 / 1200</span><button class="primary-button" id="composerSubmit" type="submit" disabled>Publish</button></div>
       </form>
+      <div class="sign-in-prompt" id="signInPrompt">Sign in or create an account to publish. New posts are held for moderator review before they become public.</div>
 
       <div class="notice"><strong>Community standard</strong><span>LangBlue is for language, culture, learning and everyday conversation. Political advocacy and political debate are outside the platform's scope.</span></div>
 
-      <div id="postList" class="post-list" aria-live="polite">
-        <article class="post card" data-language="en">
-          <div class="post-head"><div class="avatar avatar-green">M</div><div class="identity"><strong>Mina R.</strong><span>@minareads · English</span></div><button class="more-button" type="button" aria-label="Post options">•••</button></div>
-          <p class="post-copy">I started keeping a small notebook for expressions I hear in films. It makes vocabulary feel connected to real moments instead of isolated lists.</p>
-          <div class="post-actions"><button type="button" class="action-button" data-action="reply">↩ <span>Reply</span></button><button type="button" class="action-button" data-action="like">♡ <span>Like</span></button><button type="button" class="action-button" data-action="report">⚑ <span>Report</span></button></div>
-          <div class="reply-preview">A good idea: context helps expressions stay memorable.</div>
-        </article>
-        <article class="post card" data-language="fa">
-          <div class="post-head"><div class="avatar avatar-coral">A</div><div class="identity"><strong>Arman</strong><span>@arman_notes · فارسی</span></div><button class="more-button" type="button" aria-label="Post options">•••</button></div>
-          <p class="post-copy" dir="rtl">به نظرم بهترین گفتگوها آن‌هایی هستند که در آن‌ها بتوانیم چیزی یاد بگیریم، حتی اگر در پایان کاملاً هم‌نظر نباشیم.</p>
-          <div class="post-actions"><button type="button" class="action-button" data-action="reply">↩ <span>پاسخ</span></button><button type="button" class="action-button" data-action="like">♡ <span>پسندیدن</span></button><button type="button" class="action-button" data-action="report">⚑ <span>گزارش</span></button></div>
-        </article>
-      </div>
+      <div id="postList" class="post-list" aria-live="polite"><p class="empty-state">Loading community posts…</p></div>
+      <section class="side-card moderation-panel" id="moderationPanel" hidden><p class="eyebrow">MODERATION</p><h2>Review queue</h2><div id="moderationQueue"></div></section>
     </section>
 
     <aside class="right-rail">
-      <section class="side-card" id="discover"><p class="eyebrow">DISCOVER</p><h2>Explore LangBlue</h2><a href="#forums">Topic forums <span>→</span></a><a href="#rooms">Hosted voice rooms <span>→</span></a><a href="#messages">Message requests <span>→</span></a></section>
+      <section class="side-card" id="discover"><p class="eyebrow">DISCOVER</p><h2>Explore LangBlue</h2><a href="#forums">Topic forums <span>→</span></a><a href="#feed">Latest posts <span>→</span></a><a href="#moderationPanel">Safety and reports <span>→</span></a></section>
       <section class="side-card" id="forums"><p class="eyebrow">COMMUNITY GUIDELINES</p><h2>Keep it constructive</h2><ul><li>Use English or Persian.</li><li>Respect other members.</li><li>No political campaigning or debate.</li><li>Report content; moderators review it.</li></ul></section>
-      <section class="side-card token-card"><p class="eyebrow">TOKENS</p><h2>Fair moderation</h2><p>Reports do not automatically deduct tokens. A five-token penalty applies only after a violation is confirmed through moderation.</p></section>
+      <section class="side-card token-card"><p class="eyebrow">SAFETY FIRST</p><h2>Moderated publishing</h2><p>New posts remain private to their author until reviewed. Reports are confidential and never trigger automatic punishment. Private messaging and voice rooms are not enabled in this first release.</p></section>
     </aside>
   </main>
 
+  <dialog id="authDialog" class="modal">
+    <form id="authForm">
+      <p class="eyebrow">LANGBLUE ACCOUNT</p><h2 id="authHeading">Join LangBlue</h2>
+      <p id="authMessage">Use an email you can verify. Choose a public username that does not reveal private information.</p>
+      <div class="auth-mode"><button type="button" id="signupMode" class="secondary-button active">Create account</button><button type="button" id="loginMode" class="secondary-button">Sign in</button></div>
+      <label for="authEmail">Email</label><input id="authEmail" type="email" autocomplete="email" required maxlength="254>
+      <label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" minlength="10" required>
+      <div id="signupFields">
+        <label for="authUsername">Public username</label><input id="authUsername" autocomplete="username" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" placeholder="letters_numbers" required>
+        <label for="authDisplayName">Display name</label><input id="authDisplayName" maxlength="60" autocomplete="nickname" required>
+      </div>
+      <div class="modal-actions"><button class="secondary-button" type="button" onclick="document.getElementById('authDialog').close()">Cancel</button><button class="primary-button" id="authSubmit" type="submit">Create account</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="profileDialog" class="modal compact">
+    <form id="profileForm"><p class="eyebrow">YOUR PROFILE</p><h2>Complete your profile</h2>
+      <p>Your username is public. Do not use your full legal name, address, school, phone number or other private details.</p>
+      <label for="profileUsername">Username</label><input id="profileUsername" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" required>
+      <label for="profileDisplayName">Display name</label><input id="profileDisplayName" maxlength="60" required>
+      <div class="modal-actions"><button class="primary-button" type="submit">Save profile</button></div>
+    </form>
+  </dialog>
+
   <dialog id="rulesDialog" class="modal">
-    <form method="dialog" id="rulesForm">
-      <p class="eyebrow">BEFORE YOU JOIN</p><h2>LangBlue Community Agreement</h2>
-      <p>LangBlue is primarily an English-language community. Members may publish and converse in English or Persian.</p>
-      <p>Political campaigning, political advocacy and political debate are not permitted. Content reported as political may be reviewed. A report alone never removes content or deducts tokens. If moderators confirm a violation, the post may be removed and five tokens may be deducted. Repeated confirmed attempts may be automatically restricted and reviewed.</p>
-      <p>Be respectful. Do not share private information. Use block and report tools when needed. Direct messages and voice rooms are subject to safety controls and moderation rules.</p>
+    <form id="rulesForm">
+      <p class="eyebrow">REQUIRED BEFORE POSTING</p><h2>LangBlue Community Agreement</h2>
+      <p>LangBlue supports constructive conversation about language, culture, learning and everyday life. Posts may be written in English or Persian.</p>
+      <p>Political campaigning, political advocacy and political debate are outside the platform's scope. Harassment, threats, spam, impersonation and sharing another person's private information are not allowed.</p>
+      <p>Every new post is held for moderator review before publication. Reports are private and do not automatically remove content or punish an account. Moderators review reports and may take proportionate action. There are no direct messages or voice rooms in this MVP.</p>
+      <p>Use a public username that does not reveal your legal name or private details. Do not publish addresses, phone numbers, school information, passwords or private photos. You can stop using the service and sign out at any time.</p>
       <label class="agreement"><input type="checkbox" id="agreeRules" required> I have read and agree to the Community Agreement.</label>
-      <button class="primary-button full" id="acceptRules" type="submit">I agree and continue</button>
-      <p class="fine-print">This is a front-end preview. Agreement records, account creation and moderation enforcement are not connected to the production backend yet.</p>
+      <button class="primary-button full" id="acceptRules" type="submit">Accept and continue</button>
     </form>
   </dialog>
 
   <dialog id="reportDialog" class="modal compact">
-    <form method="dialog" id="reportForm"><p class="eyebrow">REPORT CONTENT</p><h2>Send a report</h2><p>Choose the reason that best describes your concern. Reports are reviewed; they do not automatically punish the author.</p><label for="reportReason">Reason</label><select id="reportReason"><option value="political">Political content</option><option value="harassment">Harassment or bullying</option><option value="spam">Spam or misleading content</option><option value="privacy">Private information</option><option value="other">Something else</option></select><div class="modal-actions"><button class="secondary-button" value="cancel">Cancel</button><button class="primary-button" id="sendReport" value="report">Submit report</button></div></form>
+    <form method="dialog" id="reportForm"><p class="eyebrow">REPORT CONTENT</p><h2>Send a private report</h2><p>Reports go to the moderation queue. A report alone never automatically punishes the author.</p><label for="reportReason">Reason</label><select id="reportReason"><option value="political">Political campaigning or debate</option><option value="harassment">Harassment or bullying</option><option value="spam">Spam or misleading content</option><option value="privacy">Private information</option><option value="other">Something else</option></select><label for="reportDetails">Details (optional)</label><textarea id="reportDetails" maxlength="500" rows="3" placeholder="Add context for moderators"></textarea><div class="modal-actions"><button class="secondary-button" value="cancel">Cancel</button><button class="primary-button" id="sendReport" value="report">Submit report</button></div></form>
   </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script src="assets/js/social-platform.js" defer></script>
+  <script type="module" src="assets/js/community-app.js"></script>
 </body>
 </html>
