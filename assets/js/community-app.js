@@ -44,6 +44,8 @@ function setAuthMode(mode) {
   authMode = mode;
   const signup = mode === 'signup';
   $('signupFields').hidden = !signup;
+  $('authUsername').disabled = !signup;
+  $('authDisplayName').disabled = !signup;
   $('authSubmit').textContent = signup ? 'Create account' : 'Sign in';
   $('signupMode').classList.toggle('active', signup);
   $('loginMode').classList.toggle('active', !signup);
