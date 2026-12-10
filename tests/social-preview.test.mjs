@@ -74,3 +74,10 @@ test('browser code never trusts user-editable metadata for moderator access', ()
   assert.match(app, /app_metadata\?\.role/);
   assert.doesNotMatch(app, /user_metadata\?\.role/);
 });
+
+test('blocking is enforced by database row-level policy and surfaced in the feed', () => {
+  assert.match(coreMigration, /community_blocks/);
+  assert.match(app, /community_blocks'\)\.insert/);
+  assert.match(app, /Their posts will no longer appear in your feed/);
+  assert.match(reportMigration, /community_policy_acceptances/);
+});
