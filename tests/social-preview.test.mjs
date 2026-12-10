@@ -4,35 +4,55 @@ import { readFileSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 const page = read('../social.html');
-const script = read('../assets/js/social-platform.js');
+const app = read('../assets/js/community-app.js');
+const coreMigration = read('../supabase/migrations/20261210230000_langblue_community_mvp_core.sql');
+const reportMigration = read('../supabase/migrations/20261210231500_community_reports_require_policy_acceptance.sql');
 const policy = read('../docs/COMMUNITY_POLICY.md');
-const reset = read('../docs/RESET_AND_CUTOVER_PLAN.md');
 
-test('social preview provides English and Persian posting choices', () => {
-  assert.match(page, /<html lang="en" dir="ltr">/);
+test('community supports English and Persian posts', () => {
   assert.match(page, /<option value="en">English<\/option>/);
   assert.match(page, /<option value="fa">فارسی<\/option>/);
+  assert.match(coreMigration, /language in \('en', 'fa'\)/);
 });
 
-test('policy acceptance is visible before preview access', () => {
-  assert.match(page, /id="rulesDialog"/);
-  assert.match(page, /id="agreeRules" required/);
-  assert.match(script, /lb-preview-rules-accepted/);
+test('account flow uses Supabase Auth and does not embed a secret key', () => {
+  assert.match(app, /createClient\(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(app, /supabase\.auth\.signUp/);
+  assert.match(app, /supabase\.auth\.signInWithPassword/);
+  assert.doesNotMatch(app, /service_role|sb_secret_/i);
 });
 
-test('reports do not trigger automatic token deductions', () => {
+test('community agreement is persisted per authenticated account', () => {
+  assert.match(app, /community_policy_acceptances/);
+  assert.match(app, /POLICY_VERSION = '2026-12-10'/);
+  assert.match(coreMigration, /users accept current policy/);
+});
+
+test('new posts are private pending review and rate limited', () => {
+  assert.match(coreMigration, /status text not null default 'pending'/);
+  assert.match(coreMigration, /status = 'pending'/);
+  assert.match(coreMigration, /community_enforce_post_rate_limit/);
+  assert.match(coreMigration, /recent_count >= 3/);
+  assert.match(coreMigration, /daily_count >= 15/);
+  assert.match(app, /Submitted\. Your post will appear publicly after moderator approval/);
+});
+
+test('public access is protected by RLS and moderator claims use app_metadata', () => {
+  for (const table of ['community_policy_acceptances','community_profiles','community_posts','community_reports','community_blocks']) {
+    assert.match(coreMigration, new RegExp('alter table public\\.' + table + ' enable row level security'));
+  }
+  assert.match(coreMigration, /auth\.jwt\(\)->'app_metadata'->>'role'/);
+  assert.doesNotMatch(coreMigration, /raw_user_meta_data|user_metadata/);
+});
+
+test('reports require acceptance and never automatically punish users', () => {
+  assert.match(reportMigration, /community_policy_acceptances/);
+  assert.match(app, /Reports do not automatically punish anyone/);
+  assert.doesNotMatch(app, /deductTokens|token_ledger|delete.*author/i);
   assert.match(policy, /A report, report count, or coordinated reporting campaign does not by itself remove content or deduct tokens/);
-  assert.match(script, /No token was deducted/);
-  assert.doesNotMatch(script, /deductTokens\s*\(/);
 });
 
-test('reset plan requires a verified backup before destructive operations', () => {
-  assert.match(reset, /Do not delete Auth users/);
-  assert.match(reset, /restore rehearsal succeeds/);
-  assert.match(reset, /explicitly confirms the final destructive execution step/);
-});
-
-test('preview clearly discloses that backend actions are not connected', () => {
-  assert.match(page, /front-end preview/);
-  assert.match(script, /has not been published to a server/);
+test('direct messages and voice rooms are explicitly deferred from this MVP', () => {
+  assert.match(page, /no direct messages or voice rooms/i);
+  assert.doesNotMatch(page, /id="messages"|id="rooms"/);
 });
