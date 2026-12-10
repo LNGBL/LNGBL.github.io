@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+const app=readFileSync(new URL('../assets/js/community-app.js',import.meta.url),'utf8');
+const css=readFileSync(new URL('../assets/css/community.css',import.meta.url),'utf8');
+test('community app is the root page and has canonical SEO metadata',()=>{
+ assert.match(html,/<link rel="canonical" href="https:\/\/lngbl\.github\.io\/">/);
+ assert.match(html,/<title>LangBlue \|/);
+ assert.match(html,/application\/ld\+json/);
+ assert.doesNotMatch(html,/LangBlue Grammar|Vocabulary platform|Flashcard/i);
+});
+test('community controls and safety surfaces are present',()=>{
+ for(const id of ['composer','postText','memberSearch','networkList','moderationQueue','authDialog','profileDialog','rulesDialog','reportDialog','passwordRecoveryDialog'])assert.ok(html.includes('id="'+id+'"'),id);
+ assert.match(html,/moderator review/i);
+ assert.match(html,/political advocacy/i);
+});
+test('password recovery uses Supabase Auth and does not issue temporary passwords',()=>{
+ assert.match(app,/resetPasswordForEmail/);
+ assert.match(app,/updateUser\(\{ password \}\)/);
+ assert.match(app,/PASSWORD_RECOVERY/);
+ assert.doesNotMatch(app,/temporary password|send.*password/i);
+});
+test('responsive assets and writing helpers exist',()=>{
+ assert.ok(existsSync(new URL('../assets/js/writing-tools.js',import.meta.url)));
+ assert.match(css,/@media\(max-width:680px\)/);
+ assert.match(css,/prefers-reduced-motion/);
+});

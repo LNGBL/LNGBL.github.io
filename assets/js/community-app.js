@@ -52,6 +52,7 @@ function setAuthMode(mode) {
   $('authPassword').setAttribute('autocomplete', signup ? 'new-password' : 'current-password');
   $('authDisplayName').disabled = !signup;
   $('authSubmit').textContent = signup ? 'Create account' : 'Sign in';
+  $('resetPasswordButton').hidden = signup;
   $('signupMode').classList.toggle('active', signup);
   $('loginMode').classList.toggle('active', !signup);
   $('authHeading').textContent = signup ? 'Join LangBlue' : 'Welcome back';
@@ -385,6 +386,33 @@ async function moderatePost(id, status) {
 }
 $('signupMode').addEventListener('click', () => setAuthMode('signup'));
 $('loginMode').addEventListener('click', () => setAuthMode('login'));
+$('resetPasswordButton').addEventListener('click', async () => {
+  const email = $('authEmail').value.trim();
+  if (!email) { notify('Enter your account email first.'); $('authEmail').focus(); return; }
+  $('resetPasswordButton').disabled = true;
+  try {
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + window.location.pathname });
+    if (error) throw error;
+    notify('If this email belongs to an account, a recovery link has been sent.');
+  } catch (error) { showError(error); }
+  finally { $('resetPasswordButton').disabled = false; }
+});
+$('passwordRecoveryForm').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const password = $('recoveryPassword').value;
+  const confirmation = $('recoveryPasswordConfirm').value;
+  if (password.length < 12) { notify('Use at least 12 characters for your new password.'); return; }
+  if (password !== confirmation) { notify('The passwords do not match.'); return; }
+  $('recoverySubmit').disabled = true;
+  try {
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) throw error;
+    $('passwordRecoveryDialog').close();
+    $('passwordRecoveryForm').reset();
+    notify('Your password has been updated.');
+  } catch (error) { showError(error); }
+  finally { $('recoverySubmit').disabled = false; }
+});
 $('signInPrompt').addEventListener('click', () => openAuth('signup'));
 $('authForm').addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -543,7 +571,8 @@ document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', a
   });
   await loadFeed();
 }));
-supabase.auth.onAuthStateChange((_event, session) => {
+supabase.auth.onAuthStateChange((event, session) => {
+  if (event === 'PASSWORD_RECOVERY' && !$('passwordRecoveryDialog').open) $('passwordRecoveryDialog').showModal();
   window.setTimeout(() => { void refreshSession(session).catch(showError); }, 0);
 });
 (async () => {

@@ -1,4 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /docs/
+Disallow: /supabase/
+Disallow: /tests/
 
 Sitemap: https://lngbl.github.io/sitemap.xml
