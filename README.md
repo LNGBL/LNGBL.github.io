@@ -16,7 +16,9 @@ The frontend uses Supabase Auth password recovery links. Configure the project's
 Email ownership confirmation remains enabled because the email address is the account recovery channel. Do not send temporary passwords by email. Supabase Auth handles password hashing and verification; the application never stores raw passwords.
 
 ## Privacy and moderation
-- New posts remain pending until moderator review.
-- Keep private details out of public profiles.
+- New posts publish immediately after authenticated submission; authors are responsible for their own content.
+- Reports are private and reviewed after publication; moderation does not gate ordinary publishing.
+- Likes and Explore suggestions are real member actions; the platform does not fabricate engagement.
+- Close Friends membership is private to its owner.
 - No direct messages or voice rooms in this MVP.
 - Existing Supabase schemas, migration history, account records, guardian-consent controls and moderation safeguards are retained. Static learning pages and their frontend assets are not part of this deployment.

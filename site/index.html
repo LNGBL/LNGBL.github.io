@@ -25,12 +25,30 @@
 
   <main class="layout">
     <aside class="left-rail" aria-label="Main navigation">
-      <a class="rail-link active" href="#feed">⌂ <span>Home</span></a>
-      <a class="rail-link" href="#discover">⌕ <span>Discover</span></a>
-      <a class="rail-link" href="#forums">▤ <span>Forums</span></a>
-      <a class="rail-link" href="#networkPanel">◎ <span>My network</span></a>
-      <a class="rail-link" href="#moderationPanel">⚑ <span>Safety</span></a>
-      <div class="rail-note"><strong>Language</strong><span>English interface</span><span>English + فارسی posts</span></div>
+      <div class="rail-group"><p class="rail-heading">YOUR COMMUNITY</p>
+        <a class="rail-link active" href="#feed" data-feed-link="latest">01 / Feed</a>
+        <a class="rail-link" href="#feed" data-feed-link="latest">02 / Public Room</a>
+        <a class="rail-link" href="#networkPanel" data-network-link="close">03 / Close Friends</a>
+        <a class="rail-link" href="#networkPanel" data-network-link="following">04 / Following</a>
+        <a class="rail-link" href="#networkPanel" data-network-link="followers">05 / Followers</a>
+        <a class="rail-link" href="#feed" data-feed-link="explore">06 / Explore</a>
+      </div>
+      <div class="rail-group"><p class="rail-heading">MODERATION</p>
+        <a class="rail-link" href="#moderationPanel">07 / Reports</a>
+        <a class="rail-link" href="#forums">08 / Community Guidelines</a>
+        <a class="rail-link" href="#safetyCenter">09 / Safety Center</a>
+        <a class="rail-link" href="#networkPanel" data-network-link="blocked">10 / Blocked Accounts</a>
+      </div>
+      <div class="rail-group"><p class="rail-heading">SETTINGS</p>
+        <a class="rail-link" href="#profileDialog" id="privacySettingsLink">11 / Account settings</a>
+        <label class="theme-label" for="themeSelect">APPEARANCE</label>
+        <select id="themeSelect" class="theme-select" aria-label="Choose appearance">
+          <option value="light">Industrial white</option><option value="dark">Dark graphite</option>
+          <option value="teal">Vintage teal</option><option value="mustard">Old mustard</option>
+          <option value="burgundy">Vintage burgundy</option><option value="cream">Antique cream</option>
+        </select>
+      </div>
+      <div class="rail-note"><strong>LANGBLUE / COMMUNITY</strong><span>English + فارسی</span><span>Individual responsibility</span></div>
     </aside>
 
     <section class="feed-column" id="feed">
@@ -38,13 +56,14 @@
       <div class="feed-tabs" role="tablist" aria-label="Feed type">
         <button class="tab active" type="button" data-feed="latest" role="tab" aria-selected="true">Latest</button>
         <button class="tab" type="button" data-feed="mine" role="tab" aria-selected="false">My posts</button>
+        <button class="tab" type="button" data-feed="explore" role="tab" aria-selected="false">Explore</button>
       </div>
 
       <form class="composer card" id="composer">
         <div class="composer-top"><div class="avatar">Y</div><label class="sr-only" for="postText">Write a post</label><textarea id="postText" disabled maxlength="1200" placeholder="What would you like to discuss? / دوست داری درباره چه چیزی گفتگو کنی؟" required></textarea><div class="writing-tools" id="writingTools" aria-label="Writing helpers"><button type="button" data-insert="prompt">Writing prompt</button><button type="button" data-insert="quote">Quote format</button><button type="button" data-insert="outline">Outline</button></div></div>
         <div class="composer-bottom"><label class="language-label" for="postLanguage">Post language</label><select id="postLanguage" disabled><option value="en">English</option><option value="fa">فارسی</option></select><span class="counter" id="counter">0 / 1200</span><button class="primary-button" id="composerSubmit" type="submit" disabled>Publish</button></div>
       </form>
-      <div class="sign-in-prompt" id="signInPrompt">Sign in or create an account to publish. New posts are held for moderator review before they become public.</div>
+      <div class="sign-in-prompt" id="signInPrompt">Sign in or create an account to publish. Posts appear immediately; each author is responsible for what they publish.</div>
 
       <div class="notice"><strong>Community standard</strong><span>LangBlue is for language, culture, learning and everyday conversation. Political advocacy and political debate are outside the platform's scope.</span></div>
 
@@ -55,6 +74,7 @@
           <button type="button" class="network-tab active" data-network="following">Following</button>
           <button type="button" class="network-tab" data-network="followers">Followers</button>
           <button type="button" class="network-tab" data-network="close">Close Friends</button>
+          <button type="button" class="network-tab" data-network="blocked">Blocked Accounts</button>
         </div>
         <div id="networkList"><p class="empty-state">Sign in to see your network.</p></div>
       </section>
@@ -63,9 +83,10 @@
 
     <aside class="right-rail">
       <section class="side-card" id="discover"><p class="eyebrow">DISCOVER</p><h2>Find members</h2><label class="sr-only" for="memberSearch">Search members</label><input id="memberSearch" class="directory-search" type="search" maxlength="24" placeholder="Search username…"><div id="memberResults" class="member-results"><p>Search public usernames to find people.</p></div></section>
+      <section class="side-card"><p class="eyebrow">YOUR NETWORK</p><h2>People you may know</h2><div id="peopleSuggestions"><p class="muted-copy">Sign in to discover people followed by members you follow.</p></div></section>
       <section class="side-card"><p class="eyebrow">YOUR PROFILE</p><h2>Make it yours</h2><p class="muted-copy">Add a short bio, interests and a Spotify track. Keep personal contact and location details private.</p><button class="secondary-button full" id="editProfileButton" type="button" disabled>Edit profile</button></section>
       <section class="side-card" id="forums"><p class="eyebrow">COMMUNITY GUIDELINES</p><h2>Keep it constructive</h2><ul><li>Use English or Persian.</li><li>Respect other members.</li><li>No political campaigning or debate.</li><li>Report content; moderators review it.</li></ul></section>
-      <section class="side-card token-card"><p class="eyebrow">SAFETY FIRST</p><h2>Moderated publishing</h2><p>New posts remain private to their author until reviewed. Reports are confidential and never trigger automatic punishment. Private messaging and voice rooms are not enabled in this first release.</p></section>
+      <section class="side-card token-card" id="safetyCenter"><p class="eyebrow">SAFETY FIRST</p><h2>Publish responsibly</h2><p>Posts are published directly. Members can report content, block accounts and manage their own boundaries. Reports are private; moderators review reported material and may take proportionate action.</p></section>
     </aside>
   </main>
 
@@ -102,7 +123,7 @@
   <dialog id="publicProfileDialog" class="modal compact">
     <div class="public-profile-head"><div class="avatar avatar-green" id="publicProfileAvatar">L</div><div><p class="eyebrow">MEMBER PROFILE</p><h2 id="publicProfileName">Member</h2><p id="publicProfileHandle" class="field-hint">@member</p></div></div>
     <p id="publicProfileBio" class="profile-bio"></p><div id="publicProfileInterests" class="interest-tags"></div>
-    <a id="publicProfileSpotify" class="spotify-link" href="#" target="_blank" rel="noopener noreferrer" hidden>♫ Favorite track on Spotify</a>
+    <a id="publicProfileSpotify" class="spotify-link" href="#" target="_blank" rel="noopener noreferrer" hidden><span class="spotify-art">♫</span><span><small>PINNED TRACK</small><strong>Open favorite track on Spotify</strong></span><span class="spotify-open">↗</span></a>
     <div class="profile-stats"><span><strong id="publicFollowerCount">0</strong> Followers</span><span><strong id="publicFollowingCount">0</strong> Following</span></div>
     <div class="modal-actions"><button type="button" class="secondary-button" id="closeProfileView">Close</button><button type="button" class="primary-button" id="publicFollowButton" hidden>Follow</button><button type="button" class="secondary-button" id="publicCloseFriendButton" hidden>Add to Close Friends</button></div>
   </dialog>
@@ -112,13 +133,13 @@
       <p class="eyebrow">REQUIRED BEFORE POSTING</p><h2>LangBlue Community Agreement</h2>
       <p>LangBlue supports constructive conversation about language, culture, learning and everyday life. Posts may be written in English or Persian.</p>
       <p>Political campaigning, political advocacy and political debate are outside the platform's scope. Harassment, threats, spam, impersonation and sharing another person's private information are not allowed.</p>
-      <p>Every new post is held for moderator review before publication. Reports are private and do not automatically remove content or punish an account. Moderators review reports and may take proportionate action. There are no direct messages or voice rooms in this MVP.</p>
+      <p>Posts are published immediately. Every author is responsible for their own content. Reports are private and do not automatically remove content or punish an account; moderators review reports and may take proportionate action. There are no direct messages or voice rooms in this MVP.</p>
       <p>Use a public username that does not reveal your legal name or private details. Do not publish addresses, phone numbers, school information, passwords or private photos. You can stop using the service and sign out at any time.</p>
       <details class="agreement-translation"><summary>متن فارسی توافق‌نامه</summary>
         <div dir="rtl" lang="fa">
           <p>لنگ‌بلو فضایی برای گفت‌وگوی سازنده درباره زبان، فرهنگ، یادگیری و زندگی روزمره است. انتشار به انگلیسی و فارسی مجاز است.</p>
           <p>تبلیغات سیاسی، حمایت یا مخالفت تبلیغاتی از جریان‌ها و اشخاص سیاسی و مناظره سیاسی خارج از محدوده این پلتفرم است. آزار، تهدید، هرزنامه، جعل هویت و انتشار اطلاعات خصوصی دیگران ممنوع است.</p>
-          <p>هر نوشته تازه پیش از نمایش عمومی باید توسط مدیر بررسی شود. گزارش به‌تنهایی باعث حذف محتوا یا مجازات خودکار نمی‌شود. در این نسخه پیام خصوصی و اتاق صوتی فعال نیست.</p>
+          <p>نوشته‌ها بلافاصله منتشر می‌شوند و هر نویسنده مسئول محتوای خود است. گزارش‌ها خصوصی هستند و به‌تنهایی باعث حذف محتوا یا مجازات خودکار نمی‌شوند؛ مدیران گزارش‌ها را بررسی می‌کنند. در این نسخه پیام خصوصی و اتاق صوتی فعال نیست.</p>
           <p>از نام کاربری عمومی استفاده کن و نام قانونی، نشانی، شماره تلفن، اطلاعات مدرسه، گذرواژه یا تصاویر خصوصی را منتشر نکن.</p>
         </div>
       </details>

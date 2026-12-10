@@ -25,6 +25,13 @@ let currentFollowIds = new Set();
 let activePublicProfile = null;
 let activeNetwork = 'following';
 
+function applyTheme(theme) {
+  const allowed = ['light','dark','teal','mustard','burgundy','cream'];
+  const selected = allowed.includes(theme) ? theme : 'light';
+  document.documentElement.dataset.theme = selected;
+  if ($('themeSelect')) $('themeSelect').value = selected;
+  try { localStorage.setItem('langblue-theme', selected); } catch {}
+}
 function notify(message) {
   toast.textContent = message;
   toast.classList.add('show');
@@ -106,6 +113,7 @@ async function refreshSession(session) {
     setComposerAccess();
     await loadFeed();
     await loadNetwork(activeNetwork);
+    await loadPeopleSuggestions();
     return;
   }
   const { data: acceptance, error } = await supabase
@@ -125,6 +133,7 @@ async function refreshSession(session) {
   await loadFollowState();
   await loadFeed();
   await loadNetwork(activeNetwork);
+  await loadPeopleSuggestions();
   await loadModerationQueue();
 }
 async function loadFeed() {
@@ -146,19 +155,37 @@ async function loadFeed() {
     profiles = result.data || [];
   }
   const profileMap = new Map(profiles.map(profile => [profile.id, profile]));
+  const postIds = (posts || []).map(post => post.id);
+  const engagement = currentUser && postIds.length
+    ? await supabase.rpc('community_post_engagement', { p_post_ids: postIds })
+    : { data: [], error: null };
+  if (engagement.error) { showError(engagement.error); return; }
+  const engagementMap = new Map((engagement.data || []).map(row => [row.post_id, row]));
+  const orderedPosts = [...(posts || [])];
+  if (currentFeed === 'explore') {
+    const recommended = orderedPosts.filter(post =>
+      post.status === 'published' && Number(engagementMap.get(post.id)?.suggestion_count || 0) > 0
+    );
+    orderedPosts.splice(0, orderedPosts.length, ...recommended);
+    orderedPosts.sort((x,y) =>
+      (Number(engagementMap.get(y.id)?.suggestion_count || 0)-Number(engagementMap.get(x.id)?.suggestion_count || 0)) ||
+      (new Date(y.created_at)-new Date(x.created_at))
+    );
+  }
   postList.replaceChildren();
   if (!posts?.length) {
     const empty = document.createElement('p');
     empty.className = 'empty-state';
-    empty.textContent = currentFeed === 'mine' ? 'You have not published or submitted any posts yet.' : 'No approved posts yet. New posts appear after moderator review.';
+    empty.textContent = currentFeed === 'mine' ? 'You have not published any posts yet.' : currentFeed === 'explore' ? 'No posts have been suggested for Explore yet.' : 'No public posts yet. Start the conversation.';
     postList.append(empty);
     return;
   }
-  for (const post of posts) {
+  for (const post of orderedPosts) {
     const profile = profileMap.get(post.author_id);
     const own = currentUser?.id === post.author_id;
     const article = document.createElement('article');
     article.className = 'post card';
+    article.id = 'post-' + post.id;
     const head = document.createElement('div');
     head.className = 'post-head';
     const avatar = document.createElement('div');
@@ -189,32 +216,67 @@ async function loadFeed() {
     body.textContent = post.body;
     if (post.language === 'fa') body.dir = 'rtl';
     article.append(head, body);
-    if (post.status === 'published' && currentUser && !own) {
-      const actions = document.createElement('div');
-      actions.className = 'post-actions';
-      const follow = document.createElement('button');
-      follow.type = 'button'; follow.className = 'action-button';
-      follow.dataset.action = 'follow'; follow.dataset.userId = post.author_id;
-      follow.textContent = currentFollowIds.has(post.author_id) ? '✓ Following' : '+ Follow';
-      const report = document.createElement('button');
-      report.type = 'button';
-      report.className = 'action-button';
-      report.dataset.action = 'report';
-      report.dataset.postId = post.id;
-      report.textContent = '⚑ Report';
-      const block = document.createElement('button');
-      block.type = 'button';
-      block.className = 'action-button';
-      block.dataset.action = 'block';
-      block.dataset.userId = post.author_id;
-      block.textContent = '⊘ Block author';
-      actions.append(follow, report, block);
+    if (post.status === 'published') {
+      const stats = engagementMap.get(post.id) || {};
+      const actions = document.createElement('div'); actions.className = 'post-actions';
+      const like = document.createElement('button'); like.type = 'button'; like.className = 'action-button';
+      like.dataset.action = 'like'; like.dataset.postId = post.id;
+      const liked = Boolean(stats.liked_by_me); like.setAttribute('aria-pressed', String(liked));
+      if (liked) like.classList.add('is-active');
+      like.textContent = (liked ? '♥ Liked' : '♡ Like') + ' · ' + Number(stats.like_count || 0);
+      const share = document.createElement('button'); share.type = 'button'; share.className = 'action-button';
+      share.dataset.action = 'share'; share.dataset.postId = post.id; share.textContent = '↗ Share';
+      const suggest = document.createElement('button'); suggest.type = 'button'; suggest.className = 'action-button';
+      suggest.dataset.action = 'suggest'; suggest.dataset.postId = post.id;
+      const suggested = Boolean(stats.suggested_by_me); if (suggested) suggest.classList.add('is-active');
+      suggest.disabled = suggested; suggest.textContent = suggested ? '✓ Suggested' : '＋ Suggest for Explore · ' + Number(stats.suggestion_count || 0);
+      actions.append(like, share, suggest);
+      if (currentUser && !own) {
+        const follow = document.createElement('button'); follow.type = 'button'; follow.className = 'action-button';
+        follow.dataset.action = 'follow'; follow.dataset.userId = post.author_id;
+        follow.textContent = currentFollowIds.has(post.author_id) ? '✓ Following' : '+ Follow';
+        const report = document.createElement('button'); report.type = 'button'; report.className = 'action-button';
+        report.dataset.action = 'report'; report.dataset.postId = post.id; report.textContent = '⚑ Report';
+        const block = document.createElement('button'); block.type = 'button'; block.className = 'action-button';
+        block.dataset.action = 'block'; block.dataset.userId = post.author_id; block.textContent = '⊘ Block author';
+        actions.append(follow, report, block);
+      }
       article.append(actions);
     }
     postList.append(article);
   }
 }
 
+async function loadPostLikeToggle(postId) {
+  if (!currentUser) { openAuth('signup'); return; }
+  const { data: existing, error } = await supabase.from('community_post_likes').select('post_id')
+    .eq('post_id',postId).eq('user_id',currentUser.id).maybeSingle();
+  if (error) { showError(error); return; }
+  const result = existing
+    ? await supabase.from('community_post_likes').delete().eq('post_id',postId).eq('user_id',currentUser.id)
+    : await supabase.from('community_post_likes').insert({post_id:postId,user_id:currentUser.id});
+  if (result.error) { showError(result.error); return; }
+  await loadFeed();
+}
+async function suggestPostForExplore(postId) {
+  if (!currentUser) { openAuth('signup'); return; }
+  const { error } = await supabase.from('community_post_explore_suggestions').insert({post_id:postId,user_id:currentUser.id});
+  if (error) {
+    if (String(error.message).toLowerCase().includes('duplicate')) notify('You already suggested this post.');
+    else showError(error);
+    return;
+  }
+  notify('Your suggestion was added to Explore.'); await loadFeed();
+}
+async function sharePost(postId) {
+  const url = new URL(window.location.href); url.hash = 'post-' + postId;
+  const data = {title:'LangBlue',text:'A post from the LangBlue community',url:url.toString()};
+  try {
+    if (navigator.share) await navigator.share(data);
+    else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(url.toString()); notify('Post link copied.'); }
+    else notify(url.toString());
+  } catch (error) { if (error?.name !== 'AbortError') showError(error); }
+}
 async function loadFollowState() {
   currentFollowIds = new Set();
   if (!currentUser) return;
@@ -232,7 +294,7 @@ async function toggleFollow(userId) {
   if (result.error) { showError(result.error); return; }
   if (following) currentFollowIds.delete(userId); else currentFollowIds.add(userId);
   notify(following ? 'You unfollowed this member.' : 'You are now following this member.');
-  await loadFeed(); await loadNetwork(activeNetwork);
+  await loadFeed(); await loadNetwork(activeNetwork); await loadPeopleSuggestions();
 }
 async function toggleCloseFriend(userId) {
   if (!currentUser || !userId || userId === currentUser.id) return;
@@ -296,6 +358,11 @@ async function loadNetwork(type) {
     if (error) { showError(error); return; }
     const ids = (data || []).map(row => row.friend_id);
     if (ids.length) { const result = await supabase.from('community_profiles').select('id,username,display_name').in('id', ids); if (result.error) { showError(result.error); return; } profiles = result.data || []; }
+  } else if (type === 'blocked') {
+    const { data, error } = await supabase.from('community_blocks').select('blocked_id').eq('blocker_id', currentUser.id).order('created_at', {ascending:false});
+    if (error) { showError(error); return; }
+    const ids = (data || []).map(row => row.blocked_id);
+    if (ids.length) { const result = await supabase.from('community_profiles').select('id,username,display_name').in('id', ids); if (result.error) { showError(result.error); return; } profiles = result.data || []; }
   } else {
     const column = type === 'followers' ? 'follower_id' : 'followed_id';
     const match = type === 'followers' ? 'followed_id' : 'follower_id';
@@ -311,8 +378,34 @@ async function loadNetwork(type) {
     const name = document.createElement('button'); name.type = 'button'; name.className = 'member-name';
     name.textContent = profile.display_name + ' · @' + profile.username; name.addEventListener('click', () => openPublicProfile(profile.id)); row.append(name);
     if (type === 'close') { const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'action-button'; remove.textContent = 'Remove'; remove.addEventListener('click', async () => { await toggleCloseFriend(profile.id); await loadNetwork('close'); }); row.append(remove); }
+    else if (type === 'blocked') { const unblock = document.createElement('button'); unblock.type = 'button'; unblock.className = 'action-button'; unblock.textContent = 'Unblock'; unblock.addEventListener('click', async () => { const {error}=await supabase.from('community_blocks').delete().eq('blocker_id',currentUser.id).eq('blocked_id',profile.id); if(error)showError(error);else{notify('Member unblocked.');await loadNetwork('blocked');} }); row.append(unblock); }
     else if (type === 'following') { const unfollow = document.createElement('button'); unfollow.type = 'button'; unfollow.className = 'action-button'; unfollow.textContent = 'Unfollow'; unfollow.addEventListener('click', async () => { await toggleFollow(profile.id); }); row.append(unfollow); }
     container.append(row);
+  }
+}
+async function loadPeopleSuggestions() {
+  const container = $('peopleSuggestions');
+  if (!currentUser) { container.textContent = 'Sign in to discover people followed by members you follow.'; return; }
+  const { data: first, error: firstError } = await supabase.from('community_follows').select('followed_id').eq('follower_id',currentUser.id);
+  if (firstError) { showError(firstError); return; }
+  const followed = [...new Set((first||[]).map(row=>row.followed_id))];
+  if (!followed.length) { container.textContent = 'Follow a few members to discover their communities.'; return; }
+  const { data: second, error: secondError } = await supabase.from('community_follows').select('followed_id').in('follower_id',followed).limit(100);
+  if (secondError) { showError(secondError); return; }
+  const candidates = [...new Set((second||[]).map(row=>row.followed_id))].filter(id=>id!==currentUser.id&&!currentFollowIds.has(id));
+  if (!candidates.length) { container.textContent = 'No new network suggestions yet.'; return; }
+  const { data: people, error } = await supabase.from('community_profiles').select('id,username,display_name').in('id',candidates).limit(30);
+  if (error) { showError(error); return; }
+  const picks = [...(people||[])].sort(()=>Math.random()-.5).slice(0,5);
+  container.replaceChildren();
+  if (!picks.length) { container.textContent = 'No new network suggestions yet.'; return; }
+  for (const person of picks) {
+    const row=document.createElement('div'); row.className='directory-member';
+    const name=document.createElement('button'); name.type='button'; name.className='member-name'; name.textContent=person.display_name+' · @'+person.username;
+    name.addEventListener('click',()=>openPublicProfile(person.id));
+    const follow=document.createElement('button'); follow.type='button'; follow.className='action-button'; follow.textContent='Follow';
+    follow.addEventListener('click',async()=>{await toggleFollow(person.id);await loadPeopleSuggestions();});
+    row.append(name,follow); container.append(row);
   }
 }
 async function searchMembers(query) {
@@ -491,7 +584,7 @@ $('composer').addEventListener('submit', async (event) => {
   if (error) { showError(error); return; }
   postText.value = '';
   $('counter').textContent = '0 / 1200';
-  notify('Submitted. Your post will appear publicly after moderator approval.');
+  notify('Published. You are responsible for your post; members can report content afterwards.');
   currentFeed = 'mine';
   document.querySelectorAll('.tab').forEach(tab => {
     const active = tab.dataset.feed === 'mine';
@@ -508,6 +601,9 @@ postList.addEventListener('click', async (event) => {
   if (!button) return;
   if (button.dataset.action === 'view-profile') { await openPublicProfile(button.dataset.userId); return; }
   if (button.dataset.action === 'follow') { await toggleFollow(button.dataset.userId); return; }
+  if (button.dataset.action === 'like') { await loadPostLikeToggle(button.dataset.postId); return; }
+  if (button.dataset.action === 'suggest') { await suggestPostForExplore(button.dataset.postId); return; }
+  if (button.dataset.action === 'share') { await sharePost(button.dataset.postId); return; }
   if (button.dataset.action === 'report') {
     activeReportPost = button.dataset.postId;
     reportDialog.showModal();
@@ -548,6 +644,18 @@ $('reportForm').addEventListener('submit', async (event) => {
   $('reportDetails').value = '';
 });
 $('memberSearch').addEventListener('input', async () => { await searchMembers($('memberSearch').value.trim()); });
+$('themeSelect').addEventListener('change',()=>applyTheme($('themeSelect').value));
+document.querySelectorAll('[data-feed-link]').forEach(link=>link.addEventListener('click',async()=>{
+  currentFeed=link.dataset.feedLink;
+  document.querySelectorAll('.tab').forEach(tab=>{const active=tab.dataset.feed===currentFeed;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active));});
+  await loadFeed();
+}));
+document.querySelectorAll('[data-network-link]').forEach(link=>link.addEventListener('click',async()=>{
+  activeNetwork=link.dataset.networkLink;
+  document.querySelectorAll('.network-tab').forEach(tab=>tab.classList.toggle('active',tab.dataset.network===activeNetwork));
+  await loadNetwork(activeNetwork);
+}));
+$('privacySettingsLink').addEventListener('click',()=>{if(currentUser)openProfileEditor();else openAuth('login');});
 $('editProfileButton').addEventListener('click', () => openProfileEditor());
 $('accountButton').addEventListener('click', () => { if (!currentUser) openAuth('signup'); else openProfileEditor(); });
 $('signOutButton').addEventListener('click', async () => {
@@ -575,6 +683,7 @@ supabase.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY' && !$('passwordRecoveryDialog').open) $('passwordRecoveryDialog').showModal();
   window.setTimeout(() => { void refreshSession(session).catch(showError); }, 0);
 });
+applyTheme((()=>{try{return localStorage.getItem('langblue-theme')||'light';}catch{return 'light';}})());
 (async () => {
   const { data, error } = await supabase.auth.getSession();
   if (error) showError(error);
