@@ -49,7 +49,29 @@ function setComposerAccess() {
   $('composerSubmit').disabled = !enabled;
   $('signInPrompt').hidden = enabled;
   $('accountButton').textContent = currentUser ? (currentProfile?.username ? '@' + currentProfile.username : 'My account') : 'Sign in';
-  if ($('editProfileButton')) $('editProfileButton').disabled = !enabled;
+
+  const profileTitle = $('profileCardName');
+  const profileDetails = $('profileCardDetails');
+  if (profileTitle && profileDetails) {
+    if (currentProfile) {
+      profileTitle.textContent = currentProfile.display_name || 'LangBlue member';
+      const bio = currentProfile.bio ? ' · ' + currentProfile.bio : '';
+      profileDetails.textContent = '@' + currentProfile.username + bio;
+      profileDetails.dir = /[\u0600-\u06FF]/.test(profileDetails.textContent) ? 'auto' : 'ltr';
+    } else if (currentUser) {
+      profileTitle.textContent = 'Complete your profile';
+      profileDetails.textContent = 'Save your profile details once to unlock publishing and community features.';
+      profileDetails.dir = 'auto';
+    } else {
+      profileTitle.textContent = 'Sign in to LangBlue';
+      profileDetails.textContent = 'Sign in to create your profile and join the community.';
+      profileDetails.dir = 'auto';
+    }
+  }
+  if ($('editProfileButton')) {
+    $('editProfileButton').disabled = !currentUser;
+    $('editProfileButton').textContent = currentProfile ? 'Edit profile' : 'Complete profile';
+  }
 }
 function setAuthMode(mode) {
   authMode = mode;
@@ -308,12 +330,14 @@ async function toggleCloseFriend(userId) {
   await loadNetwork('close');
 }
 function openProfileEditor() {
-  if (!currentUser || !currentProfile) return;
-  $('profileUsername').value = currentProfile.username || '';
-  $('profileDisplayName').value = currentProfile.display_name || '';
-  $('profileBio').value = currentProfile.bio || '';
-  $('profileInterests').value = (currentProfile.interests || []).join(', ');
-  $('profileSpotify').value = currentProfile.spotify_track_url || '';
+  if (!currentUser) return;
+  $('profileFormHeading').textContent = currentProfile ? 'Edit your profile' : 'Complete your profile';
+  $('profileSaveButton').textContent = currentProfile ? 'Save changes' : 'Save profile';
+  $('profileUsername').value = currentProfile?.username || currentUser.user_metadata?.username || '';
+  $('profileDisplayName').value = currentProfile?.display_name || currentUser.user_metadata?.display_name || '';
+  $('profileBio').value = currentProfile?.bio || '';
+  $('profileInterests').value = (currentProfile?.interests || []).join(', ');
+  $('profileSpotify').value = currentProfile?.spotify_track_url || '';
   $('profileDialog').showModal();
 }
 async function openPublicProfile(userId) {
@@ -565,9 +589,12 @@ $('profileForm').addEventListener('submit', async (event) => {
   const { data, error } = await saveQuery.select('id,public_id,username,display_name,bio,interests,spotify_track_url').single();
   if (error) { showError(error); return; }
   currentProfile = data;
+  $('profileFormHeading').textContent = 'Edit your profile';
+  $('profileSaveButton').textContent = 'Save changes';
   profileDialog.close();
   setComposerAccess();
-  await loadFeed();
+  notify('Profile saved. You can now use the community.');
+  await Promise.all([loadFeed(), loadNetwork(activeNetwork), loadPeopleSuggestions()]);
 });
 $('composer').addEventListener('submit', async (event) => {
   event.preventDefault();
