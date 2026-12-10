@@ -105,23 +105,32 @@ async function ensureProfile(user) {
     setComposerAccess();
     return true;
   }
+
+  // Never create a community profile automatically from signup metadata.
+  // The username may already belong to another member, and concurrent auth
+  // events must not repeatedly submit conflicting INSERT requests.
   const metadata = user.user_metadata || {};
-  const username = String(metadata.username || '').toLowerCase();
+  let username = String(metadata.username || '').toLowerCase();
   const displayName = String(metadata.display_name || '').trim();
-  if (/^[a-z0-9_]{3,24}$/.test(username) && displayName.length > 0) {
-    const { data, error: insertError } = await supabase.from('community_profiles').insert({
-      id: user.id, username, display_name: displayName, bio: '', interests: [], spotify_track_url: null
-    }).select('id,public_id,username,display_name,bio,interests,spotify_track_url').single();
-    if (!insertError) {
-      currentProfile = data;
-      setComposerAccess();
-      return true;
-    }
-    if (!String(insertError.message).toLowerCase().includes('duplicate')) throw insertError;
+  let usernameTaken = false;
+  if (/^[a-z0-9_]{3,24}$/.test(username)) {
+    const { data: taken, error: usernameCheckError } = await supabase
+      .from('community_profiles')
+      .select('id')
+      .ilike('username', username)
+      .neq('id', user.id)
+      .maybeSingle();
+    if (usernameCheckError) throw usernameCheckError;
+    usernameTaken = Boolean(taken);
+    if (usernameTaken) username = '';
+  } else {
+    username = '';
   }
+
   $('profileUsername').value = username;
   $('profileDisplayName').value = displayName;
-  profileDialog.showModal();
+  if (!profileDialog.open) profileDialog.showModal();
+  if (usernameTaken) notify('That username is already taken. Please choose another one.');
   setComposerAccess();
   return false;
 }
@@ -587,7 +596,18 @@ $('profileForm').addEventListener('submit', async (event) => {
     ? supabase.from('community_profiles').update(payload).eq('id', currentUser.id)
     : supabase.from('community_profiles').insert({ id: currentUser.id, ...payload });
   const { data, error } = await saveQuery.select('id,public_id,username,display_name,bio,interests,spotify_track_url').single();
-  if (error) { showError(error); return; }
+  if (error) {
+    const isUsernameConflict = error.code === '23505'
+      && (String(error.message || '').includes('community_profiles_username_ci_uq')
+        || String(error.details || '').includes('community_profiles_username_ci_uq'));
+    if (isUsernameConflict) {
+      notify('That username is already taken. Please choose another one.');
+      $('profileUsername').focus();
+      return;
+    }
+    showError(error);
+    return;
+  }
   currentProfile = data;
   $('profileFormHeading').textContent = 'Edit your profile';
   $('profileSaveButton').textContent = 'Save changes';
