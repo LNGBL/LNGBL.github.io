@@ -37,6 +37,7 @@ alter table public.community_close_friends enable row level security;
 grant select on public.community_follows to anon, authenticated;
 grant insert (follower_id, followed_id), delete on public.community_follows to authenticated;
 grant select, insert, delete on public.community_close_friends to authenticated;
+grant insert (id, username, display_name, bio, interests, spotify_track_url) on public.community_profiles to authenticated;
 grant update (username, display_name, bio, interests, spotify_track_url) on public.community_profiles to authenticated;
 
 drop policy if exists "community follows are public" on public.community_follows;
