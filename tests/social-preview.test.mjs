@@ -29,7 +29,7 @@ test('reports do not trigger automatic token deductions', () => {
 test('reset plan requires a verified backup before destructive operations', () => {
   assert.match(reset, /Do not delete Auth users/);
   assert.match(reset, /restore rehearsal succeeds/);
-  assert.match(reset, /explicit confirmation/);
+  assert.match(reset, /explicitly confirms the final destructive execution step/);
 });
 
 test('preview clearly discloses that backend actions are not connected', () => {
