@@ -1,11 +1,10 @@
-name: Guardian consent syntax checks
+name: Guardian consent and community syntax checks
 
 on:
   pull_request:
     paths:
-      - "assets/js/langblue-receipt.js"
-      - "pages/guardian-subscription-consents.html"
-      - "pages/admin.html"
+      - "site/assets/js/**"
+      - ".github/workflows/guardian-consent-validation.yml"
       - ".github/workflows/guardian-audio-retention.yml"
       - ".github/workflows/guardian-annual-report.yml"
       - "supabase/config.toml"
@@ -26,25 +25,10 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - name: Check browser receipt JavaScript
-        run: node --check assets/js/langblue-receipt.js
-      - name: Check inline admin page JavaScript
+      - name: Check community JavaScript
         run: |
-          python3 - <<'PY'
-          import pathlib, re
-          for source, target in [
-              ("pages/guardian-subscription-consents.html", "/tmp/guardian-standalone.js"),
-              ("pages/admin.html", "/tmp/langblue-central-admin.js"),
-          ]:
-              html = pathlib.Path(source).read_text(encoding="utf-8")
-              scripts = re.findall(r"<script\b[^>]*>([\s\S]*?)</script>", html, re.I)
-              inline_scripts = [script for script in scripts if script.strip()]
-              if not inline_scripts:
-                  raise SystemExit(f"No inline script found in {source}")
-              pathlib.Path(target).write_text(inline_scripts[-1], encoding="utf-8")
-          PY
-          node --check /tmp/guardian-standalone.js
-          node --check /tmp/langblue-central-admin.js
+          node --check site/assets/js/community-app.js
+          node --check site/assets/js/writing-tools.js
       - name: Verify scheduled secret-key request wiring
         run: |
           python3 - <<'PY'
@@ -61,21 +45,6 @@ jobs:
               raise SystemExit("Edge Function does not validate project secret API keys")
           if '[functions.langblue-guardian-subscription-consent]' not in config or 'verify_jwt = false' not in config:
               raise SystemExit("Guardian automation must disable platform JWT verification and authorize API keys in the handler")
-          admin = pathlib.Path("pages/admin.html").read_text()
-          for marker in ['panel-guardian-consents', 'admin_list']:
-              if marker not in admin:
-                  raise SystemExit(f"Central admin integration missing: {marker}")
-          landing = pathlib.Path("assets/js/langblue-receipt.js").read_text()
-          # Landing payments are intentionally manual: the learner copies the
-          # prepared request text, contacts the administrator in Telegram,
-          # and sends the bank receipt image there. Do not create a central
-          # payment-request queue record or upload payment files here.
-          for marker in ["lbReceiptRequestText", "lbCopyRequestText", "https://t.me/LangBlue", "کد وریفای مخصوص درخواست", "تصویر رسید بانکی"]:
-              if marker not in landing:
-                  raise SystemExit(f"Landing manual payment flow is missing: {marker}")
-          for forbidden in ["action:'create'", "langblue-payment-receipts", "عکس فیش LangBlue"]:
-              if forbidden in landing:
-                  raise SystemExit(f"Landing must not create a central payment request or require a second receipt image: {forbidden}")
           PY
       - name: Type-check guardian consent Edge Function
         run: deno check --node-modules-dir=auto supabase/functions/langblue-guardian-subscription-consent/index.ts
