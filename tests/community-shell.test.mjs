@@ -12,8 +12,18 @@ test('community app is the root page and has canonical SEO metadata',()=>{
 });
 test('community controls and safety surfaces are present',()=>{
  for(const id of ['composer','postText','memberSearch','networkList','moderationQueue','authDialog','profileDialog','rulesDialog','reportDialog','passwordRecoveryDialog'])assert.ok(html.includes('id="'+id+'"'),id);
- assert.match(html,/moderator review/i);
+ assert.match(html,/Posts appear immediately/i);
+ assert.doesNotMatch(html,/held for moderator review/i);
  assert.match(html,/political advocacy/i);
+});
+test('post engagement, Explore and themes are connected to the interface',()=>{
+ assert.match(html,/data-feed="explore"/);
+ assert.match(html,/themeSelect/);
+ assert.match(app,/community_post_engagement/);
+ assert.match(app,/community_post_likes/);
+ assert.match(app,/community_post_explore_suggestions/);
+ assert.match(app,/navigator\.share/);
+ assert.match(app,/loadPeopleSuggestions/);
 });
 test('password recovery uses Supabase Auth and does not issue temporary passwords',()=>{
  assert.match(app,/resetPasswordForEmail/);
