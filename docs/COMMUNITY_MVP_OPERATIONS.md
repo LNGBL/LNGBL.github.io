@@ -11,6 +11,7 @@
 - English and Persian text posts, maximum 1,200 characters.
 - New posts are created as `pending`; only a moderator can set `published`.
 - Private user reports; duplicate reports from one account for one post are rejected.
+- Member blocking; blocked authors are filtered from the blocker's feed by RLS.
 - Database-side posting limits: at most 3 posts per 10 minutes and 15 per 24 hours.
 - Policy acceptance stored against the authenticated account.
 - Row Level Security enabled on every new community table.
@@ -36,6 +37,7 @@ The frontend uses Supabase Auth email/password. If email confirmation is enabled
 - A member can read their own pending posts.
 - Reports are visible only to the reporter and trusted moderators.
 - A report or report count never automatically removes content or deducts tokens.
+- Blocked authors are filtered by the database policy, not only hidden in the browser.
 - Moderation actions must be proportionate, reviewable, and handled by a human.
 - Never ask members to publish personal contact details, school information, exact location, passwords, or private images.
 - Direct messages and voice rooms remain disabled in the MVP. Do not add unrestricted random contact or unsupervised one-to-one voice features as a shortcut.
