@@ -21,6 +21,9 @@ let currentProfile = null;
 let activeReportPost = null;
 let authMode = 'signup';
 let currentFeed = 'latest';
+let currentFollowIds = new Set();
+let activePublicProfile = null;
+let activeNetwork = 'following';
 
 function notify(message) {
   toast.textContent = message;
@@ -38,7 +41,8 @@ function setComposerAccess() {
   $('postLanguage').disabled = !enabled;
   $('composerSubmit').disabled = !enabled;
   $('signInPrompt').hidden = enabled;
-  $('accountButton').textContent = currentUser ? (currentProfile?.username ? '@' + currentProfile.username : 'Account') : 'Sign in';
+  $('accountButton').textContent = currentUser ? (currentProfile?.username ? '@' + currentProfile.username : 'My account') : 'Sign in';
+  if ($('editProfileButton')) $('editProfileButton').disabled = !enabled;
 }
 function setAuthMode(mode) {
   authMode = mode;
@@ -62,7 +66,7 @@ function openAuth(mode = 'signup') {
 async function ensureProfile(user) {
   const { data: existing, error } = await supabase
     .from('community_profiles')
-    .select('id,public_id,username,display_name,bio')
+    .select('id,public_id,username,display_name,bio,interests,spotify_track_url')
     .eq('id', user.id)
     .maybeSingle();
   if (error) throw error;
@@ -76,8 +80,8 @@ async function ensureProfile(user) {
   const displayName = String(metadata.display_name || '').trim();
   if (/^[a-z0-9_]{3,24}$/.test(username) && displayName.length > 0) {
     const { data, error: insertError } = await supabase.from('community_profiles').insert({
-      id: user.id, username, display_name: displayName, bio: ''
-    }).select('id,public_id,username,display_name,bio').single();
+      id: user.id, username, display_name: displayName, bio: '', interests: [], spotify_track_url: null
+    }).select('id,public_id,username,display_name,bio,interests,spotify_track_url').single();
     if (!insertError) {
       currentProfile = data;
       setComposerAccess();
@@ -115,7 +119,9 @@ async function refreshSession(session) {
     return;
   }
   await ensureProfile(currentUser);
+  await loadFollowState();
   await loadFeed();
+  await loadNetwork(activeNetwork);
   await loadModerationQueue();
 }
 async function loadFeed() {
@@ -131,7 +137,7 @@ async function loadFeed() {
   let profiles = [];
   if (authorIds.length) {
     const result = await supabase.from('community_profiles')
-      .select('id,username,display_name,public_id')
+      .select('id,username,display_name,public_id,bio,interests,spotify_track_url')
       .in('id', authorIds);
     if (result.error) { showError(result.error); return; }
     profiles = result.data || [];
@@ -170,6 +176,11 @@ async function loadFeed() {
       status.textContent = 'Pending review';
       head.append(status);
     }
+    const profileButton = document.createElement('button');
+    profileButton.type = 'button'; profileButton.className = 'profile-open-button';
+    profileButton.dataset.action = 'view-profile'; profileButton.dataset.userId = post.author_id;
+    profileButton.textContent = 'View profile';
+    identity.append(profileButton);
     const body = document.createElement('p');
     body.className = 'post-copy';
     body.textContent = post.body;
@@ -178,6 +189,10 @@ async function loadFeed() {
     if (post.status === 'published' && currentUser && !own) {
       const actions = document.createElement('div');
       actions.className = 'post-actions';
+      const follow = document.createElement('button');
+      follow.type = 'button'; follow.className = 'action-button';
+      follow.dataset.action = 'follow'; follow.dataset.userId = post.author_id;
+      follow.textContent = currentFollowIds.has(post.author_id) ? '✓ Following' : '+ Follow';
       const report = document.createElement('button');
       report.type = 'button';
       report.className = 'action-button';
@@ -190,16 +205,136 @@ async function loadFeed() {
       block.dataset.action = 'block';
       block.dataset.userId = post.author_id;
       block.textContent = '⊘ Block author';
-      actions.append(report, block);
+      actions.append(follow, report, block);
       article.append(actions);
     }
     postList.append(article);
   }
 }
+
+async function loadFollowState() {
+  currentFollowIds = new Set();
+  if (!currentUser) return;
+  const { data, error } = await supabase.from('community_follows').select('followed_id').eq('follower_id', currentUser.id);
+  if (error) throw error;
+  currentFollowIds = new Set((data || []).map(row => row.followed_id));
+}
+async function toggleFollow(userId) {
+  if (!currentUser) { openAuth('signup'); return; }
+  if (!userId || userId === currentUser.id) return;
+  const following = currentFollowIds.has(userId);
+  const result = following
+    ? await supabase.from('community_follows').delete().eq('follower_id', currentUser.id).eq('followed_id', userId)
+    : await supabase.from('community_follows').insert({ follower_id: currentUser.id, followed_id: userId });
+  if (result.error) { showError(result.error); return; }
+  if (following) currentFollowIds.delete(userId); else currentFollowIds.add(userId);
+  notify(following ? 'You unfollowed this member.' : 'You are now following this member.');
+  await loadFeed(); await loadNetwork(activeNetwork);
+}
+async function toggleCloseFriend(userId) {
+  if (!currentUser || !userId || userId === currentUser.id) return;
+  const { data, error } = await supabase.from('community_close_friends').select('friend_id').eq('owner_id', currentUser.id).eq('friend_id', userId).maybeSingle();
+  if (error) { showError(error); return; }
+  const result = data
+    ? await supabase.from('community_close_friends').delete().eq('owner_id', currentUser.id).eq('friend_id', userId)
+    : await supabase.from('community_close_friends').insert({ owner_id: currentUser.id, friend_id: userId });
+  if (result.error) { showError(result.error); return; }
+  notify(data ? 'Removed from Close Friends.' : 'Added to your private Close Friends list.');
+  await loadNetwork('close');
+}
+function openProfileEditor() {
+  if (!currentUser || !currentProfile) return;
+  $('profileUsername').value = currentProfile.username || '';
+  $('profileDisplayName').value = currentProfile.display_name || '';
+  $('profileBio').value = currentProfile.bio || '';
+  $('profileInterests').value = (currentProfile.interests || []).join(', ');
+  $('profileSpotify').value = currentProfile.spotify_track_url || '';
+  $('profileDialog').showModal();
+}
+async function openPublicProfile(userId) {
+  const { data: profile, error } = await supabase.from('community_profiles')
+    .select('id,public_id,username,display_name,bio,interests,spotify_track_url').eq('id', userId).maybeSingle();
+  if (error) { showError(error); return; }
+  if (!profile) { notify('This profile is not available.'); return; }
+  activePublicProfile = profile;
+  $('publicProfileAvatar').textContent = (profile.display_name || 'L').slice(0,1).toUpperCase();
+  $('publicProfileName').textContent = profile.display_name;
+  $('publicProfileHandle').textContent = '@' + profile.username + ' · ' + profile.public_id;
+  $('publicProfileBio').textContent = profile.bio || 'No biography added yet.';
+  const tags = $('publicProfileInterests'); tags.replaceChildren();
+  for (const interest of (profile.interests || [])) {
+    const tag = document.createElement('span'); tag.className = 'interest-tag'; tag.textContent = interest; tags.append(tag);
+  }
+  const spotify = $('publicProfileSpotify'); spotify.hidden = !profile.spotify_track_url;
+  if (profile.spotify_track_url) spotify.href = profile.spotify_track_url;
+  const [followers, following, closeFriend] = await Promise.all([
+    supabase.from('community_follows').select('follower_id', {count:'exact',head:true}).eq('followed_id', userId),
+    supabase.from('community_follows').select('followed_id', {count:'exact',head:true}).eq('follower_id', userId),
+    currentUser && currentUser.id !== userId
+      ? supabase.from('community_close_friends').select('friend_id').eq('owner_id', currentUser.id).eq('friend_id', userId).maybeSingle()
+      : Promise.resolve({data:null,error:null})
+  ]);
+  if (followers.error || following.error || closeFriend.error) { showError(followers.error || following.error || closeFriend.error); return; }
+  $('publicFollowerCount').textContent = String(followers.count || 0);
+  $('publicFollowingCount').textContent = String(following.count || 0);
+  const own = currentUser?.id === userId;
+  $('publicFollowButton').hidden = !currentUser || own;
+  $('publicFollowButton').textContent = currentFollowIds.has(userId) ? 'Unfollow' : 'Follow';
+  $('publicCloseFriendButton').hidden = !currentUser || own;
+  $('publicCloseFriendButton').textContent = closeFriend.data ? 'Remove Close Friend' : 'Add to Close Friends';
+  $('publicProfileDialog').showModal();
+}
+async function loadNetwork(type) {
+  const container = $('networkList');
+  if (!currentUser) { container.innerHTML = '<p class="empty-state">Sign in to see your network.</p>'; return; }
+  let profiles = [];
+  if (type === 'close') {
+    const { data, error } = await supabase.from('community_close_friends').select('friend_id').eq('owner_id', currentUser.id).order('created_at', {ascending:false});
+    if (error) { showError(error); return; }
+    const ids = (data || []).map(row => row.friend_id);
+    if (ids.length) { const result = await supabase.from('community_profiles').select('id,username,display_name').in('id', ids); if (result.error) { showError(result.error); return; } profiles = result.data || []; }
+  } else {
+    const column = type === 'followers' ? 'follower_id' : 'followed_id';
+    const match = type === 'followers' ? 'followed_id' : 'follower_id';
+    const { data, error } = await supabase.from('community_follows').select(column).eq(match, currentUser.id).order('created_at', {ascending:false});
+    if (error) { showError(error); return; }
+    const ids = (data || []).map(row => row[column]);
+    if (ids.length) { const result = await supabase.from('community_profiles').select('id,username,display_name').in('id', ids); if (result.error) { showError(result.error); return; } profiles = result.data || []; }
+  }
+  container.replaceChildren();
+  if (!profiles.length) { const empty = document.createElement('p'); empty.className = 'empty-state'; empty.textContent = type === 'close' ? 'Your Close Friends list is private and currently empty.' : 'No members here yet.'; container.append(empty); return; }
+  for (const profile of profiles) {
+    const row = document.createElement('div'); row.className = 'network-member';
+    const name = document.createElement('button'); name.type = 'button'; name.className = 'member-name';
+    name.textContent = profile.display_name + ' · @' + profile.username; name.addEventListener('click', () => openPublicProfile(profile.id)); row.append(name);
+    if (type === 'close') { const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'action-button'; remove.textContent = 'Remove'; remove.addEventListener('click', async () => { await toggleCloseFriend(profile.id); await loadNetwork('close'); }); row.append(remove); }
+    else if (type === 'following') { const unfollow = document.createElement('button'); unfollow.type = 'button'; unfollow.className = 'action-button'; unfollow.textContent = 'Unfollow'; unfollow.addEventListener('click', async () => { await toggleFollow(profile.id); }); row.append(unfollow); }
+    container.append(row);
+  }
+}
+async function searchMembers(query) {
+  const container = $('memberResults'); container.replaceChildren();
+  if (query.length < 2) { container.textContent = 'Type at least 2 characters to search.'; return; }
+  const { data, error } = await supabase.from('community_profiles').select('id,username,display_name').ilike('username', '%' + query + '%').limit(12);
+  if (error) { showError(error); return; }
+  const members = (data || []).filter(member => member.id !== currentUser?.id);
+  if (!members.length) { container.textContent = 'No matching members found.'; return; }
+  for (const member of members) {
+    const row = document.createElement('div'); row.className = 'directory-member';
+    const open = document.createElement('button'); open.type = 'button'; open.className = 'member-name'; open.textContent = member.display_name + ' · @' + member.username;
+    open.addEventListener('click', () => openPublicProfile(member.id));
+    const follow = document.createElement('button'); follow.type = 'button'; follow.className = 'action-button'; follow.textContent = currentFollowIds.has(member.id) ? 'Following' : 'Follow'; follow.disabled = !currentUser;
+    follow.addEventListener('click', async () => { await toggleFollow(member.id); await searchMembers(query); });
+    row.append(open, follow); container.append(row);
+  }
+}
+
 async function loadModerationQueue() {
-  const role = currentUser?.app_metadata?.role;
   const panel = $('moderationPanel');
-  if (!['admin', 'moderator'].includes(role)) { panel.hidden = true; return; }
+  if (!currentUser) { panel.hidden = true; return; }
+  const { data: canModerate, error: roleError } = await supabase.rpc('is_community_moderator');
+  if (roleError) { showError(roleError); panel.hidden = true; return; }
+  if (!canModerate) { panel.hidden = true; return; }
   panel.hidden = false;
   const [postsResult, reportsResult] = await Promise.all([
     supabase.from('community_posts').select('id,author_id,body,language,created_at').eq('status', 'pending').order('created_at').limit(50),
@@ -303,9 +438,14 @@ $('profileForm').addEventListener('submit', async (event) => {
   const username = $('profileUsername').value.trim().toLowerCase();
   const displayName = $('profileDisplayName').value.trim();
   if (!/^[a-z0-9_]{3,24}$/.test(username)) { notify('Username must be 3–24 lowercase letters, numbers or underscores.'); return; }
-  const { data, error } = await supabase.from('community_profiles').insert({
-    id: currentUser.id, username, display_name: displayName, bio: ''
-  }).select('id,public_id,username,display_name,bio').single();
+  const interests = $('profileInterests').value.split(',').map(item => item.trim()).filter(Boolean).slice(0, 12);
+  const spotify = $('profileSpotify').value.trim() || null;
+  if (spotify && !/^https:\/\/open\.spotify\.com\/track\/[A-Za-z0-9]+(?:\?.*)?$/.test(spotify)) { notify('Please use a valid Spotify track link.'); return; }
+  const payload = { username, display_name: displayName, bio: $('profileBio').value.trim(), interests, spotify_track_url: spotify };
+  const saveQuery = currentProfile
+    ? supabase.from('community_profiles').update(payload).eq('id', currentUser.id)
+    : supabase.from('community_profiles').insert({ id: currentUser.id, ...payload });
+  const { data, error } = await saveQuery.select('id,public_id,username,display_name,bio,interests,spotify_track_url').single();
   if (error) { showError(error); return; }
   currentProfile = data;
   profileDialog.close();
@@ -342,6 +482,8 @@ $('postText').addEventListener('input', () => {
 postList.addEventListener('click', async (event) => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
+  if (button.dataset.action === 'view-profile') { await openPublicProfile(button.dataset.userId); return; }
+  if (button.dataset.action === 'follow') { await toggleFollow(button.dataset.userId); return; }
   if (button.dataset.action === 'report') {
     activeReportPost = button.dataset.postId;
     reportDialog.showModal();
@@ -381,6 +523,21 @@ $('reportForm').addEventListener('submit', async (event) => {
   activeReportPost = null;
   $('reportDetails').value = '';
 });
+$('memberSearch').addEventListener('input', async () => { await searchMembers($('memberSearch').value.trim()); });
+$('editProfileButton').addEventListener('click', () => openProfileEditor());
+$('accountButton').addEventListener('click', () => { if (!currentUser) openAuth('signup'); else openProfileEditor(); });
+$('signOutButton').addEventListener('click', async () => {
+  const { error } = await supabase.auth.signOut();
+  if (error) showError(error); else { profileDialog.close(); notify('You have signed out.'); await refreshSession(null); }
+});
+$('closeProfileView').addEventListener('click', () => $('publicProfileDialog').close());
+$('publicFollowButton').addEventListener('click', async () => { if (activePublicProfile) { await toggleFollow(activePublicProfile.id); await openPublicProfile(activePublicProfile.id); } });
+$('publicCloseFriendButton').addEventListener('click', async () => { if (activePublicProfile) { await toggleCloseFriend(activePublicProfile.id); await openPublicProfile(activePublicProfile.id); } });
+document.querySelectorAll('.network-tab').forEach(tab => tab.addEventListener('click', async () => {
+  activeNetwork = tab.dataset.network;
+  document.querySelectorAll('.network-tab').forEach(item => item.classList.toggle('active', item === tab));
+  await loadNetwork(activeNetwork);
+}));
 document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', async () => {
   currentFeed = tab.dataset.feed;
   document.querySelectorAll('.tab').forEach(item => {
