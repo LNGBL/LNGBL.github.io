@@ -108,7 +108,7 @@
   <dialog id="passwordRecoveryDialog" class="modal compact"><form id="passwordRecoveryForm"><p class="eyebrow">ACCOUNT RECOVERY</p><h2>Choose a new password</h2><p>Use a long, unique password. Recovery links are single-use and expire according to the secure Auth settings.</p><label for="recoveryPassword">New password</label><input id="recoveryPassword" type="password" autocomplete="new-password" minlength="12" required><label for="recoveryPasswordConfirm">Confirm new password</label><input id="recoveryPasswordConfirm" type="password" autocomplete="new-password" minlength="12" required><div class="modal-actions"><button class="secondary-button" type="button" onclick="document.getElementById('passwordRecoveryDialog').close()">Cancel</button><button class="primary-button" id="recoverySubmit" type="submit">Update password</button></div></form></dialog>
 
   <dialog id="profileDialog" class="modal compact">
-    <form id="profileForm"><p class="eyebrow">MEMBER PROFILE</p><h2 id="profileFormHeading">Complete your profile</h2>
+    <form id="profileForm"><button class="modal-close-button" id="closeProfileDialog" type="button" aria-label="Close profile window" title="Close">×</button><p class="eyebrow">MEMBER PROFILE</p><h2 class="profile-modal-heading" id="profileFormHeading">Complete your profile</h2>
       <p>Your username is public. Do not use your full legal name, address, school, phone number or other private details.</p>
       <label for="profileUsername">Username</label><input id="profileUsername" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" required>
       <label for="profileDisplayName">Display name</label><input id="profileDisplayName" maxlength="60" required>
