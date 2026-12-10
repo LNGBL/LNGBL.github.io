@@ -8,6 +8,8 @@ const page = read('../social.html');
 const app = read('../assets/js/community-app.js');
 const coreMigration = read('../supabase/migrations/20261210230000_langblue_community_mvp_core.sql');
 const reportMigration = read('../supabase/migrations/20261210231500_community_reports_require_policy_acceptance.sql');
+const blockMigration = read('../supabase/migrations/20261211001000_community_blocked_authors_hidden_from_feed.sql');
+const grantsMigration = read('../supabase/migrations/20261210234500_community_mvp_least_privilege_grants.sql');
 const policy = read('../docs/COMMUNITY_POLICY.md');
 
 test('community supports English and Persian posts', () => {
@@ -77,6 +79,8 @@ test('browser code never trusts user-editable metadata for moderator access', ()
 
 test('blocking is enforced by database row-level policy and surfaced in the feed', () => {
   assert.match(coreMigration, /community_blocks/);
+  assert.match(blockMigration, /not exists \([\s\S]*community_blocks/);
+  assert.match(grantsMigration, /revoke all on table public\.community_posts from anon, authenticated, public/);
   assert.match(app, /community_blocks'\)\.insert/);
   assert.match(app, /Their posts will no longer appear in your feed/);
   assert.match(reportMigration, /community_policy_acceptances/);
