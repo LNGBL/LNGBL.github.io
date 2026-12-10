@@ -1,15 +1,15 @@
 # LangBlue Conversation Platform — Architecture
 
-**Status:** Approved product direction; architecture baseline  
+**Status:** Approved product direction; implementation baseline updated for full account reset  
 **Repository:** `LNGBL/LNGBL.github.io`  
 **Implementation branch:** `rebuild/conversation-platform`  
 **Production branch:** `main` (unchanged)
 
 ## 1. Product decision
 
-LangBlue is being rebuilt as a conversation-first social platform. Grammar, Vocabulary, and language-learning modules are no longer part of the primary product experience. The public brand, domain, Supabase project, and existing account identities remain.
+LangBlue is being rebuilt as a conversation-first social platform inspired by familiar feed, thread, community, and messaging patterns. Grammar, Vocabulary, flashcards, and the old learning-commerce experience are no longer the primary product. The public brand, domain, GitHub repository, and Supabase project remain.
 
-The rebuild is additive and staged. Do not drop legacy tables, subscriptions, user state, or files during the first release. Existing accounts should be migrated into the new profile experience without forcing account recreation.
+**Account continuity is intentionally discontinued:** the owner approved a full reset of all prior user accounts and data, subject to a verified encrypted backup and a separate final execution gate. Do not migrate old Auth identities or user profiles into LangBlue 2.0. Preserve only reviewed platform configuration, schema/security foundations, and reference content needed by the new product. Production deletion is not authorized until the backup gate in `RESET_AND_CUTOVER_PLAN.md` is satisfied.
 
 ## 2. Product surfaces
 
@@ -24,8 +24,8 @@ The rebuild is additive and staged. Do not drop legacy tables, subscriptions, us
 
 ## 3. Identity and registration
 
-- Keep `auth.users.id` as the private, immutable primary identity.
-- Keep the existing `public.profiles` row and username as the account continuity anchor.
+- Keep `auth.users.id` as the private, immutable primary identity for each newly registered account.
+- Create a new profile for each new account after the reset; do not carry over old usernames or profile rows.
 - Enforce usernames case-insensitively with a unique index on `lower(username)`.
 - Add a public, non-sequential identifier (for example `LB-7K4M2Q`) with a database unique constraint. Never expose auth UUIDs in public routes or feeds.
 - Profile display names may repeat; usernames and public IDs may not. This preserves readable display names without allowing account impersonation.
@@ -98,10 +98,12 @@ Because the existing project already has a guardian-consent foundation for voice
 
 ## 10. Migration and release sequence
 
-### Phase 0 — Baseline and safety
-- Keep `main` untouched.
-- Inventory current auth, profile, RLS, storage, and guardian-consent rules.
-- Add architecture documentation and tests on this feature branch.
+### Phase 0 — Baseline, backup and reset safety
+- Keep `main` and production data untouched while building the feature branch.
+- Inventory current auth, profile, RLS, storage, guardian-consent, billing and operational records.
+- Create and verify an encrypted off-site database backup and a separate Storage backup; a Supabase development branch is not a data backup.
+- Execute the full reset only after the backup is verified and the final destructive gate is confirmed.
+- Add architecture, reset and policy documentation on this feature branch.
 
 ### Phase 1 — Identity and public conversation
 - Add public IDs and case-insensitive username enforcement after checking existing duplicates.
@@ -127,7 +129,8 @@ Because the existing project already has a guardian-consent foundation for voice
 
 ## 11. Acceptance criteria
 
-- Existing users can sign in with their existing accounts.
+- All previous accounts and user data are removed only after the backup and reset gates pass.
+- New users can register and accept the current policy version before using social features.
 - Every user has one unique username and one unique public ID; auth UUIDs never appear publicly.
 - Public feed content is visible only when published and not removed.
 - DMs are strictly private to exactly two participants, including Realtime events.
@@ -135,4 +138,4 @@ Because the existing project already has a guardian-consent foundation for voice
 - Signup limits cannot be bypassed by calling the frontend directly, and shared IPs have an appeal path.
 - Token awards are fractional, server-authorized, idempotent, and auditable.
 - Voice cannot launch without moderation controls and required guardian-consent checks.
-- No production data is deleted during the first migration/cutover.
+- No production data is deleted before a verified backup and approved reset runbook are in place.
