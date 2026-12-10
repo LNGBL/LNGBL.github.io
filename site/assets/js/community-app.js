@@ -369,7 +369,7 @@ async function loadNetwork(type) {
     const { data, error } = await supabase.from('community_follows').select(column).eq(match, currentUser.id).order('created_at', {ascending:false});
     if (error) { showError(error); return; }
     const ids = (data || []).map(row => row[column]);
-    if (ids.length) { const result = await supabase.from('community_profiles').select('id,username,display_name').in('id', ids); if (result.error) { showError(error); return; } profiles = result.data || []; }
+    if (ids.length) { const result = await supabase.from('community_profiles').select('id,username,display_name').in('id', ids); if (result.error) { showError(result.error); return; } profiles = result.data || []; }
   }
   container.replaceChildren();
   if (!profiles.length) { const empty = document.createElement('p'); empty.className = 'empty-state'; empty.textContent = type === 'close' ? 'Your Close Friends list is private and currently empty.' : 'No members here yet.'; container.append(empty); return; }
