@@ -10,6 +10,7 @@ const coreMigration = read('../supabase/migrations/20261210230000_langblue_commu
 const reportMigration = read('../supabase/migrations/20261210231500_community_reports_require_policy_acceptance.sql');
 const blockMigration = read('../supabase/migrations/20261211001000_community_blocked_authors_hidden_from_feed.sql');
 const grantsMigration = read('../supabase/migrations/20261210234500_community_mvp_least_privilege_grants.sql');
+const socialGraphMigration = read('../supabase/migrations/20261211003000_community_profiles_follows_close_friends.sql');
 const policy = read('../docs/COMMUNITY_POLICY.md');
 
 test('community supports English and Persian posts', () => {
@@ -73,7 +74,7 @@ test('account, policy, report and moderation dialogs are wired in the page', () 
 });
 
 test('browser code never trusts user-editable metadata for moderator access', () => {
-  assert.match(app, /app_metadata\?\.role/);
+  assert.match(app, /rpc\('is_community_moderator'\)/);
   assert.doesNotMatch(app, /user_metadata\?\.role/);
 });
 
@@ -84,4 +85,29 @@ test('blocking is enforced by database row-level policy and surfaced in the feed
   assert.match(app, /community_blocks'\)\.insert/);
   assert.match(app, /Their posts will no longer appear in your feed/);
   assert.match(reportMigration, /community_policy_acceptances/);
+});
+
+test('profiles support safe public details and Spotify track links', () => {
+  assert.match(socialGraphMigration, /interests text\[\]/);
+  assert.match(socialGraphMigration, /spotify_track_url/);
+  assert.match(socialGraphMigration, /open\\.spotify\\.com\\/track/);
+  assert.match(app, /profileBio/);
+  assert.match(app, /profileInterests/);
+  assert.match(app, /profileSpotify/);
+});
+test('follow graph and Close Friends have distinct row-level privacy', () => {
+  assert.match(socialGraphMigration, /community_follows/);
+  assert.match(socialGraphMigration, /community_close_friends/);
+  assert.match(socialGraphMigration, /close friends list is private to its owner/);
+  assert.match(app, /toggleFollow/);
+  assert.match(app, /toggleCloseFriend/);
+  assert.match(app, /data-network="followers"/);
+  assert.match(app, /data-network="following"/);
+  assert.match(app, /data-network="close"/);
+});
+test('moderator authority includes the trusted server-side platform admin registry', () => {
+  assert.match(socialGraphMigration, /public\.platform_admins/);
+  assert.match(socialGraphMigration, /auth\.jwt\(\)->'app_metadata'->>'role'/);
+  assert.match(socialGraphMigration, /security definer/);
+  assert.doesNotMatch(socialGraphMigration, /raw_user_meta_data|user_metadata/);
 });
