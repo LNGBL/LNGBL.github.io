@@ -162,10 +162,16 @@ async function loadFeed() {
   if (engagement.error) { showError(engagement.error); return; }
   const engagementMap = new Map((engagement.data || []).map(row => [row.post_id, row]));
   const orderedPosts = [...(posts || [])];
-  if (currentFeed === 'explore') orderedPosts.sort((x,y) =>
-    (Number(engagementMap.get(y.id)?.suggestion_count || 0)-Number(engagementMap.get(x.id)?.suggestion_count || 0)) ||
-    (new Date(y.created_at)-new Date(x.created_at))
-  );
+  if (currentFeed === 'explore') {
+    const recommended = orderedPosts.filter(post =>
+      post.status === 'published' && Number(engagementMap.get(post.id)?.suggestion_count || 0) > 0
+    );
+    orderedPosts.splice(0, orderedPosts.length, ...recommended);
+    orderedPosts.sort((x,y) =>
+      (Number(engagementMap.get(y.id)?.suggestion_count || 0)-Number(engagementMap.get(x.id)?.suggestion_count || 0)) ||
+      (new Date(y.created_at)-new Date(x.created_at))
+    );
+  }
   postList.replaceChildren();
   if (!posts?.length) {
     const empty = document.createElement('p');
