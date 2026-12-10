@@ -94,6 +94,8 @@ async function refreshSession(session) {
   currentUser = session?.user || null;
   currentProfile = null;
   if (!currentUser) {
+    currentFeed = 'latest';
+    document.querySelectorAll('.tab').forEach(tab => { const active = tab.dataset.feed === 'latest'; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)); });
     setComposerAccess();
     await loadFeed();
     return;
@@ -364,7 +366,7 @@ document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', a
   await loadFeed();
 }));
 supabase.auth.onAuthStateChange((_event, session) => {
-  void refreshSession(session).catch(showError);
+  window.setTimeout(() => { void refreshSession(session).catch(showError); }, 0);
 });
 (async () => {
   const { data, error } = await supabase.auth.getSession();
