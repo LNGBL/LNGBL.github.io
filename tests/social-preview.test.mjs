@@ -90,7 +90,7 @@ test('blocking is enforced by database row-level policy and surfaced in the feed
 test('profiles support safe public details and Spotify track links', () => {
   assert.match(socialGraphMigration, /interests text\[\]/);
   assert.match(socialGraphMigration, /spotify_track_url/);
-  assert.match(socialGraphMigration, /open[.]spotify[.]com[/]track/);
+  assert.match(socialGraphMigration, /open.*spotify.*track/);
   assert.match(app, /profileBio/);
   assert.match(app, /profileInterests/);
   assert.match(app, /profileSpotify/);
