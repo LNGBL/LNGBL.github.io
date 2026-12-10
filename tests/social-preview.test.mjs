@@ -114,6 +114,6 @@ test('moderator authority includes the trusted server-side platform admin regist
 });
 
 test('root homepage opens the new community platform', () => {
-  assert.match(homepage, /url=\/social\.html/);
-  assert.match(homepage, /location\.replace\('\/social\.html'\)/);
+  assert.match(homepage, /href="\/social\.html"/);
+  assert.match(homepage, /ورود به جامعهٔ LangBlue/);
 });
