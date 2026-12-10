@@ -74,7 +74,7 @@ using (owner_id = (select auth.uid()));
 -- Trust the server-managed platform_admins registry and signed app_metadata.
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
-grant usage on schema private to authenticated;
+grant usage on schema private to authenticated, anon;
 create or replace function private.is_community_moderator()
 returns boolean
 language sql
@@ -92,7 +92,7 @@ as $$
     );
 $$;
 revoke all on function private.is_community_moderator() from public, anon, authenticated;
-grant execute on function private.is_community_moderator() to authenticated;
+grant execute on function private.is_community_moderator() to authenticated, anon;
 
 create or replace function public.is_community_moderator()
 returns boolean
@@ -104,7 +104,7 @@ as $$
   select private.is_community_moderator();
 $$;
 revoke all on function public.is_community_moderator() from public, anon;
-grant execute on function public.is_community_moderator() to authenticated;
+grant execute on function public.is_community_moderator() to authenticated, anon;
 
 drop policy if exists "published posts and own posts are readable" on public.community_posts;
 create policy "published posts and own posts are readable"
