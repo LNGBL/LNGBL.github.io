@@ -99,10 +99,12 @@ async function refreshSession(session) {
   currentUser = session?.user || null;
   currentProfile = null;
   if (!currentUser) {
+    currentFollowIds = new Set();
     currentFeed = 'latest';
     document.querySelectorAll('.tab').forEach(tab => { const active = tab.dataset.feed === 'latest'; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)); });
     setComposerAccess();
     await loadFeed();
+    await loadNetwork(activeNetwork);
     return;
   }
   const { data: acceptance, error } = await supabase
@@ -381,12 +383,6 @@ async function moderatePost(id, status) {
   await loadFeed();
   await loadModerationQueue();
 }
-$('accountButton').addEventListener('click', async () => {
-  if (!currentUser) { openAuth('signup'); return; }
-  const { error } = await supabase.auth.signOut();
-  if (error) showError(error);
-  else { notify('You have signed out.'); await refreshSession(null); }
-});
 $('signupMode').addEventListener('click', () => setAuthMode('signup'));
 $('loginMode').addEventListener('click', () => setAuthMode('login'));
 $('signInPrompt').addEventListener('click', () => openAuth('signup'));
