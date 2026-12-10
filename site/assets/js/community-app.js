@@ -358,13 +358,18 @@ async function loadNetwork(type) {
     if (error) { showError(error); return; }
     const ids = (data || []).map(row => row.friend_id);
     if (ids.length) { const result = await supabase.from('community_profiles').select('id,username,display_name').in('id', ids); if (result.error) { showError(result.error); return; } profiles = result.data || []; }
+  } else if (type === 'blocked') {
+    const { data, error } = await supabase.from('community_blocks').select('blocked_id').eq('blocker_id', currentUser.id).order('created_at', {ascending:false});
+    if (error) { showError(error); return; }
+    const ids = (data || []).map(row => row.blocked_id);
+    if (ids.length) { const result = await supabase.from('community_profiles').select('id,username,display_name').in('id', ids); if (result.error) { showError(result.error); return; } profiles = result.data || []; }
   } else {
     const column = type === 'followers' ? 'follower_id' : 'followed_id';
     const match = type === 'followers' ? 'followed_id' : 'follower_id';
     const { data, error } = await supabase.from('community_follows').select(column).eq(match, currentUser.id).order('created_at', {ascending:false});
     if (error) { showError(error); return; }
     const ids = (data || []).map(row => row[column]);
-    if (ids.length) { const result = await supabase.from('community_profiles').select('id,username,display_name').in('id', ids); if (result.error) { showError(result.error); return; } profiles = result.data || []; }
+    if (ids.length) { const result = await supabase.from('community_profiles').select('id,username,display_name').in('id', ids); if (result.error) { showError(error); return; } profiles = result.data || []; }
   }
   container.replaceChildren();
   if (!profiles.length) { const empty = document.createElement('p'); empty.className = 'empty-state'; empty.textContent = type === 'close' ? 'Your Close Friends list is private and currently empty.' : 'No members here yet.'; container.append(empty); return; }
@@ -373,6 +378,7 @@ async function loadNetwork(type) {
     const name = document.createElement('button'); name.type = 'button'; name.className = 'member-name';
     name.textContent = profile.display_name + ' · @' + profile.username; name.addEventListener('click', () => openPublicProfile(profile.id)); row.append(name);
     if (type === 'close') { const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'action-button'; remove.textContent = 'Remove'; remove.addEventListener('click', async () => { await toggleCloseFriend(profile.id); await loadNetwork('close'); }); row.append(remove); }
+    else if (type === 'blocked') { const unblock = document.createElement('button'); unblock.type = 'button'; unblock.className = 'action-button'; unblock.textContent = 'Unblock'; unblock.addEventListener('click', async () => { const {error}=await supabase.from('community_blocks').delete().eq('blocker_id',currentUser.id).eq('blocked_id',profile.id); if(error)showError(error);else{notify('Member unblocked.');await loadNetwork('blocked');} }); row.append(unblock); }
     else if (type === 'following') { const unfollow = document.createElement('button'); unfollow.type = 'button'; unfollow.className = 'action-button'; unfollow.textContent = 'Unfollow'; unfollow.addEventListener('click', async () => { await toggleFollow(profile.id); }); row.append(unfollow); }
     container.append(row);
   }
