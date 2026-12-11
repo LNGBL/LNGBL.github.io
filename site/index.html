@@ -78,7 +78,7 @@
             <div class="tool-panel-heading"><strong>Embedded link</strong><span>Preview only in this build</span></div>
             <label for="postLink">https:// link</label><input id="postLink" type="url" maxlength="500" placeholder="https://example.com">
           </section>
-          <p class="content-note" id="contentNote" hidden>Content note selected. This is a notice label, not a way to publish material that violates LangBlue rules.</p>
+          <label class="content-note-editor" id="contentNote" hidden for="contentNoteText">Content note<input id="contentNoteText" maxlength="160" placeholder="Add a short context note"></label>
         </div>
         <div class="composer-bottom"><label class="language-label" for="postLanguage">Post language</label><select id="postLanguage" disabled><option value="en">English</option><option value="fa">فارسی</option></select><span class="counter" id="counter">0 / 1200</span><button class="primary-button" id="composerSubmit" type="submit" disabled>Publish</button></div>
       </form>
@@ -111,6 +111,7 @@
         <p>Official LangBlue community.</p>
         <div class="official-subproject"><strong>Power 👨</strong><span class="gold-star" aria-label="Official subproject">★</span></div>
       </section>
+      <section class="side-card wellbeing-card" id="wellbeingCard" hidden aria-live="polite"><p class="eyebrow">WELLBEING</p><h2>Take a short reset</h2><p id="wellbeingMessage">A little break can help you return with focus.</p><button type="button" class="secondary-button" id="dismissWellbeing">I’ll take a break</button><button type="button" class="text-button" id="dismissWellbeingNow">Not now</button></section>
       <section class="side-card distinction-card">
         <p class="eyebrow">COMMUNITY DISTINCTION</p>
         <h2><span class="blue-star" aria-hidden="true">✦</span> Blue Star</h2>
@@ -132,7 +133,7 @@
         <label for="authDisplayName">Display name</label><input id="authDisplayName" maxlength="60" autocomplete="nickname" required>
         <label for="languageRole">Learning profile</label><select id="languageRole"><option value="learner">Language learner</option><option value="teacher">Language teacher</option></select>
         <label for="languageLevel">Language level</label><select id="languageLevel"><option value="A1">A1 · Beginner</option><option value="A2">A2 · Elementary</option><option value="B1" selected>B1 · Intermediate</option><option value="B2">B2 · Upper intermediate</option><option value="C1">C1 · Advanced</option><option value="C2">C2 · Proficient</option></select>
-        <p class="field-hint">These choices are interface fields for the next data-wiring stage.</p>
+        <p class="field-hint">Choose your learning role and CEFR level. Your feed will use this information to improve discovery.</p>
       </div>
       <div class="modal-actions"><button class="secondary-button" type="button" onclick="document.getElementById('authDialog').close()">Cancel</button><button class="primary-button" id="authSubmit" type="submit">Create account</button></div>
     </form>
@@ -148,12 +149,14 @@
       <label for="profileBio">Biography <span class="field-hint">160 characters</span></label><textarea id="profileBio" maxlength="160" rows="3" placeholder="A little about your interests…"></textarea>
       <label for="profileInterests">Interests <span class="field-hint">Up to 12, separated by commas</span></label><input id="profileInterests" maxlength="240" placeholder="Languages, history, music…">
       <label for="profileSpotify">Favorite Spotify track link</label><input id="profileSpotify" type="url" maxlength="300" placeholder="https://open.spotify.com/track/…">
+       <label for="profileLanguageRole">Learning profile</label><select id="profileLanguageRole"><option value="learner">Language learner</option><option value="teacher">Language teacher</option></select>
+       <label for="profileLanguageLevel">Language level</label><select id="profileLanguageLevel"><option value="A1">A1 · Beginner</option><option value="A2">A2 · Elementary</option><option value="B1">B1 · Intermediate</option><option value="B2">B2 · Upper intermediate</option><option value="C1">C1 · Advanced</option><option value="C2">C2 · Proficient</option></select>
       <section class="profile-media-editor">
-        <div class="tool-panel-heading"><strong>Profile media</strong><span>Up to 3 items · local preview</span></div>
+        <div class="tool-panel-heading"><strong>Profile media</strong><span>Up to 3 items · saved to your public profile</span></div>
         <label for="profileMedia">Choose images or short clips</label>
         <input id="profileMedia" type="file" accept="image/*,video/mp4,video/webm,image/gif" multiple>
         <div id="profileMediaPreview" class="profile-media-preview" aria-live="polite"></div>
-        <p class="field-hint">Preview only for now. Upload and storage rules will be connected during the backend stage.</p>
+        <p class="field-hint">Images and short clips are publicly visible on your profile. Maximum 3 files, 15 MB each.</p>
       </section>
       <p class="field-hint">Only a Spotify track link is accepted. Your bio and interests are public; avoid private details.</p>
       <div class="modal-actions"><button class="secondary-button" type="button" id="signOutButton">Sign out</button><button class="primary-button" id="profileSaveButton" type="submit">Save profile</button></div>
@@ -162,7 +165,7 @@
 
   <dialog id="publicProfileDialog" class="modal compact">
     <div class="public-profile-head"><div class="avatar avatar-green" id="publicProfileAvatar">L</div><div><p class="eyebrow">MEMBER PROFILE</p><h2 id="publicProfileName">Member</h2><p id="publicProfileHandle" class="field-hint">@member</p></div></div>
-    <p id="publicProfileBio" class="profile-bio"></p><div id="publicProfileInterests" class="interest-tags"></div>
+    <p id="publicProfileBio" class="profile-bio"></p><div id="publicProfileInterests" class="interest-tags"></div><div id="publicProfileMedia" class="public-profile-media"></div>
     <a id="publicProfileSpotify" class="spotify-link" href="#" target="_blank" rel="noopener noreferrer" hidden><span class="spotify-art">♫</span><span><small>PINNED TRACK</small><strong>Open favorite track on Spotify</strong></span><span class="spotify-open">↗</span></a>
     <div class="profile-stats"><span><strong id="publicFollowerCount">0</strong> Followers</span><span><strong id="publicFollowingCount">0</strong> Following</span></div>
     <div class="profile-activity-tabs" role="tablist" aria-label="Member activity">
