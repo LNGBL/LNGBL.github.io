@@ -778,12 +778,12 @@ $('composer').addEventListener('submit', async (event) => {
   const body = postText.value.trim();
   if (!body) return;
   $('composerSubmit').disabled = true;
-  const wordCount=body.split(/\\s+/).filter(Boolean).length;
+  const wordCount=body.split(/\s+/).filter(Boolean).length;
   const wordLimit=currentCommunityPaid?5000:1200;
   if(wordCount>wordLimit){notify('Your current plan allows up to '+wordLimit+' words per post.');$('composerSubmit').disabled=false;return;}
   const linkUrl=$('postLink').value.trim()||null;
-  if(linkUrl&&!/^https:\\/\\//i.test(linkUrl)){notify('Only secure HTTPS links can be embedded.');$('composerSubmit').disabled=false;return;}
-  const hashtags=[...new Set((($('postHashtags').value+' '+body).match(/#[\\p{L}\\p{N}_]+/gu)||[]).map(tag=>tag.slice(1).toLowerCase()))].slice(0,12);
+  if(linkUrl){let parsedLink;try{parsedLink=new URL(linkUrl);}catch{}if(!parsedLink||parsedLink.protocol!=='https:'){notify('Only secure HTTPS links can be embedded.');$('composerSubmit').disabled=false;return;}}
+  const hashtags=[...new Set((($('postHashtags').value+' '+body).match(/#[\p{L}\p{N}_]+/gu)||[]).map(tag=>tag.slice(1).toLowerCase()))].slice(0,12);
   const {data:createdPost,error}=await supabase.from('community_posts').insert({
     author_id:currentUser.id,body,language:$('postLanguage').value,link_url:linkUrl,
     content_warning:$('postWarning').value.trim()||null,hashtags
@@ -812,7 +812,6 @@ $('composer').addEventListener('submit', async (event) => {
   await loadFeed();
 });
 $('postText').addEventListener('input', () => {
-  const words=postText.value.trim().split(/\\s+/).filter(Boolean).length;
   $('counter').textContent=words+' words / '+(currentCommunityPaid?5000:1200);
 });
 postList.addEventListener('pointerdown',event=>{
@@ -899,7 +898,6 @@ document.querySelectorAll('[data-profile-timeline]').forEach(tab=>tab.addEventLi
  if(activePublicProfile)await loadProfileTimeline(activePublicProfile.id,activeProfileTimeline);
 }));
 $('showNewPosts').addEventListener('click',async()=>{$('newPostsBubble').hidden=true;currentFeed='latest';await loadFeed();window.scrollTo({top:0,behavior:'smooth'});});
-$('postText').addEventListener('input',()=>{const n=postText.value.trim().split(/\\s+/).filter(Boolean).length;$('counter').textContent=n+' words / '+(currentCommunityPaid?5000:1200);});
 $('themeSelect').addEventListener('change',()=>applyTheme($('themeSelect').value));
 document.querySelectorAll('[data-feed-link]').forEach(link=>link.addEventListener('click',async()=>{
   currentFeed=link.dataset.feedLink;
