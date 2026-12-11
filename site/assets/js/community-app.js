@@ -31,6 +31,7 @@ let communityCooldownUntil = null;
 let activeHashtag = null;
 let likeHoldTimer = null;
 let reactionPickerOpened = false;
+let birthdayAlreadySet = false;
 
 function applyTheme(theme) {
   const allowed = ['light','dark','teal','mustard','burgundy','cream'];
@@ -413,6 +414,18 @@ async function uploadProfileMedia(){
  $('profileMediaFiles').value='';
  await loadOwnProfileMedia();
 }
+
+async function loadOwnBirthday(){
+ if(!currentUser)return;
+ const {data,error}=await supabase.rpc('community_get_own_birthday');
+ if(error){showError(error);return;}
+ const row=Array.isArray(data)?data[0]:data;
+ birthdayAlreadySet=Boolean(row?.birth_month&&row?.birth_day);
+ $('profileBirthMonth').value=row?.birth_month||'';
+ $('profileBirthDay').value=row?.birth_day||'';
+ $('profileBirthMonth').disabled=birthdayAlreadySet;
+ $('profileBirthDay').disabled=birthdayAlreadySet;
+}
 async function loadOwnProfileMedia(){
  const box=$('profileMediaManager');if(!box||!currentUser)return;box.replaceChildren();
  const {data,error}=await supabase.from('community_profile_media').select('id,storage_path,media_type,sort_order').eq('user_id',currentUser.id).order('sort_order',{ascending:true}).limit(3);
@@ -602,6 +615,7 @@ function openProfileEditor() {
   $('profileLearningLevel').value = currentProfile?.learning_level || 'A1';
   $('profileDialog').showModal();
   void loadOwnProfileMedia();
+  void loadOwnBirthday();
 }
 async function openPublicProfile(userId) {
   const { data: profile, error } = await supabase.from('community_profiles')
@@ -848,6 +862,9 @@ $('profileForm').addEventListener('submit', async (event) => {
   if (!currentUser) return;
   const username = $('profileUsername').value.trim().toLowerCase();
   const displayName = $('profileDisplayName').value.trim();
+  const birthdayMonth=$('profileBirthMonth').value;
+  const birthdayDay=$('profileBirthDay').value;
+  if((birthdayMonth&&!birthdayDay)||(!birthdayMonth&&birthdayDay)){notify('Enter both birthday month and day, or leave both empty.');return;}
   if (!/^[a-z0-9_]{3,24}$/.test(username)) { notify('Username must be 3–24 lowercase letters, numbers or underscores.'); return; }
   const interests = $('profileInterests').value.split(',').map(item => item.trim()).filter(Boolean).slice(0, 12);
   const spotify = $('profileSpotify').value.trim() || null;
@@ -870,6 +887,10 @@ $('profileForm').addEventListener('submit', async (event) => {
     return;
   }
   currentProfile = data;
+  if(!birthdayAlreadySet&&birthdayMonth&&birthdayDay){
+    const birthdaySave=await supabase.rpc('community_set_own_birthday',{p_month:Number(birthdayMonth),p_day:Number(birthdayDay)});
+    if(birthdaySave.error)showError(birthdaySave.error);else{birthdayAlreadySet=true;$('profileBirthMonth').disabled=true;$('profileBirthDay').disabled=true;}
+  }
   await uploadProfileMedia();
   $('profileFormHeading').textContent = 'Edit your profile';
   $('profileSaveButton').textContent = 'Save changes';
