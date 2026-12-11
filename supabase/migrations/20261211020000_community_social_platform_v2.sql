@@ -217,7 +217,7 @@ begin
     select 1 from public.community_subscriptions s
     where s.user_id=new.author_id and s.status='active' and s.expires_at>now()
   ) into paid;
-  if word_count > case when paid then 5000 else 1200 end then
+  if word_count > (case when paid then 5000 else 1200 end) then
     raise exception 'Your current plan allows up to % words per post.',
       case when paid then 5000 else 1200 end using errcode='P0001';
   end if;
