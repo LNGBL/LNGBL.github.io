@@ -3,6 +3,7 @@
 ## Implemented in this development branch
 
 - Database foundations for post views, reposts, private bookmarks, comments, polls, normalized hashtags, profile media metadata, temporary post-media metadata, reactions, community subscriptions and birthday reward claims.
+- Private Storage bucket schema, profile image/GIF upload and removal UI, temporary post-image slideshow upload, signed media URLs and a scheduled cleanup Edge Function/workflow.
 - Free-tier limits: 100 saved posts and 1,200 words per post. Active community subscription raises the limits to 10,000 saved posts and 5,000 words per post.
 - PX activation values are represented only by SHA-256 hashes in the database. Plaintext activation values are not committed to Git.
 - Community plans: 3 months / 450,000 IRR; 6 months / 650,000 IRR; 12 months / 1,320,000 IRR.
@@ -23,7 +24,7 @@
 This branch is not production-ready until the migrations have been reviewed and applied to a Supabase preview database, the browser code has passed CI, and the remaining media/age-verification work is completed.
 
 1. **Supabase migrations:** the new SQL migrations are committed to this branch only. They have not been applied to the live project.
-2. **Media storage:** the schema records profile media (maximum three entries) and five-hour post-media expiry, but the private Storage bucket, upload UI, slideshow UI and scheduled object-deletion worker still need to be deployed.
+2. **Media storage:** bucket, upload/slideshow UI and cleanup worker are included in this branch. Before activation, apply the storage migration, deploy `community-media-cleanup`, set `SUPABASE_SERVICE_ROLE_KEY` and `COMMUNITY_MEDIA_CLEANUP_SECRET` as Edge Function secrets, and configure the GitHub Actions repository variable `SUPABASE_URL` plus secret `COMMUNITY_MEDIA_CLEANUP_SECRET`. The workflow deliberately skips cleanup until these are configured.
 3. **Age verification:** adult-only content is denied unless a server-controlled profile is marked `adult_verified`. No user-facing age-verification provider has been connected; until one is, adult-only content must remain unavailable. Do not treat a self-declared age or a browser flag as verification.
 4. **End-to-end encryption:** public posts cannot simultaneously be opaque to the server and fully available to server-side moderation, hashtag search and personalized ranking. Public posts therefore require transport encryption and server-side access controls. E2E encryption should be designed for private messages or private drafts, which are not part of the current community MVP.
 5. **Fourteen-layer security model:** the requested seven centralized, seven distributed and four parallel controls are a target architecture, not a claim that fourteen independent controls are already deployed. Each control needs a threat model, implementation evidence and security testing.
