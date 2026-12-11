@@ -2,9 +2,11 @@
 
 ## Community policy
 
-The current agreement protects lawful expression, including controversial and political opinions. Moderation is limited to explicit red flags such as threats, targeted harassment, doxxing, impersonation, fraud, spam, illegal exploitation and harm to minors. The agreement version is 2026-12-11; existing users must accept the updated agreement before publishing again. Adult-only content remains disabled until a suitable age-verification and safeguarding workflow is independently reviewed.
+LangBlue is an independent scientific and research community. Publishing is limited to academic, educational, analytical and research material in Persian or English. Political activity is prohibited for all viewpoints and affiliations, including campaigning, party or movement promotion, recruitment, mobilization and advocacy. Political science, political philosophy, political history and political economy are permitted only as academic/research subjects, not as political promotion or activism. All new posts are submitted as pending and require moderator approval before public publication. Agreement version: `2026-12-11-r2`; existing users must accept it before publishing again. Adult-oriented content remains disabled.
 
 ## Implemented in this development branch
+
+- Research-only publishing policy: Persian and English only; political activity prohibited; academic research on political subjects allowed; all new posts require moderator review before public publication.
 
 - Database foundations for post views, reposts, private bookmarks, comments, polls, normalized hashtags, profile media metadata, temporary post-media metadata, reactions, community subscriptions and birthday reward claims.
 - Private Storage bucket schema, profile image/GIF upload and removal UI, temporary post-image slideshow upload, signed media URLs and a scheduled cleanup Edge Function/workflow.
