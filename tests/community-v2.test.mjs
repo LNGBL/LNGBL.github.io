@@ -46,7 +46,8 @@ test('direct-publication migration removes pre-review and requires the updated a
   assert.match(direct,/status = 'published'/);
   assert.match(direct,/policy_version = '2026-12-11-r3'/);
   assert.match(direct,/where status = 'pending'/);
-  assert.doesNotMatch(direct,/status = 'pending'\s+and language/);
+  assert.match(direct,/where status = 'pending'\s+and language in \('en','fa'\)/);
+  assert.match(direct,/set status = 'published'/);
 });
 
 test('community policy migration enforces acceptance, disables adult content and isolates privileged RPC',()=>{
