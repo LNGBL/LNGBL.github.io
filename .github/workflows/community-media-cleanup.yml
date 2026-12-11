@@ -1,0 +1,32 @@
+name: Clean expired LangBlue community media
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove expired community media
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          CLEANUP_SECRET: ${{ secrets.COMMUNITY_MEDIA_CLEANUP_SECRET }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$CLEANUP_SECRET" ]; then
+            echo "::error::Configure SUPABASE_URL and COMMUNITY_MEDIA_CLEANUP_SECRET before enabling media cleanup."
+            exit 1
+          fi
+          if [[ ! "$SUPABASE_URL" =~ ^https://[a-z0-9-]+\.supabase\.co$ ]]; then
+            echo "::error::SUPABASE_URL must be the HTTPS URL of the LangBlue Supabase project."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --connect-timeout 10 --max-time 60 --retry 2 --retry-all-errors --retry-delay 5 \
+            --request POST "$SUPABASE_URL/functions/v1/community-media-cleanup" \
+            --header "Authorization: Bearer $CLEANUP_SECRET" \
+            --header "Content-Type: application/json" \
+            --data '{}'
