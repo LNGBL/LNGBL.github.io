@@ -212,6 +212,16 @@ async function loadFeed() {
   }
   const profileMap = new Map(profiles.map(profile => [profile.id, profile]));
   const postIds = (posts || []).map(post => post.id);
+  const mediaResult=postIds.length?await supabase.from('community_post_media').select('id,post_id,storage_path,expires_at').in('post_id',postIds).gt('expires_at',new Date().toISOString()).order('created_at',{ascending:true}):{data:[],error:null};
+  if(mediaResult.error){showError(mediaResult.error);return;}
+  const postMediaMap=new Map();
+  for(const media of (mediaResult.data||[])){
+    const seconds=Math.max(1,Math.min(3600,Math.floor((new Date(media.expires_at).getTime()-Date.now())/1000)));
+    const signed=await supabase.storage.from('community-media').createSignedUrl(media.storage_path,seconds);
+    if(signed.error){console.warn('Could not sign community media URL',signed.error);continue;}
+    if(!postMediaMap.has(media.post_id))postMediaMap.set(media.post_id,[]);
+    postMediaMap.get(media.post_id).push(signed.data.signedUrl);
+  }
   const engagement = currentUser && postIds.length
     ? await supabase.rpc('community_post_engagement', { p_post_ids: postIds })
     : { data: [], error: null };
@@ -301,6 +311,8 @@ async function loadFeed() {
     article.append(body);
     if(post.link_url){const link=document.createElement('a');link.className='embedded-link';link.href=post.link_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=post.link_url;article.append(link);}
     if(post.hashtags?.length){const tags=document.createElement('div');tags.className='post-hashtags';for(const value of post.hashtags){const tag=document.createElement('span');tag.textContent='#'+value;tags.append(tag);}article.append(tags);}
+    const mediaUrls=postMediaMap.get(post.id)||[];
+    if(mediaUrls.length)article.append(renderSlideshow(mediaUrls,'post-slideshow'));
     const poll=pollMap.get(post.id);
     if(poll){
       const pollBox=document.createElement('div');pollBox.className='community-poll';
@@ -357,6 +369,67 @@ async function loadFeed() {
 }
 
 
+
+
+function mediaExtension(file){
+ const map={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'};
+ return map[file.type]||null;
+}
+function renderSlideshow(urls,className){
+ const box=document.createElement('div');box.className=className;
+ const image=document.createElement('img');image.alt='Community image';image.loading='lazy';image.src=urls[0];box.append(image);
+ if(urls.length>1){
+  let index=0;const controls=document.createElement('div');controls.className='slideshow-controls';
+  const previous=document.createElement('button');previous.type='button';previous.textContent='‹';previous.setAttribute('aria-label','Previous image');
+  const count=document.createElement('span');count.textContent='1 / '+urls.length;
+  const next=document.createElement('button');next.type='button';next.textContent='›';next.setAttribute('aria-label','Next image');
+  const show=()=>{image.src=urls[index];count.textContent=(index+1)+' / '+urls.length;};
+  previous.addEventListener('click',()=>{index=(index-1+urls.length)%urls.length;show();});
+  next.addEventListener('click',()=>{index=(index+1)%urls.length;show();});
+  controls.append(previous,count,next);box.append(controls);
+ }
+ return box;
+}
+async function uploadProfileMedia(){
+ const files=Array.from($('profileMediaFiles').files||[]);if(!files.length)return;
+ const {count,error:countError}=await supabase.from('community_profile_media').select('id',{count:'exact',head:true}).eq('user_id',currentUser.id);
+ if(countError){showError(countError);return;}
+ if(files.length+(count||0)>3){notify('A profile can contain at most three images or GIFs.');return;}
+ let firstPath=null;
+ for(let i=0;i<files.length;i++){
+  const file=files[i],extension=mediaExtension(file);
+  if(!extension||file.size>8*1024*1024){notify('Use JPG, PNG, WEBP or GIF files up to 8 MB.');continue;}
+  const path=currentUser.id+'/profile/'+crypto.randomUUID()+'.'+extension;
+  const uploaded=await supabase.storage.from('community-media').upload(path,file,{contentType:file.type,upsert:false});
+  if(uploaded.error){showError(uploaded.error);continue;}
+  const inserted=await supabase.from('community_profile_media').insert({user_id:currentUser.id,storage_path:path,media_type:file.type==='image/gif'?'gif':'image',sort_order:(count||0)+i});
+  if(inserted.error){await supabase.storage.from('community-media').remove([path]);showError(inserted.error);continue;}
+  if(!firstPath)firstPath=path;
+ }
+ if(firstPath&&!currentProfile?.avatar_path){
+  const updated=await supabase.from('community_profiles').update({avatar_path:firstPath}).eq('id',currentUser.id);
+  if(updated.error)showError(updated.error);else currentProfile.avatar_path=firstPath;
+ }
+ $('profileMediaFiles').value='';
+}
+async function uploadPostMedia(postId){
+ const files=Array.from($('postMediaFiles').files||[]);if(!files.length)return;
+ if(files.length>6){notify('A slideshow can contain at most six images.');return;}
+ const paths=[];
+ for(const file of files){
+  const extension=mediaExtension(file);
+  if(!extension||file.size>8*1024*1024){notify('Use JPG, PNG, WEBP or GIF files up to 8 MB.');continue;}
+  const path=currentUser.id+'/posts/'+postId+'/'+crypto.randomUUID()+'.'+extension;
+  const uploaded=await supabase.storage.from('community-media').upload(path,file,{contentType:file.type,upsert:false});
+  if(uploaded.error){showError(uploaded.error);continue;}
+  paths.push(path);
+ }
+ if(paths.length){
+  const rows=paths.map(storage_path=>({post_id:postId,owner_id:currentUser.id,storage_path,media_type:'slideshow'}));
+  const inserted=await supabase.from('community_post_media').insert(rows);
+  if(inserted.error){await supabase.storage.from('community-media').remove(paths);showError(inserted.error);}
+ }
+}
 
 function showReactionPicker(postId,anchor){
  const article=anchor.closest('.post');if(!article)return;
@@ -518,6 +591,12 @@ async function openPublicProfile(userId) {
   for (const interest of (profile.interests || [])) {
     const tag = document.createElement('span'); tag.className = 'interest-tag'; tag.textContent = interest; tags.append(tag);
   }
+  const profileMediaBox=$('publicProfileMedia');profileMediaBox.replaceChildren();
+  const {data:profileMedia,error:profileMediaError}=await supabase.from('community_profile_media').select('storage_path,sort_order').eq('user_id',userId).order('sort_order',{ascending:true}).limit(3);
+  if(profileMediaError){showError(profileMediaError);return;}
+  const profileUrls=[];
+  for(const item of (profileMedia||[])){const signed=await supabase.storage.from('community-media').createSignedUrl(item.storage_path,3600);if(!signed.error)profileUrls.push(signed.data.signedUrl);}
+  if(profileUrls.length)profileMediaBox.append(renderSlideshow(profileUrls,'profile-slideshow'));
   const spotify = $('publicProfileSpotify'); spotify.hidden = !profile.spotify_track_url;
   if (profile.spotify_track_url) spotify.href = profile.spotify_track_url;
   const [followers, following, closeFriend] = await Promise.all([
@@ -765,6 +844,7 @@ $('profileForm').addEventListener('submit', async (event) => {
     return;
   }
   currentProfile = data;
+  await uploadProfileMedia();
   $('profileFormHeading').textContent = 'Edit your profile';
   $('profileSaveButton').textContent = 'Save changes';
   profileDialog.close();
@@ -790,6 +870,7 @@ $('composer').addEventListener('submit', async (event) => {
   }).select('id').single();
   $('composerSubmit').disabled = false;
   if (error) { showError(error); return; }
+  if(createdPost?.id)await uploadPostMedia(createdPost.id);
   if($('postPollToggle').checked&&createdPost?.id){
     const options=[1,2,3,4].map(i=>$('pollOption'+i).value.trim()).filter(Boolean);
     if($('pollQuestion').value.trim()&&options.length>=2){
@@ -798,7 +879,7 @@ $('composer').addEventListener('submit', async (event) => {
       else notify('Post published, but the poll could not be created.');
     }else notify('Post published; add a poll question and at least two options next time.');
   }
-  postText.value='';$('postLink').value='';$('postHashtags').value='';$('postWarning').value='';
+  postText.value='';$('postLink').value='';$('postHashtags').value='';$('postWarning').value='';$('postMediaFiles').value='';
   $('postPollToggle').checked=false;$('pollFields').hidden=true;
   ['pollQuestion','pollOption1','pollOption2','pollOption3','pollOption4'].forEach(id=>$(id).value='');
   $('counter').textContent='0 words / 1200';
