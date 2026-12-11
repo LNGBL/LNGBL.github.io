@@ -73,3 +73,16 @@ test('official project identities and the 100,000 follower policy are visible',(
  assert.match(html,/100,000/);
  assert.match(html,/OFFICIAL PROJECTS/);
 });
+
+test('private profiles hide profile data, follow graph and profile media from other users',()=>{
+ const privacy=readFileSync(new URL('../supabase/migrations/20261211031000_profile_privacy_and_blue_badge_threshold.sql',import.meta.url),'utf8');
+ assert.match(privacy,/follow graph respects profile visibility/);
+ assert.match(privacy,/profile media follows profile visibility/);
+ assert.match(privacy,/community media read registered paths/);
+ assert.match(privacy,/follower_profile\.profile_visibility = 'public'/);
+});
+test('scheduled cleanup skips safely when its server secrets are not configured',()=>{
+ const workflow=readFileSync(new URL('../.github/workflows/community-media-cleanup.yml',import.meta.url),'utf8');
+ assert.match(workflow,/::notice::Media cleanup is safely skipped/);
+ assert.match(workflow,/exit 0/);
+});
