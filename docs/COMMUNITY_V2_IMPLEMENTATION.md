@@ -1,5 +1,9 @@
 # LangBlue Community v2 — implementation and security plan
 
+## Community policy
+
+The current agreement protects lawful expression, including controversial and political opinions. Moderation is limited to explicit red flags such as threats, targeted harassment, doxxing, impersonation, fraud, spam, illegal exploitation and harm to minors. The agreement version is 2026-12-11; existing users must accept the updated agreement before publishing again. Adult-only content remains disabled until a suitable age-verification and safeguarding workflow is independently reviewed.
+
 ## Implemented in this development branch
 
 - Database foundations for post views, reposts, private bookmarks, comments, polls, normalized hashtags, profile media metadata, temporary post-media metadata, reactions, community subscriptions and birthday reward claims.
