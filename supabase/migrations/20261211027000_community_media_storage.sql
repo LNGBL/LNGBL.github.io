@@ -54,7 +54,7 @@ begin
     expected_prefix:=new.owner_id::text||'/posts/'||new.post_id::text||'/';
   end if;
   if left(new.storage_path,length(expected_prefix))<>expected_prefix then
-    raise exception 'Media must be stored in the owner's assigned folder.' using errcode='23514';
+    raise exception 'Media must be stored in the owner''s assigned folder.' using errcode='23514';
   end if;
   return new;
 end;
