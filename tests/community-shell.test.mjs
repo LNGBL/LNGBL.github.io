@@ -12,7 +12,7 @@ test('community app is the root page and has canonical SEO metadata',()=>{
 });
 test('community controls and safety surfaces are present',()=>{
  for(const id of ['composer','postText','memberSearch','networkList','moderationQueue','authDialog','profileDialog','rulesDialog','reportDialog','passwordRecoveryDialog'])assert.ok(html.includes('id="'+id+'"'),id);
- assert.match(html,/Every submission is reviewed before public publication/i);
+ assert.match(html,/without prior review/i);
  assert.match(html,/Political activity is not permitted/i);
  assert.match(html,/independent scientific and research community/i);
 });
