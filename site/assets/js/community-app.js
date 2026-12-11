@@ -259,7 +259,7 @@ async function loadFeed() {
   let profiles = [];
   if (authorIds.length) {
     const result = await supabase.from('community_profiles')
-      .select('id,username,display_name,public_id,bio,interests,spotify_track_url')
+      .select('id,username,display_name,public_id,bio,interests,spotify_track_url,language_level')
       .in('id', authorIds);
     if (result.error) { showError(result.error); return; }
     profiles = result.data || [];
@@ -855,14 +855,6 @@ $('composer').addEventListener('submit', async (event) => {
       ? [$('pollOptionOne').value.trim(), $('pollOptionTwo').value.trim()].filter(Boolean)
       : []
   });
-  if (!error && $('pollToggle').getAttribute('aria-expanded') === 'true') {
-    const question = $('pollQuestion').value.trim();
-    const options = [$('pollOptionOne').value.trim(), $('pollOptionTwo').value.trim()].filter(Boolean);
-    if (question && options.length < 2) {
-      notify('A poll needs a question and at least two options.');
-      return;
-    }
-  }
   $('composerSubmit').disabled = false;
   if (error) { showError(error); return; }
   postText.value = '';
