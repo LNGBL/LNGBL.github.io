@@ -51,3 +51,12 @@ test('community v2 has private media cleanup and safe visual feedback',()=>{
   assert.match(css,/eye-comfort/);
   assert.match(css,/post-slideshow/);
 });
+
+test('private profile setting is enforced by row-level security and final blue badge threshold is 100k',()=>{
+ const privacy=readFileSync(new URL('../supabase/migrations/20261211031000_profile_privacy_and_blue_badge_threshold.sql',import.meta.url),'utf8');
+ assert.match(privacy,/profile_visibility in \('public','private'\)/);
+ assert.match(privacy,/profile_visibility = 'public'/);
+ assert.match(privacy,/blue_badge_threshold = 100000/);
+ assert.match(html,/id="profileVisibility"/);
+ assert.match(app,/profile_visibility:/);
+});
