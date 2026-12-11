@@ -36,6 +36,8 @@ test('research-only agreement prohibits political activity and limits publicatio
   assert.match(app,/POLICY_VERSION = '2026-12-11-r2'/);
   assert.match(app,/status:'pending'/);
   assert.match(app,/Submitted for review/);
+  assert.doesNotMatch(app,/community_post_comments'\)\.insert/);
+  assert.match(app,/postPollToggle'\)\.disabled=true/);
 });
 
 test('community policy migration enforces acceptance, disables adult content and isolates privileged RPC',()=>{
