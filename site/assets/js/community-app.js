@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 
 const SUPABASE_URL = 'https://ocxeyponzzcvlrvwndji.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Ciwi3i81I-1_h-rtFF5Djw_ZPthKnRg';
-const POLICY_VERSION = '2026-12-11';
+const POLICY_VERSION = '2026-12-11-r2';
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 });
@@ -54,6 +54,7 @@ function setComposerAccess() {
   const enabled = Boolean(currentUser && currentProfile);
   postText.disabled = !enabled;
   $('postLanguage').disabled = !enabled;
+  if ($('researchAttestation')) $('researchAttestation').disabled = !enabled;
   $('composerSubmit').disabled = !enabled;
   $('signInPrompt').hidden = enabled;
   $('accountButton').textContent = currentUser ? (currentProfile?.username ? '@' + currentProfile.username : 'My account') : 'Sign in';
@@ -349,9 +350,8 @@ async function loadFeed() {
       const saved=savedIds.has(post.id);bookmark.classList.toggle('is-active',saved);bookmark.textContent=saved?'▣ Saved':'▢ Save';
       const repost=document.createElement('button');repost.type='button';repost.className='action-button';repost.dataset.action='repost';repost.dataset.postId=post.id;
       const reposted=repostedIds.has(post.id);repost.classList.toggle('is-active',reposted);repost.textContent=(reposted?'↶ Reposted':'↶ Repost')+' · '+Number(social.repost_count||0);
-      const comment=document.createElement('button');comment.type='button';comment.className='action-button';comment.dataset.action='comment';comment.dataset.postId=post.id;comment.textContent='Comment · '+Number(social.comment_count||0);
       const views=document.createElement('span');views.className='post-view-count';views.textContent='◉ '+Number(social.view_count||0)+' views';
-      actions.append(like,repost,bookmark,comment,share,suggest,views);
+      actions.append(like,repost,bookmark,share,suggest,views);
       const reactions=reactionMap.get(post.id)||[];
       if(reactions.length){const summary=document.createElement('span');summary.className='post-view-count';summary.textContent=reactions.map(r=>({heart:'❤️',laugh:'😂',surprised:'😮',sad:'😢',clap:'👏',sparkle:'✨'}[r.reaction_key])+' '+r.reaction_count).join(' · ');actions.append(summary);}
       if (currentUser && !own) {
@@ -906,6 +906,9 @@ $('composer').addEventListener('submit', async (event) => {
   if (!currentUser || !currentProfile) { openAuth('signup'); return; }
   const body = postText.value.trim();
   if (!body) return;
+  if (!$('researchAttestation')?.checked) { notify('Please confirm that this is academic or research content, not political activity.'); return; }
+  const language = $('postLanguage').value;
+  if (!['en','fa'].includes(language)) { notify('Only Persian and English posts are accepted.'); return; }
   $('composerSubmit').disabled = true;
   const wordCount=body.split(/\s+/).filter(Boolean).length;
   const wordLimit=currentCommunityPaid?5000:1200;
@@ -914,7 +917,7 @@ $('composer').addEventListener('submit', async (event) => {
   if(linkUrl){let parsedLink;try{parsedLink=new URL(linkUrl);}catch{}if(!parsedLink||parsedLink.protocol!=='https:'){notify('Only secure HTTPS links can be embedded.');$('composerSubmit').disabled=false;return;}}
   const hashtags=[...new Set((($('postHashtags').value+' '+body).match(/#[\p{L}\p{N}_]+/gu)||[]).map(tag=>tag.slice(1).toLowerCase()))].slice(0,12);
   const {data:createdPost,error}=await supabase.from('community_posts').insert({
-    author_id:currentUser.id,body,language:$('postLanguage').value,link_url:linkUrl,
+    author_id:currentUser.id,body,language,status:'pending',link_url:linkUrl,
     content_warning:$('postWarning').value.trim()||null,hashtags
   }).select('id').single();
   $('composerSubmit').disabled = false;
@@ -928,11 +931,11 @@ $('composer').addEventListener('submit', async (event) => {
       else notify('Post published, but the poll could not be created.');
     }else notify('Post published; add a poll question and at least two options next time.');
   }
-  postText.value='';$('postLink').value='';$('postHashtags').value='';$('postWarning').value='';$('postMediaFiles').value='';
+  postText.value='';$('postLink').value='';$('postHashtags').value='';$('postWarning').value='';$('postMediaFiles').value='';$('researchAttestation').checked=false;
   $('postPollToggle').checked=false;$('pollFields').hidden=true;
   ['pollQuestion','pollOption1','pollOption2','pollOption3','pollOption4'].forEach(id=>$(id).value='');
   $('counter').textContent='0 words / 1200';
-  notify('Published. You are responsible for your post; members can report content afterwards.');
+  notify('Submitted for review. It will appear publicly only after moderator approval.');
   currentFeed = 'mine';
   document.querySelectorAll('.tab').forEach(tab => {
     const active = tab.dataset.feed === 'mine';
@@ -960,7 +963,7 @@ postList.addEventListener('click', async (event) => {
   if(button.dataset.action==='reaction'){await toggleReaction(button.dataset.postId,button.dataset.reaction);return;}
   if(button.dataset.action==='bookmark'){await toggleBookmark(button.dataset.postId);return;}
   if(button.dataset.action==='repost'){await toggleRepost(button.dataset.postId);return;}
-  if(button.dataset.action==='comment'){activeCommentPost=button.dataset.postId;$('commentDialog').showModal();return;}
+  if(button.dataset.action==='comment'){notify('Comments are currently disabled in the research-only community.');return;}
   if(button.dataset.action==='poll-vote'){await castPollVote(button.dataset.pollId,button.dataset.optionId);return;}
   if (button.dataset.action === 'suggest') { await suggestPostForExplore(button.dataset.postId); return; }
   if (button.dataset.action === 'share') { await sharePost(button.dataset.postId); return; }
@@ -1017,13 +1020,10 @@ $('redeemCommunityCode').addEventListener('click',async()=>{
  notify('Community plan activated'+(expiry?' until '+new Date(expiry).toLocaleDateString():'.'));
  await loadFeed();
 });
-$('postPollToggle').addEventListener('change',()=>{$('pollFields').hidden=!$('postPollToggle').checked;});
+$('postPollToggle').disabled=true;
+$('postPollToggle').closest('label')?.setAttribute('hidden','');
 $('cancelComment').addEventListener('click',()=>{$('commentDialog').close();activeCommentPost=null;});
-$('commentForm').addEventListener('submit',async event=>{
- event.preventDefault();if(!currentUser||!activeCommentPost)return;
- const {error}=await supabase.from('community_post_comments').insert({post_id:activeCommentPost,author_id:currentUser.id,body:$('commentBody').value.trim()});
- if(error){showError(error);return;} $('commentDialog').close();$('commentBody').value='';activeCommentPost=null;notify('Comment published.');await loadFeed();
-});
+$('commentForm').addEventListener('submit',event=>{event.preventDefault();notify('Comments are currently disabled in the research-only community.');});
 document.querySelectorAll('[data-profile-timeline]').forEach(tab=>tab.addEventListener('click',async()=>{
  activeProfileTimeline=tab.dataset.profileTimeline;document.querySelectorAll('[data-profile-timeline]').forEach(t=>t.classList.toggle('active',t===tab));
  if(activePublicProfile)await loadProfileTimeline(activePublicProfile.id,activeProfileTimeline);
