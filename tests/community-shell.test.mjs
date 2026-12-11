@@ -47,5 +47,5 @@ test('community expansion migration adds private saves and aggregate engagement'
  for(const table of ['community_post_views','community_post_bookmarks','community_post_reposts','community_comments']) assert.match(migration,new RegExp('create table if not exists public\\.'+table));
  assert.match(migration,/enable row level security/i);
  assert.match(migration,/security definer/i);
- assert.match(migration,/cardinality\\(coalesce\\(p_post_ids/);
+ assert.match(migration,/cardinality\(coalesce\(p_post_ids/);
 });
