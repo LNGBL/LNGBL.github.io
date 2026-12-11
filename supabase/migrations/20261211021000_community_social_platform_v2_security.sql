@@ -52,7 +52,7 @@ create trigger community_profile_media_count_sync
 after insert or delete on public.community_profile_media
 for each row execute function public.community_sync_profile_media_count();
 
--- Award the first three blue badges at 10,000 followers; then raise the threshold to 100,000.
+-- Award blue badges only after the final 100,000-follower threshold is reached.
 create or replace function public.community_assign_blue_badge_after_follow()
 returns trigger language plpgsql security definer set search_path=''
 as $$
