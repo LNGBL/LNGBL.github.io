@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+
+const html=readFileSync(new URL('../site/index.html',import.meta.url),'utf8');
+const app=readFileSync(new URL('../site/assets/js/community-app.js',import.meta.url),'utf8');
+const css=readFileSync(new URL('../site/assets/css/community.css',import.meta.url),'utf8');
+const migrationDir=new URL('../supabase/migrations/',import.meta.url);
+
+test('community v2 exposes social composer, profile media and saved activity controls',()=>{
+  for(const id of ['postLink','postHashtags','postPollToggle','pollQuestion','postMediaFiles','profileMediaFiles','profileMediaManager','publicProfileMedia','publicProfileTimeline','hashtagSearchInput','communityPlanCode','newPostsBubble','commentDialog']) {
+    assert.ok(html.includes('id="'+id+'"'),id);
+  }
+  assert.match(html,/data-feed="saved"/);
+  assert.match(html,/data-profile-timeline="posts"/);
+  assert.match(html,/data-profile-timeline="reposts"/);
+  assert.match(html,/data-profile-timeline="comments"/);
+});
+
+test('community v2 connects social actions and server-side entitlements',()=>{
+  for(const symbol of ['community_record_post_view','community_post_bookmarks','community_post_reposts','community_post_comments','community_polls','community_poll_results','community_personalized_feed','community_redeem_plan_code','community_record_active_seconds','community_post_reaction_stats']) {
+    assert.ok(app.includes(symbol),symbol);
+  }
+  assert.match(app,/setTimeout\(\(\)=>\{reactionPickerOpened=true;showReactionPicker\(postId,button\);\},3000\)/);
+  assert.match(app,/createSignedUrl/);
+  assert.match(app,/uploadPostMedia/);
+  assert.match(app,/uploadProfileMedia/);
+});
+
+test('community v2 has private media cleanup and safe visual feedback',()=>{
+  assert.ok(existsSync(new URL('../supabase/functions/community-media-cleanup/index.ts',import.meta.url)));
+  assert.ok(existsSync(new URL('../.github/workflows/community-media-cleanup.yml',import.meta.url)));
+  assert.match(css,/like-pop/);
+  assert.match(css,/eye-comfort/);
+  assert.match(css,/post-slideshow/);
+});
