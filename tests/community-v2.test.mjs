@@ -33,7 +33,7 @@ test('research-only agreement prohibits political activity and limits publicatio
   assert.match(html,/Political activity is not permitted/i);
   assert.match(html,/فقط فارسی یا انگلیسی/);
   assert.match(html,/researchAttestation/);
-  assert.match(app,/POLICY_VERSION = '2026-12-11-r2'/);
+  assert.match(app,/POLICY_VERSION = '2026-12-11-r3'/);
   assert.match(app,/status:'published'/);
   assert.match(app,/Your post is now published/);
   assert.doesNotMatch(app,/community_post_comments'\)\.insert/);
