@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+
+const html=readFileSync(new URL('../site/index.html',import.meta.url),'utf8');
+const app=readFileSync(new URL('../site/assets/js/community-app.js',import.meta.url),'utf8');
+const css=readFileSync(new URL('../site/assets/css/community.css',import.meta.url),'utf8');
+const migrationDir=new URL('../supabase/migrations/',import.meta.url);
+const safetyMigration=readFileSync(new URL('../supabase/migrations/20261211030000_community_policy_safety_and_rpc_hardening.sql',import.meta.url),'utf8');
+
+test('community v2 exposes social composer, profile media and saved activity controls',()=>{
+  for(const id of ['postLink','postHashtags','postPollToggle','pollQuestion','postMediaFiles','profileMediaFiles','profileMediaManager','publicProfileMedia','publicProfileTimeline','hashtagSearchInput','communityPlanCode','newPostsBubble','commentDialog']) {
+    assert.ok(html.includes('id="'+id+'"'),id);
+  }
+  assert.match(html,/data-feed="saved"/);
+  assert.match(html,/data-profile-timeline="posts"/);
+  assert.match(html,/data-profile-timeline="reposts"/);
+  assert.match(html,/data-profile-timeline="comments"/);
+});
+
+test('community v2 connects social actions and server-side entitlements',()=>{
+  for(const symbol of ['community_record_post_view','community_post_bookmarks','community_post_reposts','community_post_comments','community_polls','community_poll_results','community_personalized_feed','community_redeem_plan_code','community_record_active_seconds','community_post_reaction_stats']) {
+    assert.ok(app.includes(symbol),symbol);
+  }
+  assert.match(app,/setTimeout\(\(\)=>\{reactionPickerOpened=true;showReactionPicker\(postId,button\);\},3000\)/);
+  assert.match(app,/createSignedUrl/);
+  assert.match(app,/uploadPostMedia/);
+  assert.match(app,/uploadProfileMedia/);
+});
+
+test('community agreement protects broad lawful expression and defines red flags',()=>{
+  assert.match(html,/protects freedom of expression/i);
+  assert.match(html,/Unpopular, controversial or political opinions are not, by themselves, a violation/i);
+  assert.match(html,/targeted harassment/i);
+  assert.doesNotMatch(html,/Political campaigning, political advocacy and political debate are outside/i);
+  assert.match(app,/POLICY_VERSION = '2026-12-11'/);
+});
+
+test('community policy migration enforces acceptance, disables adult content and isolates privileged RPC',()=>{
+  assert.match(safetyMigration,/policy_version='2026-12-11'/);
+  assert.match(safetyMigration,/select false/);
+  assert.match(safetyMigration,/is_adult_content is false/);
+  assert.match(safetyMigration,/community_private\.community_post_engagement/);
+  assert.match(safetyMigration,/security invoker/i);
+});
+
+test('community v2 has private media cleanup and safe visual feedback',()=>{
+  assert.ok(existsSync(new URL('../supabase/functions/community-media-cleanup/index.ts',import.meta.url)));
+  assert.ok(existsSync(new URL('../.github/workflows/community-media-cleanup.yml',import.meta.url)));
+  assert.match(css,/like-pop/);
+  assert.match(css,/eye-comfort/);
+  assert.match(css,/post-slideshow/);
+});
+
+test('private profile setting is enforced by row-level security and final blue badge threshold is 100k',()=>{
+ const privacy=readFileSync(new URL('../supabase/migrations/20261211031000_profile_privacy_and_blue_badge_threshold.sql',import.meta.url),'utf8');
+ assert.match(privacy,/profile_visibility in \('public','private'\)/);
+ assert.match(privacy,/profile_visibility = 'public'/);
+ assert.match(privacy,/blue_badge_threshold = 100000/);
+ assert.match(html,/id="profileVisibility"/);
+ assert.match(app,/profile_visibility:/);
+});
+
+test('profile media supports images, GIFs and short videos with a strict three-item cap',()=>{
+ const media=readFileSync(new URL('../supabase/migrations/20261211032000_profile_video_media.sql',import.meta.url),'utf8');
+ assert.match(media,/media_type in \('image','gif','video'\)/);
+ assert.match(app,/video\/mp4/);
+ assert.match(app,/video\/webm/);
+ assert.match(html,/video\/mp4,video\/webm/);
+});
+test('official project identities and the 100,000 follower policy are visible',()=>{
+ assert.match(html,/Power 👨/);
+ assert.match(html,/100,000/);
+ assert.match(html,/OFFICIAL PROJECTS/);
+});
+
+test('private profiles hide profile data, follow graph and profile media from other users',()=>{
+ const privacy=readFileSync(new URL('../supabase/migrations/20261211031000_profile_privacy_and_blue_badge_threshold.sql',import.meta.url),'utf8');
+ assert.match(privacy,/follow graph respects profile visibility/);
+ assert.match(privacy,/profile media follows profile visibility/);
+ assert.match(privacy,/community media read registered paths/);
+ assert.match(privacy,/follower_profile\.profile_visibility = 'public'/);
+});
+test('scheduled cleanup skips safely when its server secrets are not configured',()=>{
+ const workflow=readFileSync(new URL('../.github/workflows/community-media-cleanup.yml',import.meta.url),'utf8');
+ assert.match(workflow,/::notice::Media cleanup is safely skipped/);
+ assert.match(workflow,/exit 0/);
+});

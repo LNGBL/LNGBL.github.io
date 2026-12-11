@@ -26,3 +26,6 @@ verify_jwt = false
 
 [functions.langblue-guardian-subscription-consent]
 verify_jwt = false
+
+[functions.community-media-cleanup]
+verify_jwt = false

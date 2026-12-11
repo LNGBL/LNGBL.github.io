@@ -14,7 +14,7 @@ test('community controls and safety surfaces are present',()=>{
  for(const id of ['composer','postText','memberSearch','networkList','moderationQueue','authDialog','profileDialog','rulesDialog','reportDialog','passwordRecoveryDialog'])assert.ok(html.includes('id="'+id+'"'),id);
  assert.match(html,/Posts appear immediately/i);
  assert.doesNotMatch(html,/held for moderator review/i);
- assert.match(html,/political advocacy/i);
+ assert.match(html,/political opinions are not, by themselves, a violation/i);
 });
 test('post engagement, Explore and themes are connected to the interface',()=>{
  assert.match(html,/data-feed="explore"/);
