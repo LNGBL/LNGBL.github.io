@@ -3,7 +3,7 @@
 
 create table if not exists public.community_platform_settings (
   singleton boolean primary key default true check (singleton),
-  blue_badge_threshold bigint not null default 10000 check (blue_badge_threshold > 0),
+  blue_badge_threshold bigint not null default 100000 check (blue_badge_threshold > 0),
   blue_badge_slots integer not null default 3 check (blue_badge_slots > 0),
   blue_badge_awarded integer not null default 0 check (blue_badge_awarded >= 0),
   blue_badge_next_threshold bigint not null default 100000 check (blue_badge_next_threshold > 0),
