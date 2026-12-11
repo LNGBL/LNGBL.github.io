@@ -1,0 +1,28 @@
+name: Clean expired LangBlue community media
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove expired community media
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          CLEANUP_SECRET: ${{ secrets.COMMUNITY_MEDIA_CLEANUP_SECRET }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$CLEANUP_SECRET" ]; then
+            echo "Skipping cleanup: configure SUPABASE_URL and COMMUNITY_MEDIA_CLEANUP_SECRET."
+            exit 0
+          fi
+          curl --fail-with-body --silent --show-error \
+            --request POST "$SUPABASE_URL/functions/v1/community-media-cleanup" \
+            --header "Authorization: Bearer $CLEANUP_SECRET" \
+            --header "Content-Type: application/json" \
+            --data '{}'
