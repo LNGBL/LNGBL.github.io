@@ -12,6 +12,7 @@ The current agreement protects lawful expression, including controversial and po
 - PX activation values are represented only by SHA-256 hashes in the database. Plaintext activation values are not committed to Git.
 - Community plans: 3 months / 450,000 IRR; 6 months / 650,000 IRR; 12 months / 1,320,000 IRR.
 - Profile registration captures teacher/learner status, language and CEFR level.
+- Public/private profile controls enforced by RLS; private profiles hide profile details, follow edges and profile media from other members.
 - Public profile activity tabs: posts, reposts and comments.
 - Post actions: view counts, bookmarks, reposts, comments, link field, polls, hashtags and generic reaction keys.
 - Explore ranking uses recency, followed accounts, language/level similarity, likes, bookmarks and repost history.
