@@ -434,6 +434,50 @@ async function openPublicProfile(userId) {
   $('publicCloseFriendButton').hidden = !currentUser || own;
   $('publicCloseFriendButton').textContent = closeFriend.data ? 'Remove Close Friend' : 'Add to Close Friends';
   $('publicProfileDialog').showModal();
+  await loadProfileActivity(userId, 'posts');
+}
+async function loadProfileActivity(userId, type = 'posts') {
+  const container = $('publicProfileActivity');
+  if (!container) return;
+  container.replaceChildren();
+  let rows = [];
+  if (type === 'posts') {
+    const result = await supabase.from('community_posts').select('id,body,created_at')
+      .eq('author_id', userId).eq('status', 'published').order('created_at', { ascending: false }).limit(20);
+    if (result.error) { showError(result.error); return; }
+    rows = result.data || [];
+  } else if (type === 'reposts') {
+    const result = await supabase.from('community_post_reposts').select('post_id,created_at')
+      .eq('user_id', userId).order('created_at', { ascending: false }).limit(20);
+    if (result.error) { showError(result.error); return; }
+    const ids = (result.data || []).map(row => row.post_id);
+    if (ids.length) {
+      const posts = await supabase.from('community_posts').select('id,body,created_at')
+        .in('id', ids).eq('status', 'published');
+      if (posts.error) { showError(posts.error); return; }
+      rows = posts.data || [];
+    }
+  } else {
+    const result = await supabase.from('community_comments').select('id,body,created_at')
+      .eq('author_id', userId).order('created_at', { ascending: false }).limit(20);
+    if (result.error) {
+      const empty = document.createElement('p'); empty.className = 'muted-copy';
+      empty.textContent = 'Comment activity will appear after the comments database migration is applied.';
+      container.append(empty); return;
+    }
+    rows = result.data || [];
+  }
+  if (!rows.length) {
+    const empty = document.createElement('p'); empty.className = 'muted-copy';
+    empty.textContent = type === 'comments' ? 'No public comments yet.' : 'Nothing to show here yet.';
+    container.append(empty); return;
+  }
+  for (const row of rows) {
+    const item = document.createElement('article'); item.className = 'profile-activity-item';
+    const body = document.createElement('p'); body.textContent = row.body || '';
+    const date = document.createElement('small'); date.textContent = new Date(row.created_at).toLocaleDateString();
+    item.append(body, date); container.append(item);
+  }
 }
 async function loadNetwork(type) {
   const container = $('networkList');
@@ -747,6 +791,39 @@ $('reportForm').addEventListener('submit', async (event) => {
 });
 $('memberSearch').addEventListener('input', async () => { await searchMembers($('memberSearch').value.trim()); });
 $('themeSelect').addEventListener('change',()=>applyTheme($('themeSelect').value));
+function toggleComposerPanel(buttonId, panelId) {
+  const button = $(buttonId), panel = $(panelId);
+  button.addEventListener('click', () => {
+    const opening = panel.hidden;
+    panel.hidden = !opening;
+    button.setAttribute('aria-expanded', String(opening));
+  });
+}
+toggleComposerPanel('pollToggle', 'pollPanel');
+toggleComposerPanel('linkToggle', 'linkPanel');
+$('contentWarning').addEventListener('change', () => {
+  $('contentNote').hidden = !$('contentWarning').checked;
+});
+$('profileMedia').addEventListener('change', () => {
+  const input = $('profileMedia'), preview = $('profileMediaPreview');
+  preview.replaceChildren();
+  const files = [...(input.files || [])];
+  if (files.length > 3) {
+    notify('Choose up to 3 profile media items.');
+    input.value = '';
+    return;
+  }
+  for (const file of files) {
+    if (!file.type.startsWith('image/') && !file.type.startsWith('video/')) continue;
+    const url = URL.createObjectURL(file);
+    const media = file.type.startsWith('video/') ? document.createElement('video') : document.createElement('img');
+    media.src = url;
+    if (media.tagName === 'VIDEO') { media.controls = true; media.muted = true; }
+    media.alt = 'Profile media preview';
+    preview.append(media);
+  }
+});
+
 document.querySelectorAll('[data-feed-link]').forEach(link=>link.addEventListener('click',async()=>{
   currentFeed=link.dataset.feedLink;
   document.querySelectorAll('.tab').forEach(tab=>{const active=tab.dataset.feed===currentFeed;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active));});
@@ -766,6 +843,10 @@ $('signOutButton').addEventListener('click', async () => {
   if (error) showError(error); else { profileDialog.close(); notify('You have signed out.'); await refreshSession(null); }
 });
 $('closeProfileView').addEventListener('click', () => $('publicProfileDialog').close());
+document.querySelectorAll('[data-profile-activity]').forEach(tab => tab.addEventListener('click', async () => {
+  document.querySelectorAll('[data-profile-activity]').forEach(item => item.classList.toggle('active', item === tab));
+  if (activePublicProfile) await loadProfileActivity(activePublicProfile.id, tab.dataset.profileActivity);
+}));
 $('publicFollowButton').addEventListener('click', async () => { if (activePublicProfile) { await toggleFollow(activePublicProfile.id); await openPublicProfile(activePublicProfile.id); } });
 $('publicCloseFriendButton').addEventListener('click', async () => { if (activePublicProfile) { await toggleCloseFriend(activePublicProfile.id); await openPublicProfile(activePublicProfile.id); } });
 document.querySelectorAll('.network-tab').forEach(tab => tab.addEventListener('click', async () => {
