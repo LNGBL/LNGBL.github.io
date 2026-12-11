@@ -812,6 +812,7 @@ $('composer').addEventListener('submit', async (event) => {
   await loadFeed();
 });
 $('postText').addEventListener('input', () => {
+  const words=postText.value.trim().split(/\s+/).filter(Boolean).length;
   $('counter').textContent=words+' words / '+(currentCommunityPaid?5000:1200);
 });
 postList.addEventListener('pointerdown',event=>{
