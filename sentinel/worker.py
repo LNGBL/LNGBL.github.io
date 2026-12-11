@@ -57,7 +57,7 @@ class Classifier:
                 scores.append(score)
         return Classification(
             categories=tuple(sorted(set(categories))),
-            confidence=max(scores, default=0.0),
+            confidence=min(scores, default=0.0),
             model_version=str(payload.get("model_version", "unversioned"))[:120],
             needs_human_review=bool(payload.get("needs_human_review", False)),
         )
@@ -103,6 +103,11 @@ def enqueue_backfill(conn: psycopg.Connection[Any]) -> int:
 
 def claim_job(conn: psycopg.Connection[Any]) -> dict[str, Any] | None:
     with conn.transaction():
+        conn.execute(
+            """update community_private.sentinel_jobs
+               set status='queued', locked_at=null, available_at=now(), updated_at=now()
+               where status='processing' and locked_at < now() - interval '5 minutes'"""
+        )
         row = conn.execute(
             """
             with candidate as (
