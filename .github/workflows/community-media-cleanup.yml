@@ -18,8 +18,8 @@ jobs:
           CLEANUP_SECRET: ${{ secrets.COMMUNITY_MEDIA_CLEANUP_SECRET }}
         run: |
           if [ -z "$SUPABASE_URL" ] || [ -z "$CLEANUP_SECRET" ]; then
-            echo "::error::Configure SUPABASE_URL and COMMUNITY_MEDIA_CLEANUP_SECRET before enabling media cleanup."
-            exit 1
+            echo "::notice::Media cleanup is safely skipped until SUPABASE_URL and COMMUNITY_MEDIA_CLEANUP_SECRET are configured."
+            exit 0
           fi
           if [[ ! "$SUPABASE_URL" =~ ^https://[a-z0-9-]+\.supabase\.co$ ]]; then
             echo "::error::SUPABASE_URL must be the HTTPS URL of the LangBlue Supabase project."
