@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 const html=readFileSync(new URL('../site/index.html',import.meta.url),'utf8');
 const app=readFileSync(new URL('../site/assets/js/community-app.js',import.meta.url),'utf8');
 const css=readFileSync(new URL('../site/assets/css/community.css',import.meta.url),'utf8');
@@ -48,4 +49,21 @@ test('community expansion migration adds private saves and aggregate engagement'
  assert.match(migration,/enable row level security/i);
  assert.match(migration,/security definer/i);
  assert.match(migration,/cardinality\(coalesce\(p_post_ids/);
+});
+
+test('composer visual tools and learning profile fields are present',()=>{
+ for(const id of ['pollToggle','pollPanel','linkToggle','linkPanel','contentWarning','contentNote','languageRole','languageLevel','profileMedia','profileMediaPreview']) assert.ok(html.includes('id="'+id+'"'),id);
+ assert.match(app,/toggleComposerPanel/);
+ assert.match(app,/Choose up to 3 profile media items/);
+ assert.match(css,/\.composer-tool-panel/);
+ assert.match(css,/\.profile-media-preview/);
+});
+test('public profile has Post, Repost and Comment activity tabs',()=>{
+ for(const type of ['posts','reposts','comments']) assert.ok(html.includes('data-profile-activity="'+type+'"'),type);
+ assert.match(app,/loadProfileActivity/);
+ assert.match(app,/community_post_reposts/);
+ assert.match(css,/\.profile-activity-tabs/);
+});
+test('community application JavaScript parses successfully',()=>{
+ execFileSync(process.execPath,['--check',new URL('../site/assets/js/community-app.js',import.meta.url).pathname],{stdio:'pipe'});
 });
