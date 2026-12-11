@@ -280,6 +280,13 @@ async function loadFeed() {
   if (engagement.error) { showError(engagement.error); return; }
   const engagementMap = new Map((engagement.data || []).map(row => [row.post_id, row]));
   const orderedPosts = [...(posts || [])];
+  if (currentFeed === 'latest' && currentProfile?.language_level) {
+    orderedPosts.sort((a,b) => {
+      const aMatch = profileMap.get(a.author_id)?.language_level === currentProfile.language_level ? 0 : 1;
+      const bMatch = profileMap.get(b.author_id)?.language_level === currentProfile.language_level ? 0 : 1;
+      return aMatch - bMatch || (new Date(b.created_at) - new Date(a.created_at));
+    });
+  }
   if (currentFeed === 'explore') {
     const recommended = orderedPosts.filter(post =>
       post.status === 'published' && Number(engagementMap.get(post.id)?.suggestion_count || 0) > 0
@@ -491,7 +498,7 @@ async function openPublicProfile(userId) {
   activePublicProfile = profile;
   $('publicProfileAvatar').textContent = (profile.display_name || 'L').slice(0,1).toUpperCase();
   $('publicProfileName').textContent = profile.display_name;
-  $('publicProfileHandle').textContent = '@' + profile.username + ' · ' + profile.public_id;
+  $('publicProfileHandle').textContent = '@' + profile.username + ' · ' + profile.public_id + ' · ' + (profile.language_role === 'teacher' ? 'Teacher' : 'Learner') + ' · ' + (profile.language_level || 'B1');
   $('publicProfileBio').textContent = profile.bio || 'No biography added yet.';
   const mediaWrap = $('publicProfileMedia'); mediaWrap.replaceChildren();
   for (const path of (profile.media_paths || []).slice(0,3)) {
@@ -969,6 +976,41 @@ $('reportForm').addEventListener('submit', async (event) => {
 });
 $('memberSearch').addEventListener('input', async () => { await searchMembers($('memberSearch').value.trim()); });
 $('themeSelect').addEventListener('change',()=>applyTheme($('themeSelect').value));
+function checkWellbeingPrompts() {
+  const card=$('wellbeingCard'); if(!card) return;
+  const now=Date.now();
+  let started=now, snooze=0, lastBreak=0;
+  try {
+    started=Number(sessionStorage.getItem('langblue-session-start') || now);
+    if(!sessionStorage.getItem('langblue-session-start')) sessionStorage.setItem('langblue-session-start',String(now));
+    snooze=Number(sessionStorage.getItem('langblue-wellbeing-snooze')||0);
+    lastBreak=Number(sessionStorage.getItem('langblue-last-break')||0);
+  } catch {}
+  const evening=new Date().getHours()>=19;
+  const dueForBreak=now-started>=5*60*60*1000 && now-lastBreak>=60*60*1000;
+  if(evening) document.documentElement.classList.add('eye-comfort');
+  else document.documentElement.classList.remove('eye-comfort');
+  if(now<snooze) { card.hidden=true; return; }
+  if(evening) {
+    $('wellbeingMessage').textContent='It is after 19:00. Eye-comfort mode is on; consider lowering screen brightness and taking a screen break.';
+    $('dismissWellbeing').textContent='Keep eye-comfort mode on';
+    card.hidden=false;
+  } else if(dueForBreak) {
+    $('wellbeingMessage').textContent='You have been active for about five hours. Take a short break, stretch gently, and rest your eyes if you wish.';
+    $('dismissWellbeing').textContent='I took a break';
+    card.hidden=false;
+  } else card.hidden=true;
+}
+$('dismissWellbeing').addEventListener('click',()=>{
+  try { sessionStorage.setItem('langblue-last-break',String(Date.now())); sessionStorage.setItem('langblue-wellbeing-snooze',String(Date.now()+30*60*1000)); } catch {}
+  $('wellbeingCard').hidden=true;
+});
+$('dismissWellbeingNow').addEventListener('click',()=>{
+  try { sessionStorage.setItem('langblue-wellbeing-snooze',String(Date.now()+30*60*1000)); } catch {}
+  $('wellbeingCard').hidden=true;
+});
+checkWellbeingPrompts();
+window.setInterval(checkWellbeingPrompts,60000);
 function toggleComposerPanel(buttonId, panelId) {
   const button = $(buttonId), panel = $(panelId);
   button.addEventListener('click', () => {
