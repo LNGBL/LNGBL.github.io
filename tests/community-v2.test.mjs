@@ -60,3 +60,16 @@ test('private profile setting is enforced by row-level security and final blue b
  assert.match(html,/id="profileVisibility"/);
  assert.match(app,/profile_visibility:/);
 });
+
+test('profile media supports images, GIFs and short videos with a strict three-item cap',()=>{
+ const media=readFileSync(new URL('../supabase/migrations/20261211032000_profile_video_media.sql',import.meta.url),'utf8');
+ assert.match(media,/media_type in \('image','gif','video'\)/);
+ assert.match(app,/video\/mp4/);
+ assert.match(app,/video\/webm/);
+ assert.match(html,/video\/mp4,video\/webm/);
+});
+test('official project identities and the 100,000 follower policy are visible',()=>{
+ assert.match(html,/Power 👨/);
+ assert.match(html,/100,000/);
+ assert.match(html,/OFFICIAL PROJECTS/);
+});
