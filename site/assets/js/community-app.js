@@ -136,6 +136,9 @@ async function ensureProfile(user) {
 
   $('profileUsername').value = username;
   $('profileDisplayName').value = displayName;
+  $('profileAccountType').value = metadata.account_type || 'learner';
+  $('profileLearningLanguage').value = metadata.learning_language || 'en';
+  $('profileLearningLevel').value = metadata.learning_level || 'A1';
   if (!profileDialog.open) profileDialog.showModal();
   if (usernameTaken) notify('That username is already taken. Please choose another one.');
   setComposerAccess();
@@ -272,7 +275,7 @@ async function loadFeed() {
     const identity = document.createElement('div');
     identity.className = 'identity';
     const name = document.createElement('strong');
-    name.textContent = profile?.display_name || 'LangBlue member';
+    name.textContent = (profile?.display_name || 'LangBlue member') + (profile?.gold_verified ? ' ★' : profile?.blue_verified ? ' ✓' : '');
     const handle = document.createElement('span');
     const date = new Date(post.created_at);
     handle.textContent = '@' + (profile?.username || 'member') + ' · ' + (post.language === 'fa' ? 'فارسی' : 'English') + ' · ' + date.toLocaleString();
@@ -509,7 +512,7 @@ async function openPublicProfile(userId) {
   activePublicProfile = profile;
   $('publicProfileAvatar').textContent = (profile.display_name || 'L').slice(0,1).toUpperCase();
   $('publicProfileName').textContent = profile.display_name + (profile.gold_verified ? ' ★' : profile.blue_verified ? ' ✓' : '');
-  $('publicProfileHandle').textContent = '@' + profile.username + ' · ' + profile.public_id;
+  $('publicProfileHandle').textContent = '@' + profile.username + ' · ' + profile.public_id + (profile.gold_verified ? ' · Official LangBlue' : profile.blue_verified ? ' · Verified member' : '');
   $('publicProfileBio').textContent = profile.bio || 'No biography added yet.';
   const tags = $('publicProfileInterests'); tags.replaceChildren();
   for (const interest of (profile.interests || [])) {
@@ -926,6 +929,7 @@ document.querySelectorAll('.network-tab').forEach(tab => tab.addEventListener('c
 }));
 document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', async () => {
   currentFeed = tab.dataset.feed;
+  activeHashtag=null;
   document.querySelectorAll('.tab').forEach(item => {
     const active = item === tab;
     item.classList.toggle('active', active);
