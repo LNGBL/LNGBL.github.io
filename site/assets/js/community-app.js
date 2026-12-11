@@ -190,7 +190,7 @@ async function refreshSession(session) {
 }
 async function loadFeed() {
   let query = supabase.from('community_posts')
-    .select('id,author_id,body,language,status,created_at,link_url,content_warning,is_adult_content,repost_of_id,hashtags,sentinel_status,sentinel_categories,sentinel_confidence,sentinel_checked_at')
+    .select('id,author_id,body,language,status,created_at,link_url,content_warning,is_adult_content,repost_of_id,hashtags')
     .in('status', ['published', 'pending'])
     .order('created_at', { ascending: false })
     .limit(40);
@@ -204,6 +204,18 @@ async function loadFeed() {
   }
   const { data: posts, error } = await query;
   if (error) { showError(error); return; }
+  // Keep the feed backward-compatible until the Sentinel SQL migration is deployed.
+  if (posts?.length) {
+    const labelsResult = await supabase.from('community_posts')
+      .select('id,sentinel_status,sentinel_categories')
+      .in('id', posts.map(post => post.id));
+    if (!labelsResult.error) {
+      const labelMap = new Map((labelsResult.data || []).map(row => [row.id, row]));
+      for (const post of posts) Object.assign(post, labelMap.get(post.id) || {});
+    } else {
+      console.info('Sentinel labels are not available until the database migration is deployed.');
+    }
+  }
   const authorIds = [...new Set((posts || []).map(post => post.author_id))];
   let profiles = [];
   if (authorIds.length) {
