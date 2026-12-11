@@ -350,9 +350,8 @@ async function loadFeed() {
       const saved=savedIds.has(post.id);bookmark.classList.toggle('is-active',saved);bookmark.textContent=saved?'▣ Saved':'▢ Save';
       const repost=document.createElement('button');repost.type='button';repost.className='action-button';repost.dataset.action='repost';repost.dataset.postId=post.id;
       const reposted=repostedIds.has(post.id);repost.classList.toggle('is-active',reposted);repost.textContent=(reposted?'↶ Reposted':'↶ Repost')+' · '+Number(social.repost_count||0);
-      const comment=document.createElement('button');comment.type='button';comment.className='action-button';comment.dataset.action='comment';comment.dataset.postId=post.id;comment.textContent='Comment · '+Number(social.comment_count||0);
       const views=document.createElement('span');views.className='post-view-count';views.textContent='◉ '+Number(social.view_count||0)+' views';
-      actions.append(like,repost,bookmark,comment,share,suggest,views);
+      actions.append(like,repost,bookmark,share,suggest,views);
       const reactions=reactionMap.get(post.id)||[];
       if(reactions.length){const summary=document.createElement('span');summary.className='post-view-count';summary.textContent=reactions.map(r=>({heart:'❤️',laugh:'😂',surprised:'😮',sad:'😢',clap:'👏',sparkle:'✨'}[r.reaction_key])+' '+r.reaction_count).join(' · ');actions.append(summary);}
       if (currentUser && !own) {
@@ -964,7 +963,7 @@ postList.addEventListener('click', async (event) => {
   if(button.dataset.action==='reaction'){await toggleReaction(button.dataset.postId,button.dataset.reaction);return;}
   if(button.dataset.action==='bookmark'){await toggleBookmark(button.dataset.postId);return;}
   if(button.dataset.action==='repost'){await toggleRepost(button.dataset.postId);return;}
-  if(button.dataset.action==='comment'){activeCommentPost=button.dataset.postId;$('commentDialog').showModal();return;}
+  if(button.dataset.action==='comment'){notify('Comments are currently disabled in the research-only community.');return;}
   if(button.dataset.action==='poll-vote'){await castPollVote(button.dataset.pollId,button.dataset.optionId);return;}
   if (button.dataset.action === 'suggest') { await suggestPostForExplore(button.dataset.postId); return; }
   if (button.dataset.action === 'share') { await sharePost(button.dataset.postId); return; }
@@ -1021,13 +1020,10 @@ $('redeemCommunityCode').addEventListener('click',async()=>{
  notify('Community plan activated'+(expiry?' until '+new Date(expiry).toLocaleDateString():'.'));
  await loadFeed();
 });
-$('postPollToggle').addEventListener('change',()=>{$('pollFields').hidden=!$('postPollToggle').checked;});
+$('postPollToggle').disabled=true;
+$('postPollToggle').closest('label')?.setAttribute('hidden','');
 $('cancelComment').addEventListener('click',()=>{$('commentDialog').close();activeCommentPost=null;});
-$('commentForm').addEventListener('submit',async event=>{
- event.preventDefault();if(!currentUser||!activeCommentPost)return;
- const {error}=await supabase.from('community_post_comments').insert({post_id:activeCommentPost,author_id:currentUser.id,body:$('commentBody').value.trim()});
- if(error){showError(error);return;} $('commentDialog').close();$('commentBody').value='';activeCommentPost=null;notify('Comment published.');await loadFeed();
-});
+$('commentForm').addEventListener('submit',event=>{event.preventDefault();notify('Comments are currently disabled in the research-only community.');});
 document.querySelectorAll('[data-profile-timeline]').forEach(tab=>tab.addEventListener('click',async()=>{
  activeProfileTimeline=tab.dataset.profileTimeline;document.querySelectorAll('[data-profile-timeline]').forEach(t=>t.classList.toggle('active',t===tab));
  if(activePublicProfile)await loadProfileTimeline(activePublicProfile.id,activeProfileTimeline);
