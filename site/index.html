@@ -18,7 +18,7 @@
 </head>
 <body>
   <header class="topbar" id="top">
-    <a class="brand" href="/" aria-label="LangBlue home"><span class="brand-mark">L</span><span>LangBlue</span><span class="gold-star" title="Official LangBlue project" aria-label="Official LangBlue project">★</span></a>
+    <a class="brand" href="/" aria-label="LangBlue home"><span class="brand-mark">L</span><span>LangBlue</span></a>
     <div class="topbar-note">A place for thoughtful conversation</div>
     <button class="avatar-button" id="accountButton" type="button" aria-label="Account">Sign in</button>
   </header>
@@ -32,7 +32,6 @@
         <a class="rail-link" href="#networkPanel" data-network-link="following">04 / Following</a>
         <a class="rail-link" href="#networkPanel" data-network-link="followers">05 / Followers</a>
         <a class="rail-link" href="#feed" data-feed-link="explore">06 / Explore</a>
-        <a class="rail-link" href="#feed" data-feed-link="saved">07 / Saved posts</a>
       </div>
       <div class="rail-group"><p class="rail-heading">MODERATION</p>
         <a class="rail-link" href="#moderationPanel">07 / Reports</a>
@@ -57,34 +56,17 @@
       <div class="feed-tabs" role="tablist" aria-label="Feed type">
         <button class="tab active" type="button" data-feed="latest" role="tab" aria-selected="true">Latest</button>
         <button class="tab" type="button" data-feed="mine" role="tab" aria-selected="false">My posts</button>
-        <button class="tab" type="button" data-feed="explore" role="tab" aria-selected="false">Explore</button>
-        <button class="tab" type="button" data-feed="saved" role="tab" aria-selected="false">Saved</button>
+        <button class="tab" type="button" data-feed="explore" role="tab" aria-selected="false">Explore</button><button class="tab" type="button" data-feed="saved" role="tab" aria-selected="false">Saved</button>
       </div>
 
       <form class="composer card" id="composer">
-        <div class="composer-top"><div class="avatar">Y</div><label class="sr-only" for="postText">Write a post</label><textarea id="postText" disabled maxlength="1200" placeholder="What would you like to discuss? / دوست داری درباره چه چیزی گفتگو کنی؟" required></textarea><div class="writing-tools" id="writingTools" aria-label="Writing helpers"><button type="button" data-insert="prompt">Writing prompt</button><button type="button" data-insert="quote">Quote format</button><button type="button" data-insert="outline">Outline</button></div></div>
-        <div class="composer-extras" aria-label="Post options">
-          <div class="composer-option-row">
-            <button class="composer-option" type="button" id="pollToggle" aria-expanded="false">＋ Poll</button>
-            <button class="composer-option" type="button" id="linkToggle" aria-expanded="false">↗ Embed link</button>
-            <label class="content-warning-toggle"><input type="checkbox" id="contentWarning"> Add a content note</label>
-          </div>
-          <section class="composer-tool-panel" id="pollPanel" hidden>
-            <div class="tool-panel-heading"><strong>Poll</strong><span>Prototype · requires database wiring</span></div>
-            <label for="pollQuestion">Question</label><input id="pollQuestion" maxlength="140" placeholder="Ask your community…">
-            <div class="poll-options"><input id="pollOptionOne" maxlength="80" placeholder="Option 1"><input id="pollOptionTwo" maxlength="80" placeholder="Option 2"></div>
-          </section>
-          <section class="composer-tool-panel" id="linkPanel" hidden>
-            <div class="tool-panel-heading"><strong>Embedded link</strong><span>Preview only in this build</span></div>
-            <label for="postLink">https:// link</label><input id="postLink" type="url" maxlength="500" placeholder="https://example.com">
-          </section>
-          <label class="content-note-editor" id="contentNote" hidden for="contentNoteText">Content note<input id="contentNoteText" maxlength="160" placeholder="Add a short context note"></label>
-        </div>
-        <div class="composer-bottom"><label class="language-label" for="postLanguage">Post language</label><select id="postLanguage" disabled><option value="en">English</option><option value="fa">فارسی</option></select><span class="counter" id="counter">0 / 1200</span><button class="primary-button" id="composerSubmit" type="submit" disabled>Publish</button></div>
+        <div class="composer-top"><div class="avatar">Y</div><label class="sr-only" for="postText">Write a post</label><textarea id="postText" disabled maxlength="30000" placeholder="What would you like to discuss? / دوست داری درباره چه چیزی گفتگو کنی؟" required></textarea><div class="writing-tools" id="writingTools" aria-label="Writing helpers"><button type="button" data-insert="prompt">Writing prompt</button><button type="button" data-insert="quote">Quote format</button><button type="button" data-insert="outline">Outline</button></div></div>
+        <div class="composer-bottom"><label class="language-label" for="postLanguage">Post language</label><select id="postLanguage" disabled><option value="en">English</option><option value="fa">فارسی</option></select><span class="counter" id="counter">0 words / 1200</span><button class="primary-button" id="composerSubmit" type="submit" disabled>Publish</button></div>
+        <div class="composer-advanced"><label for="postLink">Embedded link</label><input id="postLink" type="url" maxlength="500" placeholder="https://…"><label for="postHashtags">Hashtags</label><input id="postHashtags" maxlength="240" placeholder="#language #learning"><label class="inline-check"><input id="postPollToggle" type="checkbox"> Add a poll</label><div id="pollFields" hidden><label for="pollQuestion">Poll question</label><input id="pollQuestion" maxlength="240"><label for="pollOption1">Option 1</label><input id="pollOption1" maxlength="100"><label for="pollOption2">Option 2</label><input id="pollOption2" maxlength="100"><label for="pollOption3">Option 3 (optional)</label><input id="pollOption3" maxlength="100"><label for="pollOption4">Option 4 (optional)</label><input id="pollOption4" maxlength="100"></div><label for="postWarning">Content warning (optional)</label><input id="postWarning" maxlength="120" placeholder="Add a brief warning"><label for="postMediaFiles">Images (up to 6, slideshow; removed after 5 hours)</label><input id="postMediaFiles" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple></div>
       </form>
       <div class="sign-in-prompt" id="signInPrompt">Sign in or create an account to publish. Posts appear immediately; each author is responsible for what they publish.</div>
 
-      <div class="notice"><strong>Community standard</strong><span>LangBlue is for language, culture, learning and everyday conversation. Political advocacy and political debate are outside the platform's scope.</span></div>
+      <div class="notice"><strong>Freedom with clear red flags</strong><span>Publish lawful opinions and creative work freely. Threats, targeted harassment, doxxing, fraud, spam, illegal exploitation and harm to minors are not allowed.</span></div>
 
       <div id="postList" class="post-list" aria-live="polite"><p class="empty-state">Loading community posts…</p></div>
       <section class="network-panel side-card" id="networkPanel">
@@ -102,24 +84,9 @@
 
     <aside class="right-rail">
       <section class="side-card" id="discover"><p class="eyebrow">DISCOVER</p><h2>Find members</h2><label class="sr-only" for="memberSearch">Search members</label><input id="memberSearch" class="directory-search" type="search" maxlength="24" placeholder="Search username…"><div id="memberResults" class="member-results"><p>Search public usernames to find people.</p></div></section>
-      <section class="side-card"><p class="eyebrow">YOUR NETWORK</p><h2>People you may know</h2><div id="peopleSuggestions"><p class="muted-copy">Sign in to discover people followed by members you follow.</p></div></section>
+      <section class="side-card" id="hashtagSearch"><p class="eyebrow">DISCOVER TOPICS</p><h2>Search hashtags</h2><label class="sr-only" for="hashtagSearchInput">Search hashtags</label><input id="hashtagSearchInput" class="directory-search" type="search" maxlength="50" placeholder="#language"><div id="hashtagResults"><p class="muted-copy">Search a hashtag to find related posts.</p></div></section><section class="side-card" id="communityPlans"><p class="eyebrow">COMMUNITY MEMBERSHIP</p><h2>Extended access</h2><p>Free: up to 100 bookmarks and 1,200 words per post.</p><ul><li>3 months — 450,000 T</li><li>6 months — 650,000 T</li><li>12 months — 1,320,000 T</li></ul><label for="communityPlanCode">PX activation code</label><input id="communityPlanCode" maxlength="80" autocomplete="off" placeholder="Enter a code from the LangBlue admin"><button type="button" class="primary-button full" id="redeemCommunityCode">Activate plan</button><a href="https://t.me/LangBlue" rel="noopener noreferrer">Request a code from LangBlue admin</a></section><section class="side-card"><p class="eyebrow">YOUR NETWORK</p><h2>People you may know</h2><div id="peopleSuggestions"><p class="muted-copy">Sign in to discover people followed by members you follow.</p></div></section>
       <section class="side-card" id="profileSummaryCard"><p class="eyebrow">MEMBER PROFILE</p><h2 id="profileCardName">Sign in to LangBlue</h2><p class="muted-copy" id="profileCardDetails">Sign in to create your profile and join the community.</p><button class="secondary-button full" id="editProfileButton" type="button" disabled>Complete profile</button></section>
-      <section class="side-card" id="forums"><p class="eyebrow">COMMUNITY GUIDELINES</p><h2>Keep it constructive</h2><ul><li>Use English or Persian.</li><li>Respect other members.</li><li>No political campaigning or debate.</li><li>Report content; moderators review it.</li></ul></section>
-      <section class="side-card official-project-card">
-        <p class="eyebrow">OFFICIAL PROJECTS</p>
-        <h2>LangBlue <span class="gold-star inline-star" aria-label="Official">★</span></h2>
-        <p>Official LangBlue community.</p>
-        <div class="official-subproject"><strong>Power 👨</strong><span class="gold-star" aria-label="Official subproject">★</span></div>
-      </section>
-      <section class="side-card wellbeing-card" id="wellbeingCard" hidden aria-live="polite"><p class="eyebrow">WELLBEING</p><h2>Take a short reset</h2><p id="wellbeingMessage">A little break can help you return with focus.</p><button type="button" class="secondary-button" id="dismissWellbeing">I’ll take a break</button><button type="button" class="text-button" id="dismissWellbeingNow">Not now</button></section>
-      <section class="side-card distinction-card">
-        <p class="eyebrow">COMMUNITY DISTINCTION</p>
-        <h2><span class="blue-star" aria-hidden="true">✦</span> Blue Star</h2>
-        <p>Eligibility threshold: 100,000 followers. Recognition is granted only after server-side verification.</p>
-      </section>
-      <section class="side-card premium-card" id="premiumFeatures"><p class="eyebrow">LANGBLUE PLUS</p><h2>Extended membership</h2><ul><li>More than 100 saved posts</li><li>Long-form publishing beyond 1,200 words</li><li>Expanded personal archive</li></ul><p class="field-hint">Secure checkout and entitlement validation are required before activation.</p></section>
-      <section class="side-card security-card" id="securityArchitecture"><p class="eyebrow">SECURITY ARCHITECTURE</p><h2>Defense in depth</h2><p>7 centralized controls · 7 decentralized controls · 4 parallel similarity checks.</p><p class="field-hint">Architecture target. Each layer must be implemented and independently tested before being described as active protection.</p></section>
-      <section class="side-card birthday-card" id="birthdayRewards"><p class="eyebrow">COMMUNITY MILESTONES</p><h2>Birthday appreciation</h2><p>Birthday greetings and limited appreciation tokens are planned with server-side eligibility and anti-abuse checks.</p></section>
+      <section class="side-card" id="forums"><p class="eyebrow">COMMUNITY GUIDELINES</p><h2>Keep it constructive</h2><ul><li>Use English or Persian.</li><li>Respect other members.</li><li>Respect clear red flags: no threats, harassment, doxxing, fraud or spam.</li><li>Report content; moderators review it.</li></ul></section>
       <section class="side-card token-card" id="safetyCenter"><p class="eyebrow">SAFETY FIRST</p><h2>Publish responsibly</h2><p>Posts are published directly. Members can report content, block accounts and manage their own boundaries. Reports are private; moderators review reported material and may take proportionate action.</p></section>
     </aside>
   </main>
@@ -133,10 +100,7 @@
       <label for="authPassword">Password</label><input id="authPassword" type="password" autocomplete="current-password" minlength="12" required><button type="button" id="resetPasswordButton" class="text-button" hidden>Forgot your password?</button>
       <div id="signupFields">
         <label for="authUsername">Public username</label><input id="authUsername" autocomplete="username" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" placeholder="letters_numbers" required>
-        <label for="authDisplayName">Display name</label><input id="authDisplayName" maxlength="60" autocomplete="nickname" required>
-        <label for="languageRole">Learning profile</label><select id="languageRole"><option value="learner">Language learner</option><option value="teacher">Language teacher</option></select>
-        <label for="languageLevel">Language level</label><select id="languageLevel"><option value="A1">A1 · Beginner</option><option value="A2">A2 · Elementary</option><option value="B1" selected>B1 · Intermediate</option><option value="B2">B2 · Upper intermediate</option><option value="C1">C1 · Advanced</option><option value="C2">C2 · Proficient</option></select>
-        <p class="field-hint">Choose your learning role and CEFR level. Your feed prioritizes members at the same level while keeping other levels discoverable.</p>
+        <label for="authDisplayName">Display name</label><input id="authDisplayName" maxlength="60" autocomplete="nickname" required><label for="authAccountType">I am a</label><select id="authAccountType"><option value="learner">Language learner</option><option value="teacher">Teacher</option></select><label for="authLearningLanguage">Learning / teaching language</label><select id="authLearningLanguage"><option value="en">English</option><option value="de">German</option><option value="fa">Persian</option><option value="ar">Arabic</option><option value="ja">Japanese</option><option value="ru">Russian</option><option value="es">Spanish</option><option value="fr">French</option></select><label for="authLearningLevel">Level</label><select id="authLearningLevel"><option value="A1">A1</option><option value="A2">A2</option><option value="B1">B1</option><option value="B2">B2</option><option value="C1">C1</option><option value="C2">C2</option></select>
       </div>
       <div class="modal-actions"><button class="secondary-button" type="button" onclick="document.getElementById('authDialog').close()">Cancel</button><button class="primary-button" id="authSubmit" type="submit">Create account</button></div>
     </form>
@@ -151,16 +115,7 @@
       <label for="profileDisplayName">Display name</label><input id="profileDisplayName" maxlength="60" required>
       <label for="profileBio">Biography <span class="field-hint">160 characters</span></label><textarea id="profileBio" maxlength="160" rows="3" placeholder="A little about your interests…"></textarea>
       <label for="profileInterests">Interests <span class="field-hint">Up to 12, separated by commas</span></label><input id="profileInterests" maxlength="240" placeholder="Languages, history, music…">
-      <label for="profileSpotify">Favorite Spotify track link</label><input id="profileSpotify" type="url" maxlength="300" placeholder="https://open.spotify.com/track/…">
-       <label for="profileLanguageRole">Learning profile</label><select id="profileLanguageRole"><option value="learner">Language learner</option><option value="teacher">Language teacher</option></select>
-       <label for="profileLanguageLevel">Language level</label><select id="profileLanguageLevel"><option value="A1">A1 · Beginner</option><option value="A2">A2 · Elementary</option><option value="B1">B1 · Intermediate</option><option value="B2">B2 · Upper intermediate</option><option value="C1">C1 · Advanced</option><option value="C2">C2 · Proficient</option></select>
-      <section class="profile-media-editor">
-        <div class="tool-panel-heading"><strong>Profile media</strong><span>Up to 3 items · saved to your public profile</span></div>
-        <label for="profileMedia">Choose images or short clips</label>
-        <input id="profileMedia" type="file" accept="image/*,video/mp4,video/webm,image/gif" multiple>
-        <div id="profileMediaPreview" class="profile-media-preview" aria-live="polite"></div>
-        <p class="field-hint">Images and short clips are publicly visible on your profile. Maximum 3 files, 15 MB each.</p>
-      </section>
+      <label for="profileAccountType">I am a</label><select id="profileAccountType"><option value="learner">Language learner</option><option value="teacher">Teacher</option></select><label for="profileLearningLanguage">Learning / teaching language</label><select id="profileLearningLanguage"><option value="en">English</option><option value="de">German</option><option value="fa">Persian</option><option value="ar">Arabic</option><option value="ja">Japanese</option><option value="ru">Russian</option><option value="es">Spanish</option><option value="fr">French</option></select><label for="profileLearningLevel">Level</label><select id="profileLearningLevel"><option value="A1">A1</option><option value="A2">A2</option><option value="B1">B1</option><option value="B2">B2</option><option value="C1">C1</option><option value="C2">C2</option></select><fieldset class="birthday-fields"><legend>Birthday (private)</legend><label for="profileBirthMonth">Month</label><input id="profileBirthMonth" type="number" min="1" max="12" inputmode="numeric"><label for="profileBirthDay">Day</label><input id="profileBirthDay" type="number" min="1" max="31" inputmode="numeric"><p class="field-hint">Only month and day are stored. This is private and used for the birthday greeting.</p></fieldset><label for="profileMediaFiles">Profile photos / animated GIFs (maximum 3)</label><input id="profileMediaFiles" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple><div class="field-hint">Up to three images or GIFs. Each file must be 8 MB or smaller.</div><div id="profileMediaManager" class="profile-media-manager"></div><label for="profileSpotify">Favorite Spotify track link</label><input id="profileSpotify" type="url" maxlength="300" placeholder="https://open.spotify.com/track/…">
       <p class="field-hint">Only a Spotify track link is accepted. Your bio and interests are public; avoid private details.</p>
       <div class="modal-actions"><button class="secondary-button" type="button" id="signOutButton">Sign out</button><button class="primary-button" id="profileSaveButton" type="submit">Save profile</button></div>
     </form>
@@ -168,29 +123,24 @@
 
   <dialog id="publicProfileDialog" class="modal compact">
     <div class="public-profile-head"><div class="avatar avatar-green" id="publicProfileAvatar">L</div><div><p class="eyebrow">MEMBER PROFILE</p><h2 id="publicProfileName">Member</h2><p id="publicProfileHandle" class="field-hint">@member</p></div></div>
-    <p id="publicProfileBio" class="profile-bio"></p><div id="publicProfileInterests" class="interest-tags"></div><div id="publicProfileMedia" class="public-profile-media"></div>
+    <p id="publicProfileBio" class="profile-bio"></p><div id="publicProfileMedia" class="profile-media-slideshow"></div><div id="publicProfileInterests" class="interest-tags"></div>
     <a id="publicProfileSpotify" class="spotify-link" href="#" target="_blank" rel="noopener noreferrer" hidden><span class="spotify-art">♫</span><span><small>PINNED TRACK</small><strong>Open favorite track on Spotify</strong></span><span class="spotify-open">↗</span></a>
-    <div class="profile-stats"><span><strong id="publicFollowerCount">0</strong> Followers</span><span><strong id="publicFollowingCount">0</strong> Following</span></div>
-    <div class="profile-activity-tabs" role="tablist" aria-label="Member activity">
-      <button type="button" class="profile-activity-tab active" data-profile-activity="posts">Post</button>
-      <button type="button" class="profile-activity-tab" data-profile-activity="reposts">Repost</button>
-      <button type="button" class="profile-activity-tab" data-profile-activity="comments">Comment</button>
-    </div>
-    <div id="publicProfileActivity" class="profile-activity" aria-live="polite"><p class="muted-copy">Choose an activity tab to view this member's public activity.</p></div>
+    <div class="profile-stats"><span><strong id="publicFollowerCount">0</strong> Followers</span><span><strong id="publicFollowingCount">0</strong> Following</span></div><div class="profile-timeline-tabs" role="tablist" aria-label="Member activity"><button type="button" class="profile-timeline-tab active" data-profile-timeline="posts">Post</button><button type="button" class="profile-timeline-tab" data-profile-timeline="reposts">Repost</button><button type="button" class="profile-timeline-tab" data-profile-timeline="comments">Comment</button></div><div id="publicProfileTimeline" class="profile-timeline"></div>
     <div class="modal-actions"><button type="button" class="secondary-button" id="closeProfileView">Close</button><button type="button" class="primary-button" id="publicFollowButton" hidden>Follow</button><button type="button" class="secondary-button" id="publicCloseFriendButton" hidden>Add to Close Friends</button></div>
   </dialog>
 
   <dialog id="rulesDialog" class="modal">
     <form id="rulesForm">
       <p class="eyebrow">REQUIRED BEFORE POSTING</p><h2>LangBlue Community Agreement</h2>
-      <p>LangBlue supports constructive conversation about language, culture, learning and everyday life. Posts may be written in English or Persian.</p>
-      <p>Political campaigning, political advocacy and political debate are outside the platform's scope. Harassment, threats, spam, impersonation and sharing another person's private information are not allowed.</p>
-      <p>Posts are published immediately. Every author is responsible for their own content. Reports are private and do not automatically remove content or punish an account; moderators review reports and may take proportionate action. There are no direct messages or voice rooms in this MVP.</p>
+      <p>LangBlue protects freedom of expression. You may publish lawful opinions, criticism, debate, creative work, humor and personal experiences, including views that other members may disagree with. Posts may be written in English or Persian.</p>
+      <p>Freedom to post is limited by these red flags: credible threats or encouragement of violence; targeted harassment or bullying; sharing another person's private information or intimate images without consent; impersonation, fraud, phishing or spam; illegal content; and content that exploits or endangers minors. Unpopular, controversial or political opinions are not, by themselves, a violation.</p>
+      <p>Adult-only content is unavailable in this version. No self-declared age or profile setting can unlock it. Reports are private and do not automatically remove content or punish an account; moderators review reports against these published rules and may take proportionate action. There are no direct messages or voice rooms in this MVP.</p>
       <p>Use a public username that does not reveal your legal name or private details. Do not publish addresses, phone numbers, school information, passwords or private photos. You can stop using the service and sign out at any time.</p>
       <details class="agreement-translation"><summary>متن فارسی توافق‌نامه</summary>
         <div dir="rtl" lang="fa">
-          <p>لنگ‌بلو فضایی برای گفت‌وگوی سازنده درباره زبان، فرهنگ، یادگیری و زندگی روزمره است. انتشار به انگلیسی و فارسی مجاز است.</p>
-          <p>تبلیغات سیاسی، حمایت یا مخالفت تبلیغاتی از جریان‌ها و اشخاص سیاسی و مناظره سیاسی خارج از محدوده این پلتفرم است. آزار، تهدید، هرزنامه، جعل هویت و انتشار اطلاعات خصوصی دیگران ممنوع است.</p>
+          <p>لنگ‌بلو از آزادی بیان محافظت می‌کند. کاربر می‌تواند دیدگاه، نقد، بحث، اثر خلاقانه، طنز و تجربهٔ شخصی خود را منتشر کند؛ حتی اگر دیگران با آن موافق نباشند. انتشار به فارسی و انگلیسی مجاز است.</p>
+          <p>محدودیت انتشار فقط مربوط به ردفلگ‌های روشن است: تهدید معتبر یا تشویق به خشونت؛ آزار و قلدری هدفمند؛ افشای اطلاعات خصوصی یا تصاویر صمیمی دیگران بدون رضایت؛ جعل هویت، کلاهبرداری، فیشینگ یا هرزنامه؛ محتوای غیرقانونی؛ و محتوایی که از افراد زیر سن قانونی سوءاستفاده کند یا آنان را در معرض خطر قرار دهد. دیدگاه سیاسی، بحث‌برانگیز یا نامحبوب به‌تنهایی تخلف نیست.</p>
+          <p>محتوای صرفاً بزرگسالانه در این نسخه غیرفعال است و با خوداظهاری سن یا تغییر تنظیمات پروفایل باز نمی‌شود. گزارش‌ها خصوصی‌اند و به‌تنهایی موجب حذف خودکار محتوا یا مجازات حساب نمی‌شوند؛ مدیران آن‌ها را بر اساس همین قواعد عمومی بررسی می‌کنند.</p>
           <p>نوشته‌ها بلافاصله منتشر می‌شوند و هر نویسنده مسئول محتوای خود است. گزارش‌ها خصوصی هستند و به‌تنهایی باعث حذف محتوا یا مجازات خودکار نمی‌شوند؛ مدیران گزارش‌ها را بررسی می‌کنند. در این نسخه پیام خصوصی و اتاق صوتی فعال نیست.</p>
           <p>از نام کاربری عمومی استفاده کن و نام قانونی، نشانی، شماره تلفن، اطلاعات مدرسه، گذرواژه یا تصاویر خصوصی را منتشر نکن.</p>
         </div>
@@ -201,10 +151,10 @@
   </dialog>
 
   <dialog id="reportDialog" class="modal compact">
-    <form method="dialog" id="reportForm"><p class="eyebrow">REPORT CONTENT</p><h2>Send a private report</h2><p>Reports go to the moderation queue. A report alone never automatically punishes the author.</p><label for="reportReason">Reason</label><select id="reportReason"><option value="political">Political campaigning or debate</option><option value="harassment">Harassment or bullying</option><option value="spam">Spam or misleading content</option><option value="privacy">Private information</option><option value="other">Something else</option></select><label for="reportDetails">Details (optional)</label><textarea id="reportDetails" maxlength="500" rows="3" placeholder="Add context for moderators"></textarea><div class="modal-actions"><button class="secondary-button" value="cancel">Cancel</button><button class="primary-button" id="sendReport" value="report">Submit report</button></div></form>
+    <form method="dialog" id="reportForm"><p class="eyebrow">REPORT CONTENT</p><h2>Send a private report</h2><p>Reports go to the moderation queue. A report alone never automatically punishes the author.</p><label for="reportReason">Reason</label><select id="reportReason"><option value="threats">Threats or calls for violence</option><option value="harassment">Harassment or bullying</option><option value="spam">Spam, phishing or fraud</option><option value="impersonation">Impersonation</option><option value="privacy">Private information or images</option><option value="illegal">Illegal or exploitative content</option><option value="other">Something else</option></select><label for="reportDetails">Details (optional)</label><textarea id="reportDetails" maxlength="500" rows="3" placeholder="Add context for moderators"></textarea><div class="modal-actions"><button class="secondary-button" value="cancel">Cancel</button><button class="primary-button" id="sendReport" value="report">Submit report</button></div></form>
   </dialog>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div id="newPostsBubble" class="new-posts-bubble" hidden><button type="button" id="showNewPosts">New posts are available · View latest</button></div><div class="toast" id="toast" role="status" aria-live="polite"></div><div class="comfort-shield-note" id="comfortShieldNote" hidden>Eye comfort mode is active for the evening.</div><dialog id="commentDialog" class="modal compact"><form id="commentForm"><p class="eyebrow">COMMUNITY COMMENT</p><h2>Write a comment</h2><label for="commentBody">Comment</label><textarea id="commentBody" rows="4" maxlength="2000" required></textarea><div class="modal-actions"><button type="button" class="secondary-button" id="cancelComment">Cancel</button><button type="submit" class="primary-button">Publish comment</button></div></form></dialog>
   <footer class="site-footer"><span>© 2026 LangBlue</span><span>Thoughtful conversation. Respectful community.</span><a href="https://t.me/LangBlue" rel="noopener noreferrer">Community contact</a></footer>
   <script type="module" src="assets/js/community-app.js"></script>
   <script type="module" src="assets/js/writing-tools.js"></script>
