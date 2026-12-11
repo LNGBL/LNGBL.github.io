@@ -260,7 +260,7 @@ begin
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(new.user_id::text, 3));
   select count(*) into saved_count from public.community_post_bookmarks where user_id=new.user_id;
   select exists(select 1 from public.community_subscriptions s where s.user_id=new.user_id and s.status='active' and s.expires_at>now()) into paid;
-  if saved_count >= case when paid then 10000 else 100 end then
+  if saved_count >= (case when paid then 10000 else 100 end) then
     raise exception 'Your current plan allows up to % bookmarks.',case when paid then 10000 else 100 end using errcode='P0001';
   end if;
   return new;
