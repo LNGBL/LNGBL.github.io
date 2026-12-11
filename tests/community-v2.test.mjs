@@ -27,6 +27,14 @@ test('community v2 connects social actions and server-side entitlements',()=>{
   assert.match(app,/uploadProfileMedia/);
 });
 
+test('community agreement protects broad lawful expression and defines red flags',()=>{
+  assert.match(html,/protects freedom of expression/i);
+  assert.match(html,/Unpopular, controversial or political opinions are not, by themselves, a violation/i);
+  assert.match(html,/targeted harassment/i);
+  assert.doesNotMatch(html,/Political campaigning, political advocacy and political debate are outside/i);
+  assert.match(app,/POLICY_VERSION = '2026-12-11'/);
+});
+
 test('community v2 has private media cleanup and safe visual feedback',()=>{
   assert.ok(existsSync(new URL('../supabase/functions/community-media-cleanup/index.ts',import.meta.url)));
   assert.ok(existsSync(new URL('../.github/workflows/community-media-cleanup.yml',import.meta.url)));
