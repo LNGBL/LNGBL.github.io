@@ -74,3 +74,11 @@ test('three-second quick reaction picker is available without copied character a
  for(const symbol of ['✨','🌿','💡','👏','☕','📚']) assert.ok(app.includes(symbol),symbol);
  assert.match(css,/\.sticker-picker/);
 });
+
+test('official project and blue-star identity is visible',()=>{
+ assert.match(html,/Official LangBlue project/);
+ assert.match(html,/Power 👨/);
+ assert.match(html,/100,000 followers/);
+ assert.match(css,/\.gold-star/);
+ assert.match(css,/\.blue-star/);
+});
