@@ -24,6 +24,11 @@ test('post engagement, Explore and themes are connected to the interface',()=>{
  assert.match(app,/community_post_explore_suggestions/);
  assert.match(app,/navigator\.share/);
  assert.match(app,/loadPeopleSuggestions/);
+ assert.match(app,/community_post_views/);
+ assert.match(app,/community_post_bookmarks/);
+ assert.match(app,/community_post_reposts/);
+ assert.match(html,/data-feed="saved"/);
+
 });
 test('password recovery uses Supabase Auth and does not issue temporary passwords',()=>{
  assert.match(app,/resetPasswordForEmail/);
@@ -35,4 +40,12 @@ test('responsive assets and writing helpers exist',()=>{
  assert.ok(existsSync(new URL('../site/assets/js/writing-tools.js',import.meta.url)));
  assert.match(css,/@media\(max-width:680px\)/);
  assert.match(css,/prefers-reduced-motion/);
+});
+
+test('community expansion migration adds private saves and aggregate engagement',()=>{
+ const migration=readFileSync(new URL('../supabase/migrations/20261211120000_community_views_bookmarks_reposts_comments.sql',import.meta.url),'utf8');
+ for(const table of ['community_post_views','community_post_bookmarks','community_post_reposts','community_comments']) assert.match(migration,new RegExp('create table if not exists public\\.'+table));
+ assert.match(migration,/enable row level security/i);
+ assert.match(migration,/security definer/i);
+ assert.match(migration,/cardinality\\(coalesce\\(p_post_ids/);
 });
