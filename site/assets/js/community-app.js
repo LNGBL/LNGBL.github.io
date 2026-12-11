@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 
 const SUPABASE_URL = 'https://ocxeyponzzcvlrvwndji.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Ciwi3i81I-1_h-rtFF5Djw_ZPthKnRg';
-const POLICY_VERSION = '2026-12-11-r2';
+const POLICY_VERSION = '2026-12-11-r3';
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 });
@@ -742,29 +742,13 @@ async function loadModerationQueue() {
   if (roleError) { showError(roleError); panel.hidden = true; return; }
   if (!canModerate) { panel.hidden = true; return; }
   panel.hidden = false;
-  const [postsResult, reportsResult] = await Promise.all([
-    supabase.from('community_posts').select('id,author_id,body,language,created_at').eq('status', 'pending').order('created_at').limit(50),
-    supabase.from('community_reports').select('id,post_id,reason,details,created_at').eq('status', 'pending').order('created_at').limit(50)
-  ]);
-  if (postsResult.error) { showError(postsResult.error); return; }
-  if (reportsResult.error) { showError(reportsResult.error); return; }
+  const { data: reports, error } = await supabase.from('community_reports')
+    .select('id,post_id,reason,details,created_at')
+    .eq('status', 'pending').order('created_at').limit(50);
+  if (error) { showError(error); return; }
   const container = $('moderationQueue');
   container.replaceChildren();
-  for (const post of postsResult.data || []) {
-    const row = document.createElement('div');
-    row.className = 'moderation-row';
-    const content = document.createElement('p');
-    content.textContent = post.body;
-    const approve = document.createElement('button');
-    approve.type = 'button'; approve.className = 'secondary-button'; approve.textContent = 'Approve';
-    approve.addEventListener('click', () => moderatePost(post.id, 'published'));
-    const remove = document.createElement('button');
-    remove.type = 'button'; remove.className = 'secondary-button'; remove.textContent = 'Reject';
-    remove.addEventListener('click', () => moderatePost(post.id, 'rejected'));
-    row.append(content, approve, remove);
-    container.append(row);
-  }
-  for (const report of reportsResult.data || []) {
+  for (const report of reports || []) {
     const row = document.createElement('div');
     row.className = 'moderation-row';
     const content = document.createElement('p');
@@ -772,20 +756,13 @@ async function loadModerationQueue() {
     const reviewed = document.createElement('button');
     reviewed.type = 'button'; reviewed.className = 'secondary-button'; reviewed.textContent = 'Mark reviewed';
     reviewed.addEventListener('click', async () => {
-      const { error } = await supabase.from('community_reports').update({ status: 'reviewed' }).eq('id', report.id);
-      if (error) showError(error); else { notify('Report marked reviewed.'); await loadModerationQueue(); }
+      const { error: updateError } = await supabase.from('community_reports').update({ status: 'reviewed' }).eq('id', report.id);
+      if (updateError) showError(updateError); else { notify('Report marked reviewed.'); await loadModerationQueue(); }
     });
     row.append(content, reviewed);
     container.append(row);
   }
-  if (!container.childElementCount) container.textContent = 'The moderation queue is clear.';
-}
-async function moderatePost(id, status) {
-  const { error } = await supabase.from('community_posts').update({ status }).eq('id', id);
-  if (error) { showError(error); return; }
-  notify(status === 'published' ? 'Post approved.' : 'Post rejected.');
-  await loadFeed();
-  await loadModerationQueue();
+  if (!container.childElementCount) container.textContent = 'There are no pending reports.';
 }
 $('signupMode').addEventListener('click', () => setAuthMode('signup'));
 $('loginMode').addEventListener('click', () => setAuthMode('login'));
@@ -917,7 +894,7 @@ $('composer').addEventListener('submit', async (event) => {
   if(linkUrl){let parsedLink;try{parsedLink=new URL(linkUrl);}catch{}if(!parsedLink||parsedLink.protocol!=='https:'){notify('Only secure HTTPS links can be embedded.');$('composerSubmit').disabled=false;return;}}
   const hashtags=[...new Set((($('postHashtags').value+' '+body).match(/#[\p{L}\p{N}_]+/gu)||[]).map(tag=>tag.slice(1).toLowerCase()))].slice(0,12);
   const {data:createdPost,error}=await supabase.from('community_posts').insert({
-    author_id:currentUser.id,body,language,status:'pending',link_url:linkUrl,
+    author_id:currentUser.id,body,language,status:'published',link_url:linkUrl,
     content_warning:$('postWarning').value.trim()||null,hashtags
   }).select('id').single();
   $('composerSubmit').disabled = false;
@@ -935,7 +912,7 @@ $('composer').addEventListener('submit', async (event) => {
   $('postPollToggle').checked=false;$('pollFields').hidden=true;
   ['pollQuestion','pollOption1','pollOption2','pollOption3','pollOption4'].forEach(id=>$(id).value='');
   $('counter').textContent='0 words / 1200';
-  notify('Submitted for review. It will appear publicly only after moderator approval.');
+  notify('Your post is now published. You are responsible for its content.');
   currentFeed = 'mine';
   document.querySelectorAll('.tab').forEach(tab => {
     const active = tab.dataset.feed === 'mine';
