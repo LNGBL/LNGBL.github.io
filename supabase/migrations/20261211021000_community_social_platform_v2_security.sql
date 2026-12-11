@@ -102,7 +102,7 @@ with check (
   and (not is_adult_content or (select public.community_can_view_adult_content()))
   and exists(select 1 from public.community_profiles p where p.id=(select auth.uid()))
   and exists(select 1 from public.community_policy_acceptances a
-    where a.user_id=(select auth.uid()) and a.policy_version='2026-12-10')
+    where a.user_id=(select auth.uid()) and a.policy_version='2026-12-11')
 );
 
 -- Add real comments so profile timelines can expose Post | Repost | Comment tabs.
