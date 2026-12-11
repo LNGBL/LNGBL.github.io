@@ -88,3 +88,30 @@ html[data-theme="cream"]{--blue:#786d58;--deep:#574f40;--mint:#786d58;--coral:#9
 .profile-media-slideshow img,.post-slideshow img{display:block;width:100%;max-height:360px;object-fit:contain;border-radius:12px;background:var(--line,#eee)}
 .slideshow-controls{display:flex;align-items:center;justify-content:center;gap:16px}
 .slideshow-controls button{min-width:36px;min-height:34px;border:1px solid var(--line,#ddd);border-radius:8px;background:transparent;cursor:pointer}
+
+
+/* Sentinel labels are descriptive only; flagged content remains visible. */
+.sentinel-content-label {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.65rem 0 0;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid var(--border, #d6dce2);
+  border-radius: 999px;
+  color: var(--text, #263238);
+  background: var(--surface-muted, #f4f6f8);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+.sentinel-content-label.is-flagged {
+  border-color: #d69b39;
+  background: #fff7e8;
+  color: #704400;
+}
+.sentinel-content-label.needs-review {
+  border-color: #8b9bad;
+  background: #f1f5f9;
+  color: #334155;
+}
