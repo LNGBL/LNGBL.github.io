@@ -33,11 +33,21 @@ test('research-only agreement prohibits political activity and limits publicatio
   assert.match(html,/Political activity is not permitted/i);
   assert.match(html,/فقط فارسی یا انگلیسی/);
   assert.match(html,/researchAttestation/);
-  assert.match(app,/POLICY_VERSION = '2026-12-11-r2'/);
-  assert.match(app,/status:'pending'/);
-  assert.match(app,/Submitted for review/);
+  assert.match(app,/POLICY_VERSION = '2026-12-11-r3'/);
+  assert.match(app,/status:'published'/);
+  assert.match(app,/Your post is now published/);
   assert.doesNotMatch(app,/community_post_comments'\)\.insert/);
   assert.match(app,/postPollToggle'\)\.disabled=true/);
+});
+
+test('direct-publication migration removes pre-review and requires the updated agreement',()=>{
+  const direct=readFileSync(new URL('../supabase/migrations/20261211034000_direct_publication_author_responsibility.sql',import.meta.url),'utf8');
+  assert.match(direct,/accepted members publish research posts directly/);
+  assert.match(direct,/status = 'published'/);
+  assert.match(direct,/policy_version = '2026-12-11-r3'/);
+  assert.match(direct,/where status = 'pending'/);
+  assert.match(direct,/where status = 'pending'\s+and language in \('en','fa'\)/);
+  assert.match(direct,/set status = 'published'/);
 });
 
 test('community policy migration enforces acceptance, disables adult content and isolates privileged RPC',()=>{
