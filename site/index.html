@@ -63,6 +63,23 @@
 
       <form class="composer card" id="composer">
         <div class="composer-top"><div class="avatar">Y</div><label class="sr-only" for="postText">Write a post</label><textarea id="postText" disabled maxlength="1200" placeholder="What would you like to discuss? / دوست داری درباره چه چیزی گفتگو کنی؟" required></textarea><div class="writing-tools" id="writingTools" aria-label="Writing helpers"><button type="button" data-insert="prompt">Writing prompt</button><button type="button" data-insert="quote">Quote format</button><button type="button" data-insert="outline">Outline</button></div></div>
+        <div class="composer-extras" aria-label="Post options">
+          <div class="composer-option-row">
+            <button class="composer-option" type="button" id="pollToggle" aria-expanded="false">＋ Poll</button>
+            <button class="composer-option" type="button" id="linkToggle" aria-expanded="false">↗ Embed link</button>
+            <label class="content-warning-toggle"><input type="checkbox" id="contentWarning"> Add a content note</label>
+          </div>
+          <section class="composer-tool-panel" id="pollPanel" hidden>
+            <div class="tool-panel-heading"><strong>Poll</strong><span>Prototype · requires database wiring</span></div>
+            <label for="pollQuestion">Question</label><input id="pollQuestion" maxlength="140" placeholder="Ask your community…">
+            <div class="poll-options"><input id="pollOptionOne" maxlength="80" placeholder="Option 1"><input id="pollOptionTwo" maxlength="80" placeholder="Option 2"></div>
+          </section>
+          <section class="composer-tool-panel" id="linkPanel" hidden>
+            <div class="tool-panel-heading"><strong>Embedded link</strong><span>Preview only in this build</span></div>
+            <label for="postLink">https:// link</label><input id="postLink" type="url" maxlength="500" placeholder="https://example.com">
+          </section>
+          <p class="content-note" id="contentNote" hidden>Content note selected. This is a notice label, not a way to publish material that violates LangBlue rules.</p>
+        </div>
         <div class="composer-bottom"><label class="language-label" for="postLanguage">Post language</label><select id="postLanguage" disabled><option value="en">English</option><option value="fa">فارسی</option></select><span class="counter" id="counter">0 / 1200</span><button class="primary-button" id="composerSubmit" type="submit" disabled>Publish</button></div>
       </form>
       <div class="sign-in-prompt" id="signInPrompt">Sign in or create an account to publish. Posts appear immediately; each author is responsible for what they publish.</div>
@@ -102,6 +119,9 @@
       <div id="signupFields">
         <label for="authUsername">Public username</label><input id="authUsername" autocomplete="username" minlength="3" maxlength="24" pattern="[a-zA-Z0-9_]{3,24}" placeholder="letters_numbers" required>
         <label for="authDisplayName">Display name</label><input id="authDisplayName" maxlength="60" autocomplete="nickname" required>
+        <label for="languageRole">Learning profile</label><select id="languageRole"><option value="learner">Language learner</option><option value="teacher">Language teacher</option></select>
+        <label for="languageLevel">Language level</label><select id="languageLevel"><option value="A1">A1 · Beginner</option><option value="A2">A2 · Elementary</option><option value="B1" selected>B1 · Intermediate</option><option value="B2">B2 · Upper intermediate</option><option value="C1">C1 · Advanced</option><option value="C2">C2 · Proficient</option></select>
+        <p class="field-hint">These choices are interface fields for the next data-wiring stage.</p>
       </div>
       <div class="modal-actions"><button class="secondary-button" type="button" onclick="document.getElementById('authDialog').close()">Cancel</button><button class="primary-button" id="authSubmit" type="submit">Create account</button></div>
     </form>
@@ -117,6 +137,13 @@
       <label for="profileBio">Biography <span class="field-hint">160 characters</span></label><textarea id="profileBio" maxlength="160" rows="3" placeholder="A little about your interests…"></textarea>
       <label for="profileInterests">Interests <span class="field-hint">Up to 12, separated by commas</span></label><input id="profileInterests" maxlength="240" placeholder="Languages, history, music…">
       <label for="profileSpotify">Favorite Spotify track link</label><input id="profileSpotify" type="url" maxlength="300" placeholder="https://open.spotify.com/track/…">
+      <section class="profile-media-editor">
+        <div class="tool-panel-heading"><strong>Profile media</strong><span>Up to 3 items · local preview</span></div>
+        <label for="profileMedia">Choose images or short clips</label>
+        <input id="profileMedia" type="file" accept="image/*,video/mp4,video/webm,image/gif" multiple>
+        <div id="profileMediaPreview" class="profile-media-preview" aria-live="polite"></div>
+        <p class="field-hint">Preview only for now. Upload and storage rules will be connected during the backend stage.</p>
+      </section>
       <p class="field-hint">Only a Spotify track link is accepted. Your bio and interests are public; avoid private details.</p>
       <div class="modal-actions"><button class="secondary-button" type="button" id="signOutButton">Sign out</button><button class="primary-button" id="profileSaveButton" type="submit">Save profile</button></div>
     </form>
@@ -127,6 +154,12 @@
     <p id="publicProfileBio" class="profile-bio"></p><div id="publicProfileInterests" class="interest-tags"></div>
     <a id="publicProfileSpotify" class="spotify-link" href="#" target="_blank" rel="noopener noreferrer" hidden><span class="spotify-art">♫</span><span><small>PINNED TRACK</small><strong>Open favorite track on Spotify</strong></span><span class="spotify-open">↗</span></a>
     <div class="profile-stats"><span><strong id="publicFollowerCount">0</strong> Followers</span><span><strong id="publicFollowingCount">0</strong> Following</span></div>
+    <div class="profile-activity-tabs" role="tablist" aria-label="Member activity">
+      <button type="button" class="profile-activity-tab active" data-profile-activity="posts">Post</button>
+      <button type="button" class="profile-activity-tab" data-profile-activity="reposts">Repost</button>
+      <button type="button" class="profile-activity-tab" data-profile-activity="comments">Comment</button>
+    </div>
+    <div id="publicProfileActivity" class="profile-activity" aria-live="polite"><p class="muted-copy">Choose an activity tab to view this member's public activity.</p></div>
     <div class="modal-actions"><button type="button" class="secondary-button" id="closeProfileView">Close</button><button type="button" class="primary-button" id="publicFollowButton" hidden>Follow</button><button type="button" class="secondary-button" id="publicCloseFriendButton" hidden>Add to Close Friends</button></div>
   </dialog>
 
