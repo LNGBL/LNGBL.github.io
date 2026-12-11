@@ -104,7 +104,7 @@ function openAuth(mode = 'signup') {
 async function ensureProfile(user) {
   const { data: existing, error } = await supabase
     .from('community_profiles')
-    .select('id,public_id,username,display_name,bio,interests,spotify_track_url,account_type,learning_language,learning_level,blue_verified,gold_verified,avatar_path,profile_media_count')
+    .select('id,public_id,username,display_name,bio,interests,spotify_track_url,account_type,learning_language,learning_level,blue_verified,gold_verified,avatar_path,profile_media_count,profile_visibility')
     .eq('id', user.id)
     .maybeSingle();
   if (error) throw error;
@@ -140,6 +140,7 @@ async function ensureProfile(user) {
   $('profileAccountType').value = metadata.account_type || 'learner';
   $('profileLearningLanguage').value = metadata.learning_language || 'en';
   $('profileLearningLevel').value = metadata.learning_level || 'A1';
+  $('profileVisibility').value = 'public';
   if (!profileDialog.open) profileDialog.showModal();
   if (usernameTaken) notify('That username is already taken. Please choose another one.');
   setComposerAccess();
@@ -206,7 +207,7 @@ async function loadFeed() {
   let profiles = [];
   if (authorIds.length) {
     const result = await supabase.from('community_profiles')
-      .select('id,username,display_name,public_id,bio,interests,spotify_track_url,account_type,learning_language,learning_level,blue_verified,gold_verified,avatar_path,profile_media_count')
+      .select('id,username,display_name,public_id,bio,interests,spotify_track_url,account_type,learning_language,learning_level,blue_verified,gold_verified,avatar_path,profile_media_count,profile_visibility')
       .in('id', authorIds);
     if (result.error) { showError(result.error); return; }
     profiles = result.data || [];
@@ -613,13 +614,14 @@ function openProfileEditor() {
   $('profileAccountType').value = currentProfile?.account_type || 'learner';
   $('profileLearningLanguage').value = currentProfile?.learning_language || 'en';
   $('profileLearningLevel').value = currentProfile?.learning_level || 'A1';
+  $('profileVisibility').value = currentProfile?.profile_visibility || 'public';
   $('profileDialog').showModal();
   void loadOwnProfileMedia();
   void loadOwnBirthday();
 }
 async function openPublicProfile(userId) {
   const { data: profile, error } = await supabase.from('community_profiles')
-    .select('id,public_id,username,display_name,bio,interests,spotify_track_url,account_type,learning_language,learning_level,blue_verified,gold_verified,avatar_path,profile_media_count').eq('id', userId).maybeSingle();
+    .select('id,public_id,username,display_name,bio,interests,spotify_track_url,account_type,learning_language,learning_level,blue_verified,gold_verified,avatar_path,profile_media_count,profile_visibility').eq('id', userId).maybeSingle();
   if (error) { showError(error); return; }
   if (!profile) { notify('This profile is not available.'); return; }
   activePublicProfile = profile;
@@ -869,11 +871,11 @@ $('profileForm').addEventListener('submit', async (event) => {
   const interests = $('profileInterests').value.split(',').map(item => item.trim()).filter(Boolean).slice(0, 12);
   const spotify = $('profileSpotify').value.trim() || null;
   if (spotify && !/^https:\/\/open\.spotify\.com\/track\/[A-Za-z0-9]+(?:\?.*)?$/.test(spotify)) { notify('Please use a valid Spotify track link.'); return; }
-  const payload = { username, display_name: displayName, bio: $('profileBio').value.trim(), interests, spotify_track_url: spotify, account_type: $('profileAccountType').value, learning_language: $('profileLearningLanguage').value, learning_level: $('profileLearningLevel').value };
+  const payload = { username, display_name: displayName, bio: $('profileBio').value.trim(), interests, spotify_track_url: spotify, account_type: $('profileAccountType').value, learning_language: $('profileLearningLanguage').value, learning_level: $('profileLearningLevel').value, profile_visibility: $('profileVisibility').value };
   const saveQuery = currentProfile
     ? supabase.from('community_profiles').update(payload).eq('id', currentUser.id)
     : supabase.from('community_profiles').insert({ id: currentUser.id, ...payload });
-  const { data, error } = await saveQuery.select('id,public_id,username,display_name,bio,interests,spotify_track_url,account_type,learning_language,learning_level,blue_verified,gold_verified,avatar_path,profile_media_count').single();
+  const { data, error } = await saveQuery.select('id,public_id,username,display_name,bio,interests,spotify_track_url,account_type,learning_language,learning_level,blue_verified,gold_verified,avatar_path,profile_media_count,profile_visibility').single();
   if (error) {
     const isUsernameConflict = error.code === '23505'
       && (String(error.message || '').includes('community_profiles_username_ci_uq')
