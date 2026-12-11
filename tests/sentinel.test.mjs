@@ -11,7 +11,7 @@ test('Sentinel queues new and edited posts/comments in a private schema', () => 
   assert.match(migration, /create schema if not exists community_private/i);
   assert.match(migration, /community_posts_enqueue_sentinel/);
   assert.match(migration, /community_comments_enqueue_sentinel/);
-  assert.match(migration, /for update skip locked/i);
+  assert.match(worker, /for update skip locked/i);
   assert.match(migration, /revoke all on table community_private\.sentinel_jobs/i);
 });
 
