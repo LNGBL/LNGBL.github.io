@@ -25,3 +25,8 @@ alter table public.community_posts
 
 comment on policy "accepted members submit research posts for review" on public.community_posts
   is 'New submissions must be Persian or English, pending moderation, and made by members who accepted the research-only agreement.';
+
+-- Free-form comments and polls are paused until they have equivalent research moderation.
+revoke insert on public.community_post_comments from authenticated;
+revoke insert on public.community_polls from authenticated;
+revoke insert on public.community_poll_options from authenticated;
