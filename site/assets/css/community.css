@@ -64,3 +64,12 @@ html[data-theme="mustard"]{--blue:#806a36;--deep:#5f4e27;--mint:#806a36;--coral:
 html[data-theme="burgundy"]{--blue:#77454c;--deep:#59343a;--mint:#77454c;--coral:#a26b68}
 html[data-theme="cream"]{--blue:#786d58;--deep:#574f40;--mint:#786d58;--coral:#9b7967}
 .brand-mark{border-radius:0!important;box-shadow:none!important;background:var(--accent)!important}
+
+
+/* Community expansion: private saves, public reposts and view counts. */
+.post-metric {
+  color: var(--muted, #667085);
+  font-size: .82rem;
+  padding: .45rem .35rem;
+  white-space: nowrap;
+}
