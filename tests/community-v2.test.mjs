@@ -28,12 +28,14 @@ test('community v2 connects social actions and server-side entitlements',()=>{
   assert.match(app,/uploadProfileMedia/);
 });
 
-test('community agreement protects broad lawful expression and defines red flags',()=>{
-  assert.match(html,/protects freedom of expression/i);
-  assert.match(html,/Unpopular, controversial or political opinions are not, by themselves, a violation/i);
-  assert.match(html,/targeted harassment/i);
-  assert.doesNotMatch(html,/Political campaigning, political advocacy and political debate are outside/i);
-  assert.match(app,/POLICY_VERSION = '2026-12-11'/);
+test('research-only agreement prohibits political activity and limits publication to Persian and English',()=>{
+  assert.match(html,/independent scientific and research community/i);
+  assert.match(html,/Political activity is not permitted/i);
+  assert.match(html,/فقط فارسی یا انگلیسی/);
+  assert.match(html,/researchAttestation/);
+  assert.match(app,/POLICY_VERSION = '2026-12-11-r2'/);
+  assert.match(app,/status:'pending'/);
+  assert.match(app,/Submitted for review/);
 });
 
 test('community policy migration enforces acceptance, disables adult content and isolates privileged RPC',()=>{
