@@ -98,7 +98,7 @@ function openAuth(mode = 'signup') {
 async function ensureProfile(user) {
   const { data: existing, error } = await supabase
     .from('community_profiles')
-    .select('id,public_id,username,display_name,bio,interests,spotify_track_url')
+    .select('id,public_id,username,display_name,bio,interests,spotify_track_url,language_role,language_level,media_paths')
     .eq('id', user.id)
     .maybeSingle();
   if (error) throw error;
@@ -169,9 +169,74 @@ async function refreshSession(session) {
   await loadPeopleSuggestions();
   await loadModerationQueue();
 }
+async function renderPoll(post, article) {
+  if (!post.poll_question || !Array.isArray(post.poll_options) || post.poll_options.length < 2) return;
+  const panel = document.createElement('section'); panel.className = 'poll-card';
+  const heading = document.createElement('strong'); heading.textContent = post.poll_question; panel.append(heading);
+  if (!currentUser) {
+    const hint = document.createElement('p'); hint.textContent = 'Sign in to vote and see poll results.'; panel.append(hint);
+    article.append(panel); return;
+  }
+  const result = await supabase.rpc('community_poll_results', {p_post_id:post.id});
+  if (result.error) { console.warn('Poll results unavailable:', result.error.message); return; }
+  const rows = result.data || [];
+  const total = rows.reduce((sum,row)=>sum+Number(row.vote_count||0),0);
+  rows.forEach(row => {
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'poll-option';
+    const count = Number(row.vote_count||0), percent = total ? Math.round(count*100/total) : 0;
+    button.textContent = row.option_text + (total ? ' · '+percent+'% ('+count+')' : '');
+    button.setAttribute('aria-pressed',String(Boolean(row.selected_by_me)));
+    if (row.selected_by_me) button.classList.add('is-selected');
+    button.addEventListener('click', async () => {
+      const {error} = await supabase.from('community_poll_votes').upsert(
+        {post_id:post.id,user_id:currentUser.id,option_index:Number(row.option_index)},
+        {onConflict:'post_id,user_id'}
+      );
+      if (error) showError(error); else { notify('Your vote was recorded.'); await loadFeed(); }
+    });
+    panel.append(button);
+  });
+  const foot = document.createElement('small'); foot.textContent = total+' votes'; panel.append(foot);
+  article.append(panel);
+}
+async function renderComments(post, article, count) {
+  const toggle = document.createElement('button'); toggle.type='button'; toggle.className='action-button';
+  toggle.textContent='Comment · '+Number(count||0);
+  const area = document.createElement('section'); area.className='comments-panel'; area.hidden=true;
+  const list = document.createElement('div'); list.className='comments-list';
+  const form = document.createElement('form'); form.className='comment-form';
+  const field = document.createElement('textarea'); field.maxLength=1200; field.required=true; field.rows=2; field.placeholder='Write a constructive comment…';
+  const submit = document.createElement('button'); submit.type='submit'; submit.className='secondary-button'; submit.textContent='Send';
+  form.append(field,submit); area.append(list);
+  toggle.addEventListener('click', async () => {
+    if (!currentUser) { openAuth('login'); return; }
+    area.hidden=!area.hidden;
+    if (!area.hidden) {
+      const result=await supabase.from('community_comments').select('id,author_id,body,created_at').eq('post_id',post.id).order('created_at',{ascending:true}).limit(40);
+      if (result.error) { showError(result.error); return; }
+      list.replaceChildren();
+      for (const comment of result.data||[]) {
+        const p=document.createElement('p'); p.textContent=comment.body;
+        const small=document.createElement('small'); small.textContent=new Date(comment.created_at).toLocaleString();
+        const item=document.createElement('article'); item.className='comment-item'; item.append(p,small); list.append(item);
+      }
+      if (!list.childElementCount) list.textContent='No comments yet.';
+      if (!form.isConnected) area.append(form);
+    }
+  });
+  form.addEventListener('submit',async event=>{
+    event.preventDefault(); const value=field.value.trim(); if(!value) return;
+    submit.disabled=true;
+    const {error}=await supabase.from('community_comments').insert({post_id:post.id,author_id:currentUser.id,body:value});
+    submit.disabled=false;
+    if(error){showError(error);return;}
+    field.value=''; notify('Comment added.'); await loadFeed();
+  });
+  article.append(toggle,area);
+}
 async function loadFeed() {
   let query = supabase.from('community_posts')
-    .select('id,author_id,body,language,status,created_at')
+    .select('id,author_id,body,language,status,created_at,link_url,content_note,poll_question,poll_options')
     .in('status', ['published', 'pending'])
     .order('created_at', { ascending: false })
     .limit(40);
@@ -304,6 +369,16 @@ async function loadFeed() {
         actions.append(follow, report, block);
       }
       article.append(actions);
+      await renderPoll(post, article);
+      await renderComments(post, article, stats.comment_count);
+    }
+    if (post.link_url) {
+      const link = document.createElement('a'); link.className='post-embed-link';
+      link.href = post.link_url; link.target='_blank'; link.rel='noopener noreferrer';
+      link.textContent = '↗ ' + new URL(post.link_url).hostname; article.append(link);
+    }
+    if (post.content_note) {
+      const note=document.createElement('p'); note.className='post-content-note'; note.textContent='Content note: '+post.content_note; article.append(note);
     }
     postList.append(article);
   }
@@ -402,11 +477,15 @@ function openProfileEditor() {
   $('profileBio').value = currentProfile?.bio || '';
   $('profileInterests').value = (currentProfile?.interests || []).join(', ');
   $('profileSpotify').value = currentProfile?.spotify_track_url || '';
+  $('profileLanguageRole').value = currentProfile?.language_role || currentUser.user_metadata?.language_role || 'learner';
+  $('profileLanguageLevel').value = currentProfile?.language_level || currentUser.user_metadata?.language_level || 'B1';
+  $('profileMedia').value = '';
+  renderProfileMediaPreview(currentProfile?.media_paths || []);
   $('profileDialog').showModal();
 }
 async function openPublicProfile(userId) {
   const { data: profile, error } = await supabase.from('community_profiles')
-    .select('id,public_id,username,display_name,bio,interests,spotify_track_url').eq('id', userId).maybeSingle();
+    .select('id,public_id,username,display_name,bio,interests,spotify_track_url,language_role,language_level,media_paths').eq('id', userId).maybeSingle();
   if (error) { showError(error); return; }
   if (!profile) { notify('This profile is not available.'); return; }
   activePublicProfile = profile;
@@ -414,6 +493,14 @@ async function openPublicProfile(userId) {
   $('publicProfileName').textContent = profile.display_name;
   $('publicProfileHandle').textContent = '@' + profile.username + ' · ' + profile.public_id;
   $('publicProfileBio').textContent = profile.bio || 'No biography added yet.';
+  const mediaWrap = $('publicProfileMedia'); mediaWrap.replaceChildren();
+  for (const path of (profile.media_paths || []).slice(0,3)) {
+    const url = supabase.storage.from('langblue-profile-media').getPublicUrl(path).data.publicUrl;
+    const isVideo = /\.(mp4|webm)$/i.test(path);
+    const media = document.createElement(isVideo ? 'video' : 'img');
+    media.src = url; media.controls = isVideo; media.loading = 'lazy';
+    media.alt = 'Profile media'; mediaWrap.append(media);
+  }
   const tags = $('publicProfileInterests'); tags.replaceChildren();
   for (const interest of (profile.interests || [])) {
     const tag = document.createElement('span'); tag.className = 'interest-tag'; tag.textContent = interest; tags.append(tag);
@@ -652,7 +739,7 @@ $('authForm').addEventListener('submit', async (event) => {
       if (displayName.length < 1 || displayName.length > 60) throw new Error('Display name must be between 1 and 60 characters.');
       const { data, error } = await supabase.auth.signUp({
         email, password,
-        options: { data: { username, display_name: displayName } }
+        options: { data: { username, display_name: displayName, language_role: $('languageRole').value, language_level: $('languageLevel').value } }
       });
       if (error) throw error;
       if (!data.session) {
@@ -690,11 +777,34 @@ $('profileForm').addEventListener('submit', async (event) => {
   const interests = $('profileInterests').value.split(',').map(item => item.trim()).filter(Boolean).slice(0, 12);
   const spotify = $('profileSpotify').value.trim() || null;
   if (spotify && !/^https:\/\/open\.spotify\.com\/track\/[A-Za-z0-9]+(?:\?.*)?$/.test(spotify)) { notify('Please use a valid Spotify track link.'); return; }
-  const payload = { username, display_name: displayName, bio: $('profileBio').value.trim(), interests, spotify_track_url: spotify };
+  const payload = {
+    username, display_name: displayName, bio: $('profileBio').value.trim(), interests, spotify_track_url: spotify,
+    language_role: $('profileLanguageRole').value, language_level: $('profileLanguageLevel').value
+  };
+  const selectedMedia = [...($('profileMedia').files || [])];
+  if (selectedMedia.length + (currentProfile?.media_paths || []).length > 3) {
+    notify('Your profile can contain up to 3 media items in total.'); return;
+  }
+  const uploadedPaths = [];
+  try {
+    for (const file of selectedMedia) {
+      if (file.size > 15 * 1024 * 1024) throw new Error('Each profile media file must be 15 MB or smaller.');
+      if (!['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm'].includes(file.type)) throw new Error('Use JPG, PNG, WebP, GIF, MP4 or WebM files.');
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '-').slice(-80) || 'media';
+      const path = currentUser.id + '/' + crypto.randomUUID() + '-' + safeName;
+      const upload = await supabase.storage.from('langblue-profile-media').upload(path, file, {contentType:file.type,upsert:false});
+      if (upload.error) throw upload.error;
+      uploadedPaths.push(path);
+    }
+  } catch (uploadError) {
+    if (uploadedPaths.length) await supabase.storage.from('langblue-profile-media').remove(uploadedPaths);
+    showError(uploadError); return;
+  }
+  payload.media_paths = [...(currentProfile?.media_paths || []), ...uploadedPaths];
   const saveQuery = currentProfile
     ? supabase.from('community_profiles').update(payload).eq('id', currentUser.id)
     : supabase.from('community_profiles').insert({ id: currentUser.id, ...payload });
-  const { data, error } = await saveQuery.select('id,public_id,username,display_name,bio,interests,spotify_track_url').single();
+  const { data, error } = await saveQuery.select('id,public_id,username,display_name,bio,interests,spotify_track_url,language_role,language_level,media_paths').single();
   if (error) {
     const isUsernameConflict = error.code === '23505'
       && (String(error.message || '').includes('community_profiles_username_ci_uq')
@@ -720,15 +830,44 @@ $('composer').addEventListener('submit', async (event) => {
   if (!currentUser || !currentProfile) { openAuth('signup'); return; }
   const body = postText.value.trim();
   if (!body) return;
+  const pollOpen = $('pollToggle').getAttribute('aria-expanded') === 'true';
+  const pollQuestion = $('pollQuestion').value.trim();
+  const pollOptions = [$('pollOptionOne').value.trim(), $('pollOptionTwo').value.trim()].filter(Boolean);
+  const linkUrl = $('postLink').value.trim();
+  if (pollOpen && (!pollQuestion || pollOptions.length < 2)) { notify('Complete the poll question and both options.'); return; }
+  if (linkUrl && (!/^https:\/\//i.test(linkUrl) || linkUrl.length > 500)) { notify('Use a valid HTTPS link.'); return; }
   $('composerSubmit').disabled = true;
   const { error } = await supabase.from('community_posts').insert({
     author_id: currentUser.id,
     body,
-    language: $('postLanguage').value
+    language: $('postLanguage').value,
+    link_url: $('postLink').value.trim() || null,
+    content_note: $('contentWarning').checked ? ($('contentNoteText').value.trim() || 'Content note') : null,
+    poll_question: $('pollToggle').getAttribute('aria-expanded') === 'true' ? ($('pollQuestion').value.trim() || null) : null,
+    poll_options: $('pollToggle').getAttribute('aria-expanded') === 'true'
+      ? [$('pollOptionOne').value.trim(), $('pollOptionTwo').value.trim()].filter(Boolean)
+      : []
   });
+  if (!error && $('pollToggle').getAttribute('aria-expanded') === 'true') {
+    const question = $('pollQuestion').value.trim();
+    const options = [$('pollOptionOne').value.trim(), $('pollOptionTwo').value.trim()].filter(Boolean);
+    if (question && options.length < 2) {
+      notify('A poll needs a question and at least two options.');
+      return;
+    }
+  }
   $('composerSubmit').disabled = false;
   if (error) { showError(error); return; }
   postText.value = '';
+  $('postLink').value = '';
+  $('pollQuestion').value = '';
+  $('pollOptionOne').value = '';
+  $('pollOptionTwo').value = '';
+  $('contentNoteText').value = '';
+  $('contentWarning').checked = false;
+  $('contentNote').hidden = true;
+  $('pollPanel').hidden = true; $('pollToggle').setAttribute('aria-expanded','false');
+  $('linkPanel').hidden = true; $('linkToggle').setAttribute('aria-expanded','false');
   $('counter').textContent = '0 / 1200';
   notify('Published. You are responsible for your post; members can report content afterwards.');
   currentFeed = 'mine';
@@ -843,6 +982,14 @@ toggleComposerPanel('linkToggle', 'linkPanel');
 $('contentWarning').addEventListener('change', () => {
   $('contentNote').hidden = !$('contentWarning').checked;
 });
+function renderProfileMediaPreview(paths = []) {
+  const preview=$('profileMediaPreview'); preview.replaceChildren();
+  for (const path of paths.slice(0,3)) {
+    const url=supabase.storage.from('langblue-profile-media').getPublicUrl(path).data.publicUrl;
+    const media=document.createElement(/\.(mp4|webm)$/i.test(path)?'video':'img');
+    media.src=url; media.controls=media.tagName==='VIDEO'; media.alt='Saved profile media'; preview.append(media);
+  }
+}
 $('profileMedia').addEventListener('change', () => {
   const input = $('profileMedia'), preview = $('profileMediaPreview');
   preview.replaceChildren();
