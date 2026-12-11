@@ -67,3 +67,10 @@ test('public profile has Post, Repost and Comment activity tabs',()=>{
 test('community application JavaScript parses successfully',()=>{
  execFileSync(process.execPath,['--check',new URL('../site/assets/js/community-app.js',import.meta.url).pathname],{stdio:'pipe'});
 });
+
+test('three-second quick reaction picker is available without copied character artwork',()=>{
+ assert.match(app,/}, 3000\)/);
+ assert.match(app,/Quick reactions/);
+ for(const symbol of ['✨','🌿','💡','👏','☕','📚']) assert.ok(app.includes(symbol),symbol);
+ assert.match(css,/\.sticker-picker/);
+});
