@@ -102,3 +102,8 @@ html[data-theme="cream"]{--blue:#786d58;--deep:#574f40;--mint:#786d58;--coral:#9
 .post-actions{align-items:center;flex-wrap:wrap}
 .post-metric{border:1px solid var(--line);padding:6px 8px}
 @media(max-width:680px){.composer-extras{margin-left:0}.poll-options{grid-template-columns:1fr}.profile-media-preview img,.profile-media-preview video{height:82px}.composer-bottom{gap:7px}}
+
+.sticker-picker{display:flex;flex-wrap:wrap;gap:6px;padding:9px;margin-top:10px;border:1px solid var(--line);background:var(--paper);width:max-content;max-width:100%}
+.sticker-picker button{width:36px;height:36px;border:1px solid var(--line);background:var(--surface);font-size:18px}
+.sticker-picker button:hover{background:var(--accent-soft);border-color:var(--accent)}
+.post-reaction{display:block;margin-top:8px;color:var(--muted);font-size:12px}
