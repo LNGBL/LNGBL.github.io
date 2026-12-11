@@ -82,3 +82,31 @@ test('official project and blue-star identity is visible',()=>{
  assert.match(css,/\.gold-star/);
  assert.match(css,/\.blue-star/);
 });
+
+test('composer polls, HTTPS links, content notes and vote storage are wired',()=>{
+ const migration=readFileSync(new URL('../supabase/migrations/20261211130000_langblue_composer_learning_media.sql',import.meta.url),'utf8');
+ for(const field of ['link_url','content_note','poll_question','poll_options','language_role','language_level','media_paths']) assert.match(migration,new RegExp('add column if not exists '+field));
+ assert.match(migration,/community_poll_votes/);
+ assert.match(migration,/community_poll_results/);
+ assert.match(app,/community_poll_results/);
+ assert.match(app,/community_poll_votes/);
+ assert.match(app,/poll_question:/);
+ assert.match(app,/link_url:/);
+ assert.match(app,/content_note:/);
+});
+test('profile media uses bounded uploads and owner-scoped storage policies',()=>{
+ const migration=readFileSync(new URL('../supabase/migrations/20261211130000_langblue_composer_learning_media.sql',import.meta.url),'utf8');
+ assert.match(migration,/cardinality\(media_paths\) <= 3/);
+ assert.match(migration,/file_size_limit/);
+ assert.match(migration,/storage\.foldername\(name\)/);
+ assert.match(app,/langblue-profile-media/);
+ assert.match(app,/15 \* 1024 \* 1024/);
+ assert.match(html,/id="publicProfileMedia"/);
+});
+test('wellbeing prompts are non-blocking and level-based discovery is connected',()=>{
+ assert.match(app,/checkWellbeingPrompts/);
+ assert.match(app,/5\*60\*60\*1000/);
+ assert.match(app,/language_level/);
+ assert.match(html,/id="wellbeingCard"/);
+ assert.match(css,/eye-comfort/);
+});
