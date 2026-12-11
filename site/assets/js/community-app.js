@@ -24,6 +24,8 @@ let currentFeed = 'latest';
 let currentFollowIds = new Set();
 let activePublicProfile = null;
 let activeNetwork = 'following';
+let stickerHoldTimer = null;
+let heldLikeButton = null;
 
 function applyTheme(theme) {
   const allowed = ['light','dark','teal','mustard','burgundy','cream'];
@@ -740,12 +742,49 @@ $('composer').addEventListener('submit', async (event) => {
 $('postText').addEventListener('input', () => {
   $('counter').textContent = postText.value.length + ' / 1200';
 });
+postList.addEventListener('pointerdown', event => {
+  const button = event.target.closest('[data-action="like"]');
+  if (!button) return;
+  heldLikeButton = button;
+  stickerHoldTimer = window.setTimeout(() => {
+    if (!heldLikeButton || !heldLikeButton.isConnected) return;
+    heldLikeButton.dataset.longPressTriggered = 'true';
+    const article = heldLikeButton.closest('.post');
+    if (!article || article.querySelector('.sticker-picker')) return;
+    const picker = document.createElement('div'); picker.className = 'sticker-picker';
+    picker.setAttribute('aria-label', 'Quick reactions');
+    for (const [symbol, label] of [['✨','Spark'],['🌿','Calm'],['💡','Idea'],['👏','Applause'],['☕','Coffee'],['📚','Reading']]) {
+      const choice = document.createElement('button'); choice.type = 'button';
+      choice.dataset.action = 'sticker'; choice.dataset.symbol = symbol; choice.title = label;
+      choice.textContent = symbol; picker.append(choice);
+    }
+    article.append(picker);
+  }, 3000);
+});
+function clearStickerHold() {
+  if (stickerHoldTimer) window.clearTimeout(stickerHoldTimer);
+  stickerHoldTimer = null; heldLikeButton = null;
+}
+postList.addEventListener('pointerup', clearStickerHold);
+postList.addEventListener('pointercancel', clearStickerHold);
+postList.addEventListener('pointerleave', clearStickerHold);
 postList.addEventListener('click', async (event) => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
+  if (button.dataset.action === 'sticker') {
+    const article = button.closest('.post');
+    const picker = article?.querySelector('.sticker-picker');
+    if (picker) picker.remove();
+    if (article) {
+      let reaction = article.querySelector('.post-reaction');
+      if (!reaction) { reaction = document.createElement('span'); reaction.className = 'post-reaction'; article.append(reaction); }
+      reaction.textContent = (reaction.textContent ? reaction.textContent + ' ' : 'Quick reaction: ') + button.dataset.symbol;
+    }
+    return;
+  }
   if (button.dataset.action === 'view-profile') { await openPublicProfile(button.dataset.userId); return; }
   if (button.dataset.action === 'follow') { await toggleFollow(button.dataset.userId); return; }
-  if (button.dataset.action === 'like') { await loadPostLikeToggle(button.dataset.postId); return; }
+  if (button.dataset.action === 'like') { if (button.dataset.longPressTriggered === 'true') { delete button.dataset.longPressTriggered; return; } await loadPostLikeToggle(button.dataset.postId); return; }
   if (button.dataset.action === 'suggest') { await suggestPostForExplore(button.dataset.postId); return; }
   if (button.dataset.action === 'share') { await sharePost(button.dataset.postId); return; }
   if (button.dataset.action === 'bookmark') { await toggleBookmark(button.dataset.postId); return; }
