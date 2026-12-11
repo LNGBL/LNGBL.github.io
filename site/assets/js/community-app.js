@@ -411,6 +411,31 @@ async function uploadProfileMedia(){
   if(updated.error)showError(updated.error);else currentProfile.avatar_path=firstPath;
  }
  $('profileMediaFiles').value='';
+ await loadOwnProfileMedia();
+}
+async function loadOwnProfileMedia(){
+ const box=$('profileMediaManager');if(!box||!currentUser)return;box.replaceChildren();
+ const {data,error}=await supabase.from('community_profile_media').select('id,storage_path,media_type,sort_order').eq('user_id',currentUser.id).order('sort_order',{ascending:true}).limit(3);
+ if(error){showError(error);return;}
+ const heading=document.createElement('p');heading.className='field-hint';heading.textContent=(data?.length||0)+' of 3 profile media items used';box.append(heading);
+ for(const item of (data||[])){
+  const row=document.createElement('div');row.className='profile-media-row';
+  const label=document.createElement('span');label.textContent=item.media_type==='gif'?'Animated GIF':'Image';
+  const remove=document.createElement('button');remove.type='button';remove.className='secondary-button';remove.textContent='Remove';
+  remove.addEventListener('click',async()=>{
+   const deleted=await supabase.from('community_profile_media').delete().eq('id',item.id);
+   if(deleted.error){showError(deleted.error);return;}
+   const storage=await supabase.storage.from('community-media').remove([item.storage_path]);
+   if(storage.error)showError(storage.error);
+   if(currentProfile?.avatar_path===item.storage_path){
+    const next=(data||[]).find(x=>x.id!==item.id);
+    const update=await supabase.from('community_profiles').update({avatar_path:next?.storage_path||null}).eq('id',currentUser.id);
+    if(update.error)showError(update.error);else currentProfile.avatar_path=next?.storage_path||null;
+   }
+   await loadOwnProfileMedia();
+  });
+  row.append(label,remove);box.append(row);
+ }
 }
 async function uploadPostMedia(postId){
  const files=Array.from($('postMediaFiles').files||[]);if(!files.length)return;
@@ -576,6 +601,7 @@ function openProfileEditor() {
   $('profileLearningLanguage').value = currentProfile?.learning_language || 'en';
   $('profileLearningLevel').value = currentProfile?.learning_level || 'A1';
   $('profileDialog').showModal();
+  void loadOwnProfileMedia();
 }
 async function openPublicProfile(userId) {
   const { data: profile, error } = await supabase.from('community_profiles')
