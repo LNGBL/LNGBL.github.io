@@ -374,7 +374,7 @@ async function loadFeed() {
 
 
 function mediaExtension(file){
- const map={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif'};
+ const map={'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','video/mp4':'mp4','video/webm':'webm'};
  return map[file.type]||null;
 }
 function renderSlideshow(urls,className){
@@ -396,15 +396,15 @@ async function uploadProfileMedia(){
  const files=Array.from($('profileMediaFiles').files||[]);if(!files.length)return;
  const {count,error:countError}=await supabase.from('community_profile_media').select('id',{count:'exact',head:true}).eq('user_id',currentUser.id);
  if(countError){showError(countError);return;}
- if(files.length+(count||0)>3){notify('A profile can contain at most three images or GIFs.');return;}
+ if(files.length+(count||0)>3){notify('A profile can contain at most three images, GIFs or short videos.');return;}
  let firstPath=null;
  for(let i=0;i<files.length;i++){
   const file=files[i],extension=mediaExtension(file);
-  if(!extension||file.size>8*1024*1024){notify('Use JPG, PNG, WEBP or GIF files up to 8 MB.');continue;}
+  if(!extension||file.size>8*1024*1024){notify('Use JPG, PNG, WEBP, GIF, MP4 or WEBM files up to 8 MB.');continue;}
   const path=currentUser.id+'/profile/'+crypto.randomUUID()+'.'+extension;
   const uploaded=await supabase.storage.from('community-media').upload(path,file,{contentType:file.type,upsert:false});
   if(uploaded.error){showError(uploaded.error);continue;}
-  const inserted=await supabase.from('community_profile_media').insert({user_id:currentUser.id,storage_path:path,media_type:file.type==='image/gif'?'gif':'image',sort_order:(count||0)+i});
+  const inserted=await supabase.from('community_profile_media').insert({user_id:currentUser.id,storage_path:path,media_type:file.type==='image/gif'?'gif':file.type.startsWith('video/')?'video':'image',sort_order:(count||0)+i});
   if(inserted.error){await supabase.storage.from('community-media').remove([path]);showError(inserted.error);continue;}
   if(!firstPath)firstPath=path;
  }
@@ -434,7 +434,7 @@ async function loadOwnProfileMedia(){
  const heading=document.createElement('p');heading.className='field-hint';heading.textContent=(data?.length||0)+' of 3 profile media items used';box.append(heading);
  for(const item of (data||[])){
   const row=document.createElement('div');row.className='profile-media-row';
-  const label=document.createElement('span');label.textContent=item.media_type==='gif'?'Animated GIF':'Image';
+  const label=document.createElement('span');label.textContent=item.media_type==='gif'?'Animated GIF':item.media_type==='video'?'Short video':'Image';
   const remove=document.createElement('button');remove.type='button';remove.className='secondary-button';remove.textContent='Remove';
   remove.addEventListener('click',async()=>{
    const deleted=await supabase.from('community_profile_media').delete().eq('id',item.id);
@@ -634,7 +634,7 @@ async function openPublicProfile(userId) {
     const tag = document.createElement('span'); tag.className = 'interest-tag'; tag.textContent = interest; tags.append(tag);
   }
   const profileMediaBox=$('publicProfileMedia');profileMediaBox.replaceChildren();
-  const {data:profileMedia,error:profileMediaError}=await supabase.from('community_profile_media').select('storage_path,sort_order').eq('user_id',userId).order('sort_order',{ascending:true}).limit(3);
+  const {data:profileMedia,error:profileMediaError}=await supabase.from('community_profile_media').select('storage_path,sort_order,media_type').eq('user_id',userId).order('sort_order',{ascending:true}).limit(3);
   if(profileMediaError){showError(profileMediaError);return;}
   const profileUrls=[];
   for(const item of (profileMedia||[])){const signed=await supabase.storage.from('community-media').createSignedUrl(item.storage_path,3600);if(!signed.error)profileUrls.push(signed.data.signedUrl);}
