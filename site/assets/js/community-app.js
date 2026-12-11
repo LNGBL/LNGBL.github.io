@@ -2,7 +2,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
 
 const SUPABASE_URL = 'https://ocxeyponzzcvlrvwndji.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Ciwi3i81I-1_h-rtFF5Djw_ZPthKnRg';
-const POLICY_VERSION = '2026-12-11';
+const POLICY_VERSION = '2026-12-11-r2';
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 });
@@ -54,6 +54,7 @@ function setComposerAccess() {
   const enabled = Boolean(currentUser && currentProfile);
   postText.disabled = !enabled;
   $('postLanguage').disabled = !enabled;
+  if ($('researchAttestation')) $('researchAttestation').disabled = !enabled;
   $('composerSubmit').disabled = !enabled;
   $('signInPrompt').hidden = enabled;
   $('accountButton').textContent = currentUser ? (currentProfile?.username ? '@' + currentProfile.username : 'My account') : 'Sign in';
@@ -906,6 +907,9 @@ $('composer').addEventListener('submit', async (event) => {
   if (!currentUser || !currentProfile) { openAuth('signup'); return; }
   const body = postText.value.trim();
   if (!body) return;
+  if (!$('researchAttestation')?.checked) { notify('Please confirm that this is academic or research content, not political activity.'); return; }
+  const language = $('postLanguage').value;
+  if (!['en','fa'].includes(language)) { notify('Only Persian and English posts are accepted.'); return; }
   $('composerSubmit').disabled = true;
   const wordCount=body.split(/\s+/).filter(Boolean).length;
   const wordLimit=currentCommunityPaid?5000:1200;
@@ -914,7 +918,7 @@ $('composer').addEventListener('submit', async (event) => {
   if(linkUrl){let parsedLink;try{parsedLink=new URL(linkUrl);}catch{}if(!parsedLink||parsedLink.protocol!=='https:'){notify('Only secure HTTPS links can be embedded.');$('composerSubmit').disabled=false;return;}}
   const hashtags=[...new Set((($('postHashtags').value+' '+body).match(/#[\p{L}\p{N}_]+/gu)||[]).map(tag=>tag.slice(1).toLowerCase()))].slice(0,12);
   const {data:createdPost,error}=await supabase.from('community_posts').insert({
-    author_id:currentUser.id,body,language:$('postLanguage').value,link_url:linkUrl,
+    author_id:currentUser.id,body,language,status:'pending',link_url:linkUrl,
     content_warning:$('postWarning').value.trim()||null,hashtags
   }).select('id').single();
   $('composerSubmit').disabled = false;
@@ -928,11 +932,11 @@ $('composer').addEventListener('submit', async (event) => {
       else notify('Post published, but the poll could not be created.');
     }else notify('Post published; add a poll question and at least two options next time.');
   }
-  postText.value='';$('postLink').value='';$('postHashtags').value='';$('postWarning').value='';$('postMediaFiles').value='';
+  postText.value='';$('postLink').value='';$('postHashtags').value='';$('postWarning').value='';$('postMediaFiles').value='';$('researchAttestation').checked=false;
   $('postPollToggle').checked=false;$('pollFields').hidden=true;
   ['pollQuestion','pollOption1','pollOption2','pollOption3','pollOption4'].forEach(id=>$(id).value='');
   $('counter').textContent='0 words / 1200';
-  notify('Published. You are responsible for your post; members can report content afterwards.');
+  notify('Submitted for review. It will appear publicly only after moderator approval.');
   currentFeed = 'mine';
   document.querySelectorAll('.tab').forEach(tab => {
     const active = tab.dataset.feed === 'mine';
