@@ -17,7 +17,7 @@ The current agreement protects lawful expression, including controversial and po
 - Explore ranking uses recency, followed accounts, language/level similarity, likes, bookmarks and repost history.
 - Profile follower/following lists are capped to ten visible entries in the current UI.
 - Gold badges are platform-controlled; the migration assigns them to existing accounts named `langblue` and `power`.
-- Blue-badge threshold is configurable: the first three awards are eligible at 10,000 followers, then the threshold rises to 100,000.
+- Blue-badge threshold is configurable: the eligibility threshold is 100,000 followers from the first award; the platform settings keep the threshold server-controlled.
 - Birthday greeting and a two-claim-per-24-hour token reward are implemented at database level.
 - Server-measured community activity can trigger a five-hour interaction break after five hours of active use. This pauses community interactions; it does not block access to learning, account, or safety information.
 - Evening eye-comfort styling activates locally after 19:00.
