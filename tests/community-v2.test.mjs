@@ -40,6 +40,15 @@ test('research-only agreement prohibits political activity and limits publicatio
   assert.match(app,/postPollToggle'\)\.disabled=true/);
 });
 
+test('direct-publication migration removes pre-review and requires the updated agreement',()=>{
+  const direct=readFileSync(new URL('../supabase/migrations/20261211034000_direct_publication_author_responsibility.sql',import.meta.url),'utf8');
+  assert.match(direct,/accepted members publish research posts directly/);
+  assert.match(direct,/status = 'published'/);
+  assert.match(direct,/policy_version = '2026-12-11-r3'/);
+  assert.match(direct,/where status = 'pending'/);
+  assert.doesNotMatch(direct,/status = 'pending'\s+and language/);
+});
+
 test('community policy migration enforces acceptance, disables adult content and isolates privileged RPC',()=>{
   assert.match(safetyMigration,/policy_version='2026-12-11'/);
   assert.match(safetyMigration,/select false/);
