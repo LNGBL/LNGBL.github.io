@@ -28,6 +28,9 @@ let activeCommentPost = null;
 let activeProfileTimeline = 'posts';
 let currentCommunityPaid = false;
 let communityCooldownUntil = null;
+let activeHashtag = null;
+let likeHoldTimer = null;
+let reactionPickerOpened = false;
 
 function applyTheme(theme) {
   const allowed = ['light','dark','teal','mustard','burgundy','cream'];
@@ -186,6 +189,7 @@ async function loadFeed() {
     .order('created_at', { ascending: false })
     .limit(40);
   if (currentFeed === 'mine' && currentUser) query = query.eq('author_id', currentUser.id);
+  if(activeHashtag) query=query.contains('hashtags',[activeHashtag]);
   if(currentFeed==='saved'&&currentUser){
     const {data:bookmarks,error:bookmarkError}=await supabase.from('community_post_bookmarks').select('post_id').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(40);
     if(bookmarkError){showError(bookmarkError);return;}
@@ -218,6 +222,10 @@ async function loadFeed() {
   const pollResults=currentUser&&pollIds.length?await supabase.rpc('community_poll_results',{p_poll_ids:pollIds}):{data:[],error:null};
   if(pollResults.error){showError(pollResults.error);return;}
   const pollMap=new Map((pollRows||[]).map(row=>[row.post_id,{...row,options:(pollOptions||[]).filter(option=>option.poll_id===row.id),results:(pollResults.data||[]).filter(result=>result.poll_id===row.id)}]));
+  const reactionResult=currentUser&&postIds.length?await supabase.rpc('community_post_reaction_stats',{p_post_ids:postIds}):{data:[],error:null};
+  if(reactionResult.error){showError(reactionResult.error);return;}
+  const reactionMap=new Map();
+  for(const item of (reactionResult.data||[])){if(!reactionMap.has(item.post_id))reactionMap.set(item.post_id,[]);reactionMap.get(item.post_id).push(item);}
   if (currentUser && postIds.length) await Promise.all(postIds.map(id => supabase.rpc('community_record_post_view', { p_post_id: id })));
   const socialResult = currentUser && postIds.length ? await supabase.rpc('community_post_social_stats',{p_post_ids:postIds}) : {data:[],error:null};
   if(socialResult.error){showError(socialResult.error);return;}
@@ -327,6 +335,8 @@ async function loadFeed() {
       const comment=document.createElement('button');comment.type='button';comment.className='action-button';comment.dataset.action='comment';comment.dataset.postId=post.id;comment.textContent='Comment · '+Number(social.comment_count||0);
       const views=document.createElement('span');views.className='post-view-count';views.textContent='◉ '+Number(social.view_count||0)+' views';
       actions.append(like,repost,bookmark,comment,share,suggest,views);
+      const reactions=reactionMap.get(post.id)||[];
+      if(reactions.length){const summary=document.createElement('span');summary.className='post-view-count';summary.textContent=reactions.map(r=>({heart:'❤️',laugh:'😂',surprised:'😮',sad:'😢',clap:'👏',sparkle:'✨'}[r.reaction_key])+' '+r.reaction_count).join(' · ');actions.append(summary);}
       if (currentUser && !own) {
         const follow = document.createElement('button'); follow.type = 'button'; follow.className = 'action-button';
         follow.dataset.action = 'follow'; follow.dataset.userId = post.author_id;
@@ -343,6 +353,31 @@ async function loadFeed() {
   }
 }
 
+
+
+function showReactionPicker(postId,anchor){
+ const article=anchor.closest('.post');if(!article)return;
+ article.querySelector('.reaction-picker')?.remove();
+ const picker=document.createElement('div');picker.className='reaction-picker';picker.setAttribute('aria-label','Choose a reaction');
+ const choices=[['heart','❤️'],['laugh','😂'],['surprised','😮'],['sad','😢'],['clap','👏'],['sparkle','✨']];
+ for(const [key,emoji] of choices){const button=document.createElement('button');button.type='button';button.textContent=emoji;button.title=key;button.dataset.action='reaction';button.dataset.postId=postId;button.dataset.reaction=key;picker.append(button);}
+ article.append(picker);
+}
+async function toggleReaction(postId,reaction){
+ if(!currentUser){openAuth('signup');return;}
+ const {data,error}=await supabase.from('community_post_reactions').select('reaction_key').eq('post_id',postId).eq('user_id',currentUser.id).eq('reaction_key',reaction).maybeSingle();
+ if(error){showError(error);return;}
+ const result=data?await supabase.from('community_post_reactions').delete().eq('post_id',postId).eq('user_id',currentUser.id).eq('reaction_key',reaction):await supabase.from('community_post_reactions').insert({post_id:postId,user_id:currentUser.id,reaction_key:reaction});
+ if(result.error){showError(result.error);return;}await loadFeed();
+}
+async function searchHashtags(query){
+ const box=$('hashtagResults');box.replaceChildren();const tag=query.replace(/^#/,'').toLowerCase();
+ if(tag.length<1){box.textContent='Search a hashtag to find related posts.';return;}
+ const {data,error}=await supabase.from('community_hashtags').select('tag').ilike('tag',tag+'%').order('tag').limit(8);
+ if(error){showError(error);return;}
+ if(!data?.length){box.textContent='No matching hashtags yet.';return;}
+ for(const row of data){const button=document.createElement('button');button.type='button';button.className='member-name';button.textContent='#'+row.tag;button.addEventListener('click',async()=>{activeHashtag=row.tag;currentFeed='latest';await loadFeed();$('hashtagSearchInput').value='#'+row.tag;});box.append(button);}
+}
 
 async function castPollVote(pollId,optionId){
  if(!currentUser){openAuth('signup');return;}
@@ -777,12 +812,19 @@ $('postText').addEventListener('input', () => {
   const words=postText.value.trim().split(/\\s+/).filter(Boolean).length;
   $('counter').textContent=words+' words / '+(currentCommunityPaid?5000:1200);
 });
+postList.addEventListener('pointerdown',event=>{
+ const button=event.target.closest('[data-action="like"]');if(!button)return;
+ const postId=button.dataset.postId;reactionPickerOpened=false;
+ likeHoldTimer=window.setTimeout(()=>{reactionPickerOpened=true;showReactionPicker(postId,button);},3000);
+});
+['pointerup','pointercancel','pointerleave'].forEach(name=>postList.addEventListener(name,()=>{if(likeHoldTimer){window.clearTimeout(likeHoldTimer);likeHoldTimer=null;}}));
 postList.addEventListener('click', async (event) => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
   if (button.dataset.action === 'view-profile') { await openPublicProfile(button.dataset.userId); return; }
   if (button.dataset.action === 'follow') { await toggleFollow(button.dataset.userId); return; }
-  if (button.dataset.action === 'like') { await loadPostLikeToggle(button.dataset.postId); return; }
+  if (button.dataset.action === 'like') { if(reactionPickerOpened){reactionPickerOpened=false;return;} button.classList.add('like-pop'); await loadPostLikeToggle(button.dataset.postId); return; }
+  if(button.dataset.action==='reaction'){await toggleReaction(button.dataset.postId,button.dataset.reaction);return;}
   if(button.dataset.action==='bookmark'){await toggleBookmark(button.dataset.postId);return;}
   if(button.dataset.action==='repost'){await toggleRepost(button.dataset.postId);return;}
   if(button.dataset.action==='comment'){activeCommentPost=button.dataset.postId;$('commentDialog').showModal();return;}
@@ -829,6 +871,19 @@ $('reportForm').addEventListener('submit', async (event) => {
   $('reportDetails').value = '';
 });
 $('memberSearch').addEventListener('input', async () => { await searchMembers($('memberSearch').value.trim()); });
+$('hashtagSearchInput').addEventListener('input',async()=>{await searchHashtags($('hashtagSearchInput').value.trim());});
+$('redeemCommunityCode').addEventListener('click',async()=>{
+ if(!currentUser){openAuth('signup');return;}
+ const code=$('communityPlanCode').value.trim();if(!code){notify('Enter your PX activation code.');return;}
+ $('redeemCommunityCode').disabled=true;
+ const {data,error}=await supabase.rpc('community_redeem_plan_code',{p_code:code});
+ $('redeemCommunityCode').disabled=false;
+ if(error){showError(error);return;}
+ currentCommunityPaid=true;$('communityPlanCode').value='';
+ const expiry=data?.[0]?.expires_at||data?.expires_at;
+ notify('Community plan activated'+(expiry?' until '+new Date(expiry).toLocaleDateString():'.'));
+ await loadFeed();
+});
 $('postPollToggle').addEventListener('change',()=>{$('pollFields').hidden=!$('postPollToggle').checked;});
 $('cancelComment').addEventListener('click',()=>{$('commentDialog').close();activeCommentPost=null;});
 $('commentForm').addEventListener('submit',async event=>{
