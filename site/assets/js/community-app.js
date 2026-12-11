@@ -174,6 +174,18 @@ async function loadFeed() {
     .order('created_at', { ascending: false })
     .limit(40);
   if (currentFeed === 'mine' && currentUser) query = query.eq('author_id', currentUser.id);
+  if (currentFeed === 'saved') {
+    if (!currentUser) { openAuth('login'); return; }
+    const saved = await supabase.from('community_post_bookmarks').select('post_id').eq('user_id', currentUser.id);
+    if (saved.error) { showError(saved.error); return; }
+    const savedIds = (saved.data || []).map(row => row.post_id);
+    if (!savedIds.length) {
+      postList.replaceChildren();
+      const empty = document.createElement('p'); empty.className = 'empty-state'; empty.textContent = 'Your saved posts will appear here.';
+      postList.append(empty); return;
+    }
+    query = query.in('id', savedIds);
+  }
   const { data: posts, error } = await query;
   if (error) { showError(error); return; }
   const authorIds = [...new Set((posts || []).map(post => post.author_id))];
@@ -187,6 +199,14 @@ async function loadFeed() {
   }
   const profileMap = new Map(profiles.map(profile => [profile.id, profile]));
   const postIds = (posts || []).map(post => post.id);
+  if (currentUser && postIds.length) {
+    const viewRows = (posts || []).filter(post => post.status === 'published' && post.author_id !== currentUser.id)
+      .map(post => ({ post_id: post.id, viewer_id: currentUser.id }));
+    if (viewRows.length) {
+      const viewed = await supabase.from('community_post_views').upsert(viewRows, { onConflict: 'post_id,viewer_id', ignoreDuplicates: true });
+      if (viewed.error) console.warn('View count update skipped:', viewed.error.message);
+    }
+  }
   const engagement = currentUser && postIds.length
     ? await supabase.rpc('community_post_engagement', { p_post_ids: postIds })
     : { data: [], error: null };
@@ -207,7 +227,7 @@ async function loadFeed() {
   if (!posts?.length) {
     const empty = document.createElement('p');
     empty.className = 'empty-state';
-    empty.textContent = currentFeed === 'mine' ? 'You have not published any posts yet.' : currentFeed === 'explore' ? 'No posts have been suggested for Explore yet.' : 'No public posts yet. Start the conversation.';
+    empty.textContent = currentFeed === 'mine' ? 'You have not published any posts yet.' : currentFeed === 'explore' ? 'No posts have been suggested for Explore yet.' : currentFeed === 'saved' ? 'Your saved posts will appear here.' : 'No public posts yet. Start the conversation.';
     postList.append(empty);
     return;
   }
@@ -261,7 +281,16 @@ async function loadFeed() {
       suggest.dataset.action = 'suggest'; suggest.dataset.postId = post.id;
       const suggested = Boolean(stats.suggested_by_me); if (suggested) suggest.classList.add('is-active');
       suggest.disabled = suggested; suggest.textContent = suggested ? '✓ Suggested' : '＋ Suggest for Explore · ' + Number(stats.suggestion_count || 0);
-      actions.append(like, share, suggest);
+      const views = document.createElement('span'); views.className = 'post-metric'; views.textContent = '◉ ' + Number(stats.view_count || 0) + ' views';
+      const repost = document.createElement('button'); repost.type = 'button'; repost.className = 'action-button';
+      repost.dataset.action = 'repost'; repost.dataset.postId = post.id;
+      const reposted = Boolean(stats.reposted_by_me); if (reposted) repost.classList.add('is-active');
+      repost.textContent = (reposted ? '✓ Reposted' : '↻ Repost') + ' · ' + Number(stats.repost_count || 0);
+      const bookmark = document.createElement('button'); bookmark.type = 'button'; bookmark.className = 'action-button';
+      bookmark.dataset.action = 'bookmark'; bookmark.dataset.postId = post.id;
+      const saved = Boolean(stats.bookmarked_by_me); if (saved) bookmark.classList.add('is-active');
+      bookmark.textContent = saved ? '★ Saved' : '☆ Save';
+      actions.append(like, share, suggest, repost, bookmark, views);
       if (currentUser && !own) {
         const follow = document.createElement('button'); follow.type = 'button'; follow.className = 'action-button';
         follow.dataset.action = 'follow'; follow.dataset.userId = post.author_id;
@@ -298,6 +327,30 @@ async function suggestPostForExplore(postId) {
     return;
   }
   notify('Your suggestion was added to Explore.'); await loadFeed();
+}
+async function toggleBookmark(postId) {
+  if (!currentUser) { openAuth('login'); return; }
+  const { data: existing, error } = await supabase.from('community_post_bookmarks').select('post_id')
+    .eq('post_id', postId).eq('user_id', currentUser.id).maybeSingle();
+  if (error) { showError(error); return; }
+  const result = existing
+    ? await supabase.from('community_post_bookmarks').delete().eq('post_id', postId).eq('user_id', currentUser.id)
+    : await supabase.from('community_post_bookmarks').insert({ post_id: postId, user_id: currentUser.id });
+  if (result.error) { showError(result.error); return; }
+  notify(existing ? 'Removed from saved posts.' : 'Post saved privately to your account.');
+  await loadFeed();
+}
+async function toggleRepost(postId) {
+  if (!currentUser) { openAuth('login'); return; }
+  const { data: existing, error } = await supabase.from('community_post_reposts').select('post_id')
+    .eq('post_id', postId).eq('user_id', currentUser.id).maybeSingle();
+  if (error) { showError(error); return; }
+  const result = existing
+    ? await supabase.from('community_post_reposts').delete().eq('post_id', postId).eq('user_id', currentUser.id)
+    : await supabase.from('community_post_reposts').insert({ post_id: postId, user_id: currentUser.id });
+  if (result.error) { showError(result.error); return; }
+  notify(existing ? 'Repost removed.' : 'Post reposted to your profile.');
+  await loadFeed();
 }
 async function sharePost(postId) {
   const url = new URL(window.location.href); url.hash = 'post-' + postId;
@@ -651,6 +704,8 @@ postList.addEventListener('click', async (event) => {
   if (button.dataset.action === 'like') { await loadPostLikeToggle(button.dataset.postId); return; }
   if (button.dataset.action === 'suggest') { await suggestPostForExplore(button.dataset.postId); return; }
   if (button.dataset.action === 'share') { await sharePost(button.dataset.postId); return; }
+  if (button.dataset.action === 'bookmark') { await toggleBookmark(button.dataset.postId); return; }
+  if (button.dataset.action === 'repost') { await toggleRepost(button.dataset.postId); return; }
   if (button.dataset.action === 'report') {
     activeReportPost = button.dataset.postId;
     reportDialog.showModal();
