@@ -6,6 +6,7 @@ const html=readFileSync(new URL('../site/index.html',import.meta.url),'utf8');
 const app=readFileSync(new URL('../site/assets/js/community-app.js',import.meta.url),'utf8');
 const css=readFileSync(new URL('../site/assets/css/community.css',import.meta.url),'utf8');
 const migrationDir=new URL('../supabase/migrations/',import.meta.url);
+const safetyMigration=readFileSync(new URL('../supabase/migrations/20261211030000_community_policy_safety_and_rpc_hardening.sql',import.meta.url),'utf8');
 
 test('community v2 exposes social composer, profile media and saved activity controls',()=>{
   for(const id of ['postLink','postHashtags','postPollToggle','pollQuestion','postMediaFiles','profileMediaFiles','profileMediaManager','publicProfileMedia','publicProfileTimeline','hashtagSearchInput','communityPlanCode','newPostsBubble','commentDialog']) {
@@ -33,6 +34,14 @@ test('community agreement protects broad lawful expression and defines red flags
   assert.match(html,/targeted harassment/i);
   assert.doesNotMatch(html,/Political campaigning, political advocacy and political debate are outside/i);
   assert.match(app,/POLICY_VERSION = '2026-12-11'/);
+});
+
+test('community policy migration enforces acceptance, disables adult content and isolates privileged RPC',()=>{
+  assert.match(safetyMigration,/policy_version='2026-12-11'/);
+  assert.match(safetyMigration,/select false/);
+  assert.match(safetyMigration,/is_adult_content is false/);
+  assert.match(safetyMigration,/community_private\.community_post_engagement/);
+  assert.match(safetyMigration,/security invoker/i);
 });
 
 test('community v2 has private media cleanup and safe visual feedback',()=>{
