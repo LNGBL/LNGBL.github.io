@@ -107,3 +107,10 @@ html[data-theme="cream"]{--blue:#786d58;--deep:#574f40;--mint:#786d58;--coral:#9
 .sticker-picker button{width:36px;height:36px;border:1px solid var(--line);background:var(--surface);font-size:18px}
 .sticker-picker button:hover{background:var(--accent-soft);border-color:var(--accent)}
 .post-reaction{display:block;margin-top:8px;color:var(--muted);font-size:12px}
+
+.gold-star{display:inline-grid;place-items:center;color:#b58a2c;font-size:14px;line-height:1}
+.inline-star{margin-left:5px}
+.official-project-card{border-top:3px solid #b58a2c}
+.official-subproject{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:12px;color:var(--ink)}
+.distinction-card{border-top:3px solid #3977c8}
+.blue-star{color:#3977c8;font-size:17px}
