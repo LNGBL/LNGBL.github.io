@@ -190,7 +190,7 @@ async function refreshSession(session) {
 }
 async function loadFeed() {
   let query = supabase.from('community_posts')
-    .select('id,author_id,body,language,status,created_at,link_url,content_warning,is_adult_content,repost_of_id,hashtags')
+    .select('id,author_id,body,language,status,created_at,link_url,content_warning,is_adult_content,repost_of_id,hashtags,sentinel_status,sentinel_categories,sentinel_confidence,sentinel_checked_at')
     .in('status', ['published', 'pending'])
     .order('created_at', { ascending: false })
     .limit(40);
@@ -312,6 +312,20 @@ async function loadFeed() {
     article.append(head);
     if(post.content_warning){const warning=document.createElement('p');warning.className='content-warning';warning.textContent='Content note: '+post.content_warning;article.append(warning);}
     article.append(body);
+    if (post.sentinel_status === 'flagged' || post.sentinel_status === 'review') {
+      const sentinelLabel = document.createElement('p');
+      sentinelLabel.className = 'sentinel-content-label ' + (post.sentinel_status === 'flagged' ? 'is-flagged' : 'needs-review');
+      const categoryNames = {
+        religious_hate: 'Religious hate concern',
+        gender_based_hostility: 'Gender-based hostility concern',
+        abusive_language: 'Abusive language'
+      };
+      const labels = (post.sentinel_categories || []).map(value => categoryNames[value]).filter(Boolean);
+      sentinelLabel.textContent = (post.sentinel_status === 'flagged' ? 'Sentinel flag' : 'Sentinel review') +
+        (labels.length ? ' · ' + labels.join(' · ') : '');
+      sentinelLabel.setAttribute('role', 'note');
+      article.append(sentinelLabel);
+    }
     if(post.link_url){const link=document.createElement('a');link.className='embedded-link';link.href=post.link_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=post.link_url;article.append(link);}
     if(post.hashtags?.length){const tags=document.createElement('div');tags.className='post-hashtags';for(const value of post.hashtags){const tag=document.createElement('span');tag.textContent='#'+value;tags.append(tag);}article.append(tags);}
     const mediaUrls=postMediaMap.get(post.id)||[];
