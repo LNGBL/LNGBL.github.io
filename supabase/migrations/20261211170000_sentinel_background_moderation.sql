@@ -2,7 +2,6 @@
 -- This migration never removes content or changes account access.
 
 create schema if not exists community_private;
-revoke all on schema community_private from public, anon, authenticated, service_role;
 
 alter table public.community_posts
   add column if not exists sentinel_status text not null default 'queued'
@@ -49,6 +48,7 @@ create table if not exists community_private.sentinel_jobs (
 );
 create index if not exists sentinel_jobs_ready_idx
   on community_private.sentinel_jobs (available_at, id) where status = 'queued';
+alter table community_private.sentinel_jobs enable row level security;
 revoke all on table community_private.sentinel_jobs from public, anon, authenticated, service_role;
 
 create or replace function community_private.enqueue_sentinel_content()
