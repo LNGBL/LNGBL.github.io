@@ -22,7 +22,7 @@ test('Search keeps the five external web engines available', () => {
     assert.ok(search.includes(engine), engine);
   }
   assert.match(html, /id="searchEngineSelect"/);
-  assert.match(search, /window\\.open/);
+  assert.match(search, /window\.open/);
 });
 
 test('The live RSS service covers all nine selected publishers', () => {
@@ -32,8 +32,8 @@ test('The live RSS service covers all nine selected publishers', () => {
     assert.ok(python.includes(domain), domain);
   }
   assert.match(search, /FEED_ENDPOINT/);
-  assert.match(search, /fetch\\(FEED_ENDPOINT/);
-  assert.match(edge, /news\\.google\\.com\\/rss\\/search/);
+  assert.match(search, /fetch\(FEED_ENDPOINT/);
+  assert.match(edge, /news\.google\.com\/rss\/search/);
 });
 
 test('Feed cards are safe, source-attributed, and open the original result', () => {
@@ -41,39 +41,39 @@ test('Feed cards are safe, source-attributed, and open the original result', () 
   assert.match(search, /noopener noreferrer/);
   assert.match(search, /Read article/);
   assert.match(edge, /Access-Control-Allow-Origin/);
-  assert.match(edge, /AbortSignal\\.timeout/);
+  assert.match(edge, /AbortSignal\.timeout/);
 });
 
 test('The v2 ranking agent scores headline relevance, freshness, and removes duplicates', () => {
-  assert.match(edge, /function relevance\\(/);
-  assert.match(edge, /titleCoverage \\* 12/);
-  assert.match(edge, /4\\.5 \\* Math\\.exp\\(-ageHours \\/ 72\\)/);
-  assert.match(edge, /function rankAndDeduplicate\\(/);
-  assert.match(edge, /canonicalUrl\\(/);
+  assert.match(edge, /function relevance\(/);
+  assert.match(edge, /titleCoverage \* 12/);
+  assert.match(edge, /4\.5 \* Math\.exp\(-ageHours \/ 72\)/);
+  assert.match(edge, /function rankAndDeduplicate\(/);
+  assert.match(edge, /canonicalUrl\(/);
   assert.match(edge, /rank_score/);
   assert.match(edge, /rank_reasons/);
-  assert.match(python, /def rank_feed\\(/);
-  assert.match(python, /def canonical_url\\(/);
-  assert.match(python, /def relevance_score\\(/);
-  assert.match(python, /4\\.5 \\* \\(2\\.718281828 \\*\\* \\(-age_hours \\/ 72\\)\\)/);
+  assert.match(python, /def rank_feed\(/);
+  assert.match(python, /def canonical_url\(/);
+  assert.match(python, /def relevance_score\(/);
+  assert.match(python, /4\.5 \* \(2\.718281828 \*\* \(-age_hours \/ 72\)\)/);
 });
 
 test('Retrieval runs precise-phrase and broad-query passes', () => {
-  assert.match(edge, /query\\.includes\\(" " \\? \\[/);
+  assert.match(edge, /query\.includes\(" " \? \[/);
   assert.match(edge, /passes_succeeded/);
-  assert.match(python, /def query_variants\\(/);
-  assert.match(python, /variants = \\[f'"/);
+  assert.match(python, /def query_variants\(/);
+  assert.match(python, /variants = \[f'"/);
 });
 
 test('Top uses the server ranking score; local interests only break ties', () => {
-  assert.match(search, /Number\\(b\\.rank_score\\)[\\s\\S]*Number\\(a\\.rank_score\\)/);
+  assert.match(search, /Number\(b\.rank_score\)[\s\S]*Number\(a\.rank_score\)/);
   assert.match(search, /tie-breaker/);
   assert.match(search, /langblue-news-interest-v1/);
 });
 
 test('Personalization is optional and remains device-local', () => {
   assert.match(search, /3000/);
-  assert.match(search, /recordInterest\\(item\\.domain, 4\\)/);
+  assert.match(search, /recordInterest\(item\.domain, 4\)/);
   assert.match(search, /langblue-news-interest-v1/);
   assert.match(html, /searchPersonalization/);
   assert.match(edge, /rateLimit/);
