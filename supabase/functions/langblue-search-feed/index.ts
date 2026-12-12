@@ -18,7 +18,7 @@ const ALLOWED_ORIGINS = new Set([
 ]);
 const requestCounts = new Map<string, { count: number; resetAt: number }>();
 
-function corsHeaders(origin: string | null): HeadersInit {
+function corsHeaders(origin: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     "Access-Control-Allow-Methods": "POST, OPTIONS",
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
@@ -54,7 +54,7 @@ function tagValue(xml: string, tag: string): string {
 
 function parseItems(xml: string, publisher: { name: string; domain: string }) {
   const blocks = xml.match(/<item\b[^>]*>[\s\S]*?<\/item>/gi) || [];
-  const items = [];
+  const items: any[] = [];
   for (const block of blocks) {
     const title = tagValue(block, "title");
     const url = tagValue(block, "link");
