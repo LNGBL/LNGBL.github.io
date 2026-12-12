@@ -83,7 +83,31 @@
     </section>
 
     <aside class="right-rail">
-      <section class="side-card" id="discover"><p class="eyebrow">DISCOVER</p><h2>Find members</h2><label class="sr-only" for="memberSearch">Search members</label><input id="memberSearch" class="directory-search" type="search" maxlength="24" placeholder="Search username…"><div id="memberResults" class="member-results"><p>Search public usernames to find people.</p></div></section>
+      <section class="side-card search-hub" id="discover">
+        <p class="eyebrow">DISCOVER</p><h2>Search</h2>
+        <div class="search-tabs" role="tablist" aria-label="Search category">
+          <button type="button" class="search-tab active" data-search-tab="web" role="tab" aria-selected="true">Web</button>
+          <button type="button" class="search-tab" data-search-tab="news" role="tab" aria-selected="false">News</button>
+          <button type="button" class="search-tab" data-search-tab="members" role="tab" aria-selected="false">Members</button>
+        </div>
+        <div id="webSearchPanel" class="search-panel">
+          <label for="webSearchQuery">Search the web</label><input id="webSearchQuery" class="directory-search" type="search" maxlength="240" placeholder="Search the web…">
+          <label for="searchEngineSelect">Search engine</label><select id="searchEngineSelect" class="directory-search"><option value="google">Google</option><option value="yahoo">Yahoo</option><option value="ecosia">Ecosia</option><option value="aol">AOL</option><option value="yandex">Yandex</option></select>
+          <button type="button" class="primary-button full" id="runWebSearch">Search with selected engine ↗</button>
+          <div id="webSearchLinks" class="search-results" aria-live="polite"><p class="muted-copy">Choose a search engine and enter a query. LangBlue will keep your search hub here and open provider results separately.</p></div>
+        </div>
+        <div id="newsSearchPanel" class="search-panel" hidden>
+          <label for="newsSearchQuery">Find news and reporting</label><input id="newsSearchQuery" class="directory-search" type="search" maxlength="240" placeholder="Topic, event or keyword…">
+          <button type="button" class="primary-button full" id="runNewsSearch">Find coverage</button>
+          <p class="muted-copy">Search across the selected publishers. Articles open on their original websites.</p>
+          <div id="newsSearchResults" class="search-results"><p class="muted-copy">Enter a topic to find coverage from the publishers below.</p></div>
+        </div>
+        <div id="memberSearchPanel" class="search-panel" hidden>
+          <label for="memberSearch">Find public members</label><input id="memberSearch" class="directory-search" type="search" maxlength="24" placeholder="Search username…"><div id="memberResults" class="member-results"><p>Search public usernames to find people.</p></div>
+        </div>
+        <label class="search-personalization"><input id="searchPersonalization" type="checkbox" checked> Personalize news suggestions on this device</label>
+        <p class="search-privacy-note">Search activity used for recommendations stays in this browser. You can turn personalization off at any time.</p>
+      </section>
       <section class="side-card" id="hashtagSearch"><p class="eyebrow">DISCOVER TOPICS</p><h2>Search hashtags</h2><label class="sr-only" for="hashtagSearchInput">Search hashtags</label><input id="hashtagSearchInput" class="directory-search" type="search" maxlength="50" placeholder="#language"><div id="hashtagResults"><p class="muted-copy">Search a hashtag to find related posts.</p></div></section><section class="side-card" id="communityPlans"><p class="eyebrow">COMMUNITY MEMBERSHIP</p><h2>Extended access</h2><p>Free: up to 100 bookmarks and 1,200 words per post.</p><ul><li>3 months — 450,000 T</li><li>6 months — 650,000 T</li><li>12 months — 1,320,000 T</li></ul><label for="communityPlanCode">PX activation code</label><input id="communityPlanCode" maxlength="80" autocomplete="off" placeholder="Enter a code from the LangBlue admin"><button type="button" class="primary-button full" id="redeemCommunityCode">Activate plan</button><a href="https://t.me/LangBlue" rel="noopener noreferrer">Request a code from LangBlue admin</a></section><section class="side-card"><p class="eyebrow">YOUR NETWORK</p><h2>People you may know</h2><div id="peopleSuggestions"><p class="muted-copy">Sign in to discover people followed by members you follow.</p></div></section>
       <section class="side-card" id="profileSummaryCard"><p class="eyebrow">MEMBER PROFILE</p><h2 id="profileCardName">Sign in to LangBlue</h2><p class="muted-copy" id="profileCardDetails">Sign in to create your profile and join the community.</p><button class="secondary-button full" id="editProfileButton" type="button" disabled>Complete profile</button></section>
       <section class="side-card" id="forums"><p class="eyebrow">COMMUNITY GUIDELINES</p><h2>Keep it constructive</h2><ul><li>Use English or Persian.</li><li>Respect other members.</li><li>Respect clear red flags: no threats, harassment, doxxing, fraud or spam.</li><li>Report content that violates the rules; reports may be reviewed after publication.</li></ul></section>
