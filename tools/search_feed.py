@@ -1,7 +1,8 @@
-"""Reference implementation for LangBlue's Discover Search ranking engine.
+"""Reference implementation for LangBlue Discover Search v2.
 
-GitHub Pages cannot execute Python. This module is the dependency-free reference
-and test harness for the production Supabase Edge Function.
+GitHub Pages cannot execute Python. This dependency-free module mirrors the
+production Edge Function's multi-pass retrieval, transparent ranking and
+deduplication logic so it can be tested locally.
 """
 from __future__ import annotations
 
@@ -30,6 +31,17 @@ PUBLISHERS = (
 TRACKING_KEYS = {"fbclid", "gclid", "mc_cid", "mc_eid"}
 
 
+def query_variants(query: str) -> list[str]:
+    """Return a precise phrase query and a broader token query."""
+    clean = " ".join(query.split())[:180]
+    if len(clean) < 2:
+        raise ValueError("A search query of at least two characters is required")
+    variants = [f'"{clean}"'] if " " in clean else [clean]
+    if " " in clean:
+        variants.append(clean)
+    return list(dict.fromkeys(variants))
+
+
 def build_feed_url(query: str, domain: str, language: str = "en") -> str:
     """Build a publisher-scoped Google News RSS request."""
     clean_query = " ".join(query.split())[:180]
@@ -40,9 +52,7 @@ def build_feed_url(query: str, domain: str, language: str = "en") -> str:
     locale = ("fa", "DE", "DE:fa") if language == "fa" else ("en-US", "US", "US:en")
     params = urllib.parse.urlencode({
         "q": f"site:{domain} {clean_query}",
-        "hl": locale[0],
-        "gl": locale[1],
-        "ceid": locale[2],
+        "hl": locale[0], "gl": locale[1], "ceid": locale[2],
     })
     return "https://news.google.com/rss/search?" + params
 
@@ -59,7 +69,7 @@ def _text(node: ET.Element | None, name: str) -> str:
 
 
 def parse_rss(xml_text: str, publisher: dict) -> list[dict]:
-    """Parse RSS 2.0 items into presentation-ready feed records."""
+    """Parse RSS 2.0 items into safe, presentation-ready feed records."""
     try:
         root = ET.fromstring(xml_text)
     except ET.ParseError:
@@ -69,29 +79,24 @@ def parse_rss(xml_text: str, publisher: dict) -> list[dict]:
         return []
     results = []
     for item in channel.findall("item"):
-        title = _text(item, "title")
-        link = _text(item, "link")
+        title, link = _text(item, "title"), _text(item, "link")
         if not title or not link:
             continue
         try:
-            parsed_link = urllib.parse.urlparse(link)
-            if parsed_link.scheme not in {"https", "http"} or not parsed_link.hostname:
+            parsed = urllib.parse.urlparse(link)
+            if parsed.scheme not in {"https", "http"} or not parsed.hostname:
                 continue
         except ValueError:
             continue
-        description = _text(item, "description")
         published = _text(item, "pubDate")
         try:
             date = parsedate_to_datetime(published).astimezone(timezone.utc).isoformat()
         except (TypeError, ValueError, OverflowError):
             date = ""
         results.append({
-            "title": title[:240],
-            "summary": description[:420],
-            "url": link,
-            "published_at": date,
-            "publisher": publisher["name"],
-            "domain": publisher["domain"],
+            "title": title[:240], "summary": _text(item, "description")[:700],
+            "url": link, "published_at": date,
+            "publisher": publisher["name"], "domain": publisher["domain"],
         })
     return results
 
@@ -126,26 +131,28 @@ def canonical_url(value: str) -> str:
         return value.strip()
 
 
-def relevance_score(item: dict, query: str, interest_scores: dict | None = None,
-                    now: datetime | None = None) -> float:
-    """Score query match (title first), freshness, and optional local source affinity."""
+def relevance_score(item: dict, query: str, now: datetime | None = None) -> tuple[float, list[str]]:
+    """Score lexical relevance, phrase match, freshness and summary completeness."""
     now = now or datetime.now(timezone.utc)
-    query_text = _normalized_text(query)
     terms = _tokens(query)
+    query_text = _normalized_text(query)
     title = _normalized_text(item.get("title", ""))
     summary = _normalized_text(item.get("summary", ""))
-    title_terms = set(_tokens(title))
-    summary_terms = set(_tokens(summary))
-    if terms:
-        title_coverage = sum(term in title_terms for term in terms) / len(terms)
-        summary_coverage = sum(term in summary_terms for term in terms) / len(terms)
-        score = title_coverage * 10.0 + summary_coverage * 3.5
-        if query_text and query_text in title:
-            score += 4.0
-        elif query_text and query_text in summary:
-            score += 1.5
-    else:
-        score = 0.0
+    title_terms, summary_terms = set(_tokens(title)), set(_tokens(summary))
+    title_coverage = sum(term in title_terms for term in terms) / len(terms) if terms else 0
+    summary_coverage = sum(term in summary_terms for term in terms) / len(terms) if terms else 0
+    score = title_coverage * 12.0 + summary_coverage * 4.0
+    reasons = []
+    if title_coverage:
+        reasons.append(f"title match {title_coverage:.0%}")
+    if summary_coverage:
+        reasons.append(f"context match {summary_coverage:.0%}")
+    if query_text and query_text in title:
+        score += 4.0
+        reasons.append("exact phrase in headline")
+    elif query_text and query_text in summary:
+        score += 1.5
+        reasons.append("exact phrase in summary")
 
     published = item.get("published_at")
     if published:
@@ -153,21 +160,27 @@ def relevance_score(item: dict, query: str, interest_scores: dict | None = None,
             stamp = datetime.fromisoformat(published.replace("Z", "+00:00"))
             if stamp.tzinfo is None:
                 stamp = stamp.replace(tzinfo=timezone.utc)
-            age_hours = max(0.0, (now - stamp.astimezone(timezone.utc)).total_seconds() / 3600)
-            score += max(0.0, 3.6 - age_hours * 0.05)
+            age_hours = (now - stamp.astimezone(timezone.utc)).total_seconds() / 3600
+            if age_hours >= 0:
+                freshness = 4.5 * (2.718281828 ** (-age_hours / 72))
+                score += freshness
+                reasons.append("recent publication")
+            else:
+                score -= 2.0
         except (TypeError, ValueError):
             pass
-    affinity = (interest_scores or {}).get(item.get("domain", ""), 0)
-    try:
-        score += min(max(float(affinity or 0), 0.0), 8.0) * 0.15
-    except (TypeError, ValueError):
-        pass
-    return round(score, 4)
+    summary_length = len(summary)
+    if summary_length >= 120:
+        score += 1.0
+        reasons.append("substantive summary")
+    elif summary_length >= 45:
+        score += 0.4
+    return round(score, 4), reasons
 
 
 def rank_feed(items: Iterable[dict], query: str, interest_scores: dict | None = None,
               now: datetime | None = None) -> list[dict]:
-    """Deduplicate, rank by relevance/freshness, then avoid long publisher streaks."""
+    """Deduplicate, rank with explainable signals and diversify publishers."""
     scored = []
     seen_urls: set[str] = set()
     seen_titles: set[str] = set()
@@ -181,7 +194,14 @@ def rank_feed(items: Iterable[dict], query: str, interest_scores: dict | None = 
             seen_urls.add(url_key)
         if title_key:
             seen_titles.add(title_key)
-        item["rank_score"] = relevance_score(item, query, interest_scores, now)
+        score, reasons = relevance_score(item, query, now)
+        affinity = (interest_scores or {}).get(item.get("domain", ""), 0)
+        try:
+            score += min(max(float(affinity or 0), 0.0), 8.0) * 0.08
+        except (TypeError, ValueError):
+            pass
+        item["rank_score"] = round(score, 4)
+        item["rank_reasons"] = reasons
         scored.append((index, item))
 
     ranked = []
@@ -190,7 +210,7 @@ def rank_feed(items: Iterable[dict], query: str, interest_scores: dict | None = 
         best_position = max(
             range(len(scored)),
             key=lambda pos: (
-                scored[pos][1]["rank_score"] - (1.25 if scored[pos][1].get("domain") == previous_domain else 0),
+                scored[pos][1]["rank_score"] - (1.5 if scored[pos][1].get("domain") == previous_domain else 0),
                 -scored[pos][0],
             ),
         )
@@ -200,20 +220,22 @@ def rank_feed(items: Iterable[dict], query: str, interest_scores: dict | None = 
     return ranked
 
 
-def fetch_feed(query: str, language: str = "en", per_publisher: int = 5) -> list[dict]:
-    """Fetch a small publisher-scoped RSS feed; intended for local prototyping."""
+def fetch_feed(query: str, language: str = "en", per_publisher: int = 8) -> list[dict]:
+    """Fetch precise and broad RSS passes for every publisher."""
+    variants = query_variants(query)
     items = []
     for publisher in PUBLISHERS:
-        request = urllib.request.Request(
-            build_feed_url(query, publisher["domain"], language),
-            headers={"User-Agent": "LangBlue-Discover/1.0 (RSS reader)"},
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=7) as response:
-                xml_text = response.read(1_500_000).decode("utf-8", errors="replace")
-            items.extend(parse_rss(xml_text, publisher)[:per_publisher])
-        except (OSError, ValueError):
-            continue
+        for variant in variants:
+            request = urllib.request.Request(
+                build_feed_url(variant, publisher["domain"], language),
+                headers={"User-Agent": "LangBlue-Discover/2.0 (RSS research reader)"},
+            )
+            try:
+                with urllib.request.urlopen(request, timeout=7) as response:
+                    xml_text = response.read(1_500_000).decode("utf-8", errors="replace")
+                items.extend(parse_rss(xml_text, publisher)[:per_publisher])
+            except (OSError, ValueError):
+                continue
     return rank_feed(items, query)
 
 

@@ -44,16 +44,25 @@ test('Feed cards are safe, source-attributed, and open the original result', () 
   assert.match(edge, /AbortSignal\.timeout/);
 });
 
-test('The ranking agent scores relevance, freshness, and removes duplicates', () => {
+test('The v2 ranking agent scores headline relevance, freshness, and removes duplicates', () => {
   assert.match(edge, /function relevance\(/);
-  assert.match(edge, /titleCoverage \* 10/);
-  assert.match(edge, /ageHours \* 0\.05/);
+  assert.match(edge, /titleCoverage \* 12/);
+  assert.match(edge, /4\.5 \* Math\.exp\(-ageHours \/ 72\)/);
   assert.match(edge, /function rankAndDeduplicate\(/);
   assert.match(edge, /canonicalUrl\(/);
   assert.match(edge, /rank_score/);
+  assert.match(edge, /rank_reasons/);
   assert.match(python, /def rank_feed\(/);
   assert.match(python, /def canonical_url\(/);
   assert.match(python, /def relevance_score\(/);
+  assert.match(python, /4\.5 \* \(2\.718281828 \*\* \(-age_hours \/ 72\)\)/);
+});
+
+test('Retrieval runs precise-phrase and broad-query passes', () => {
+  assert.match(edge, /query\.includes\(" "\) \? \[/);
+  assert.match(edge, /passes_succeeded/);
+  assert.match(python, /def query_variants\(/);
+  assert.match(python, /variants = \[f'"/);
 });
 
 test('Top uses the server ranking score; local interests only break ties', () => {

@@ -1,5 +1,5 @@
 const SUPABASE_URL = 'https://ocxeyponzzcvlrvwndji.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Ciwi3i81I-1-h-rtFF5Djw_ZPthKnRg';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Ciwi3i81I-1_h-rtFF5Djw_ZPthKnRg';
 const FEED_ENDPOINT = SUPABASE_URL + '/functions/v1/langblue-search-feed';
 
 const ENGINE_URLS = {
@@ -124,6 +124,11 @@ function renderFeed() {
     title.textContent = item.title || 'Untitled story';
     const summary = document.createElement('p');
     summary.textContent = item.summary || 'Open the original publisher page to read this report.';
+    const ranking = document.createElement('p');
+    ranking.className = 'discover-feed-ranking';
+    ranking.textContent = Array.isArray(item.rank_reasons) && item.rank_reasons.length
+      ? 'Why this appears: ' + item.rank_reasons.join(' · ')
+      : 'Ranked by topic relevance, freshness and publisher diversity.';
     const actions = document.createElement('div');
     actions.className = 'discover-feed-actions';
     const attribution = document.createElement('span');
@@ -142,7 +147,7 @@ function renderFeed() {
     link.textContent = 'Read article ↗';
     link.addEventListener('click', () => recordInterest(item.domain, 4));
     actions.append(attribution, link);
-    card.append(meta, title, summary, actions);
+    card.append(meta, title, summary, ranking, actions);
 
     const start = () => {
       if (!personalizationEnabled || dwellTimers.has(card)) return;
@@ -220,8 +225,12 @@ async function runFeedSearch(query) {
       body: JSON.stringify({ query: cleanQuery }),
       signal: activeController.signal
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error || 'Search is temporarily unavailable.');
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const gatewayCode = response.headers.get('sb-error-code');
+      const detail = data.error || ('Search service returned HTTP ' + response.status);
+      throw new Error(gatewayCode ? detail + ' (' + gatewayCode + ')' : detail);
+    }
     currentItems = Array.isArray(data.items) ? data.items : [];
     currentSources = Array.isArray(data.sources) ? data.sources : [];
     currentSource = 'all';
@@ -235,7 +244,7 @@ async function runFeedSearch(query) {
     if (error.name === 'AbortError') return;
     currentItems = [];
     $('discoverSearchStatus').textContent = error.message || 'Could not load the search feed.';
-    $('discoverSearchFeed').replaceChildren(makeEmpty('The feed could not be loaded.', 'Please try again in a moment. The community feed is unaffected.'));
+    $('discoverSearchFeed').replaceChildren(makeEmpty('The feed could not be loaded.', error.message || 'Please try again in a moment. The community feed is unaffected.'));
   } finally {
     submit.disabled = false;
     submit.innerHTML = 'Search <span aria-hidden="true">↗</span>';
