@@ -33,6 +33,9 @@
         <a class="rail-link" href="#networkPanel" data-network-link="followers">05 / Followers</a>
         <a class="rail-link" href="#feed" data-feed-link="explore">06 / Explore</a>
       </div>
+      <div class="rail-group"><p class="rail-heading">DISCOVER</p>
+        <a class="rail-link" href="#discoverSearchView" id="discoverSearchNav">07 / Search</a>
+      </div>
       <div class="rail-group"><p class="rail-heading">MODERATION</p>
         <a class="rail-link" href="#moderationPanel">07 / Reports</a>
         <a class="rail-link" href="#forums">08 / Community Guidelines</a>
@@ -53,6 +56,48 @@
 
     <section class="feed-column" id="feed">
       <div class="feed-heading"><div><p class="eyebrow">A COMMUNITY FOR THOUGHTFUL EXCHANGE</p><h1>A thoughtful community for English and Persian conversations.</h1><p class="hero-copy">Share ideas, write with care, discover people with shared interests and build a respectful network — in a moderated space designed for meaningful conversation.</p></div><span class="status-pill">Community MVP</span></div>
+      <section class="discover-search-view" id="discoverSearchView" hidden aria-labelledby="discoverSearchTitle">
+        <div class="discover-galaxy">
+          <div class="discover-orbit discover-orbit-one"></div><div class="discover-orbit discover-orbit-two"></div>
+          <div class="discover-search-heading">
+            <div><p class="discover-kicker">LANGBLUE / DISCOVER</p><h1 id="discoverSearchTitle">Search the signal.</h1><p>Research, reporting and perspectives from across the world — gathered in one live feed.</p></div>
+            <span class="discover-live"><i></i> LIVE SEARCH FEED</span>
+          </div>
+          <form id="discoverSearchForm" class="discover-search-form">
+            <label class="sr-only" for="discoverSearchQuery">Search news and research</label>
+            <div class="discover-search-input-wrap"><span aria-hidden="true">⌕</span><input id="discoverSearchQuery" type="search" maxlength="180" autocomplete="off" placeholder="Search a topic, event or research question…"><button class="discover-search-submit" type="submit">Search <span aria-hidden="true">↗</span></button></div>
+          </form>
+          <div class="discover-toolbar">
+            <div class="discover-feed-tabs" role="tablist" aria-label="Search feed view">
+              <button type="button" class="active" data-discover-sort="top" aria-selected="true">Top</button>
+              <button type="button" data-discover-sort="latest" aria-selected="false">Latest</button>
+              <button type="button" data-discover-mode="members" aria-selected="false">Members</button>
+            </div>
+            <div class="discover-provider-tools"><label for="searchEngineSelect">Web engine</label><select id="searchEngineSelect" aria-label="External web search engine"><option value="google">Google</option><option value="yahoo">Yahoo</option><option value="ecosia">Ecosia</option><option value="aol">AOL</option><option value="yandex">Yandex</option></select><button type="button" id="openProviderSearch">Open web ↗</button></div>
+          </div>
+          <div class="discover-source-heading"><span>FOLLOWING SOURCES</span><span>Choose a publisher</span></div>
+          <div class="discover-source-filters" id="discoverSourceFilters" aria-label="Filter by publisher">
+            <button type="button" class="active" data-source-filter="all">All sources</button>
+            <button type="button" data-source-filter="axios.com">Axios</button>
+            <button type="button" data-source-filter="cnn.com">CNN</button>
+            <button type="button" data-source-filter="gbnews.com">GB News</button>
+            <button type="button" data-source-filter="novaramedia.com">Novara</button>
+            <button type="button" data-source-filter="newsweek.com">Newsweek</button>
+            <button type="button" data-source-filter="economist.com">The Economist</button>
+            <button type="button" data-source-filter="bloomberg.com">Bloomberg</button>
+            <button type="button" data-source-filter="channelnewsasia.com">CNA</button>
+            <button type="button" data-source-filter="cgtn.com">CGTN</button>
+          </div>
+          <div id="discoverSearchStatus" class="discover-search-status" aria-live="polite">Enter a topic to build your feed from the selected publishers.</div>
+          <div id="discoverSearchFeed" class="discover-search-feed" aria-live="polite"><div class="discover-empty"><span>✦</span><strong>Your search feed starts here.</strong><p>Search a subject to see matching headlines, summaries and original sources.</p></div></div>
+          <section id="discoverMembersPanel" class="discover-members-panel" hidden>
+            <div class="discover-members-intro"><strong>Find members</strong><span>Search public LangBlue usernames.</span></div>
+            <label class="sr-only" for="memberSearch">Find public members</label><input id="memberSearch" class="directory-search" type="search" maxlength="24" placeholder="Search username…">
+            <div id="memberResults" class="member-results"><p>Search public usernames to find people.</p></div>
+          </section>
+          <div class="discover-personalization"><label><input id="searchPersonalization" type="checkbox" checked> Personalize source order on this device</label><span>Interest signals stay in this browser.</span></div>
+        </div>
+      </section>
       <div class="feed-tabs" role="tablist" aria-label="Feed type">
         <button class="tab active" type="button" data-feed="latest" role="tab" aria-selected="true">Latest</button>
         <button class="tab" type="button" data-feed="mine" role="tab" aria-selected="false">My posts</button>
@@ -83,31 +128,6 @@
     </section>
 
     <aside class="right-rail">
-      <section class="side-card search-hub" id="discover">
-        <p class="eyebrow">DISCOVER</p><h2>Search</h2>
-        <div class="search-tabs" role="tablist" aria-label="Search category">
-          <button type="button" class="search-tab active" data-search-tab="web" role="tab" aria-selected="true">Web</button>
-          <button type="button" class="search-tab" data-search-tab="news" role="tab" aria-selected="false">News</button>
-          <button type="button" class="search-tab" data-search-tab="members" role="tab" aria-selected="false">Members</button>
-        </div>
-        <div id="webSearchPanel" class="search-panel">
-          <label for="webSearchQuery">Search the web</label><input id="webSearchQuery" class="directory-search" type="search" maxlength="240" placeholder="Search the web…">
-          <label for="searchEngineSelect">Search engine</label><select id="searchEngineSelect" class="directory-search"><option value="google">Google</option><option value="yahoo">Yahoo</option><option value="ecosia">Ecosia</option><option value="aol">AOL</option><option value="yandex">Yandex</option></select>
-          <button type="button" class="primary-button full" id="runWebSearch">Search with selected engine ↗</button>
-          <div id="webSearchLinks" class="search-results" aria-live="polite"><p class="muted-copy">Choose a search engine and enter a query. LangBlue will keep your search hub here and open provider results separately.</p></div>
-        </div>
-        <div id="newsSearchPanel" class="search-panel" hidden>
-          <label for="newsSearchQuery">Find news and reporting</label><input id="newsSearchQuery" class="directory-search" type="search" maxlength="240" placeholder="Topic, event or keyword…">
-          <button type="button" class="primary-button full" id="runNewsSearch">Find coverage</button>
-          <p class="muted-copy">Search across the selected publishers. Articles open on their original websites.</p>
-          <div id="newsSearchResults" class="search-results"><p class="muted-copy">Enter a topic to find coverage from the publishers below.</p></div>
-        </div>
-        <div id="memberSearchPanel" class="search-panel" hidden>
-          <label for="memberSearch">Find public members</label><input id="memberSearch" class="directory-search" type="search" maxlength="24" placeholder="Search username…"><div id="memberResults" class="member-results"><p>Search public usernames to find people.</p></div>
-        </div>
-        <label class="search-personalization"><input id="searchPersonalization" type="checkbox" checked> Personalize news suggestions on this device</label>
-        <p class="search-privacy-note">Search activity used for recommendations stays in this browser. You can turn personalization off at any time.</p>
-      </section>
       <section class="side-card" id="hashtagSearch"><p class="eyebrow">DISCOVER TOPICS</p><h2>Search hashtags</h2><label class="sr-only" for="hashtagSearchInput">Search hashtags</label><input id="hashtagSearchInput" class="directory-search" type="search" maxlength="50" placeholder="#language"><div id="hashtagResults"><p class="muted-copy">Search a hashtag to find related posts.</p></div></section><section class="side-card" id="communityPlans"><p class="eyebrow">COMMUNITY MEMBERSHIP</p><h2>Extended access</h2><p>Free: up to 100 bookmarks and 1,200 words per post.</p><ul><li>3 months — 450,000 T</li><li>6 months — 650,000 T</li><li>12 months — 1,320,000 T</li></ul><label for="communityPlanCode">PX activation code</label><input id="communityPlanCode" maxlength="80" autocomplete="off" placeholder="Enter a code from the LangBlue admin"><button type="button" class="primary-button full" id="redeemCommunityCode">Activate plan</button><a href="https://t.me/LangBlue" rel="noopener noreferrer">Request a code from LangBlue admin</a></section><section class="side-card"><p class="eyebrow">YOUR NETWORK</p><h2>People you may know</h2><div id="peopleSuggestions"><p class="muted-copy">Sign in to discover people followed by members you follow.</p></div></section>
       <section class="side-card" id="profileSummaryCard"><p class="eyebrow">MEMBER PROFILE</p><h2 id="profileCardName">Sign in to LangBlue</h2><p class="muted-copy" id="profileCardDetails">Sign in to create your profile and join the community.</p><button class="secondary-button full" id="editProfileButton" type="button" disabled>Complete profile</button></section>
       <section class="side-card" id="forums"><p class="eyebrow">COMMUNITY GUIDELINES</p><h2>Keep it constructive</h2><ul><li>Use English or Persian.</li><li>Respect other members.</li><li>Respect clear red flags: no threats, harassment, doxxing, fraud or spam.</li><li>Report content that violates the rules; reports may be reviewed after publication.</li></ul></section>
