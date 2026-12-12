@@ -88,3 +88,22 @@ html[data-theme="cream"]{--blue:#786d58;--deep:#574f40;--mint:#786d58;--coral:#9
 .profile-media-slideshow img,.post-slideshow img{display:block;width:100%;max-height:360px;object-fit:contain;border-radius:12px;background:var(--line,#eee)}
 .slideshow-controls{display:flex;align-items:center;justify-content:center;gap:16px}
 .slideshow-controls button{min-width:36px;min-height:34px;border:1px solid var(--line,#ddd);border-radius:8px;background:transparent;cursor:pointer}
+
+/* Discover search hub */
+.search-tabs{display:flex;gap:6px;border-bottom:1px solid var(--line);margin:10px 0 13px}
+.search-tab{flex:1;padding:8px 4px;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted);font-size:11px;font-weight:700}
+.search-tab.active{border-color:var(--blue);color:var(--deep)}
+.search-panel>label:not(.search-personalization){display:block;margin:8px 0 4px;color:#5e7488;font-size:10px;font-weight:700}
+.search-panel .directory-search{margin:0 0 9px}
+.search-results{display:grid;gap:8px;margin-top:12px}
+.search-result-link{display:block;padding:9px 10px;border:1px solid #e6edf2;border-radius:9px;color:var(--ink);text-decoration:none;font-size:11px;overflow-wrap:anywhere}
+.search-result-link:hover{border-color:#b9d8cd;background:#f4faf7}
+.search-result-link strong{display:block;margin-bottom:2px;color:var(--deep)}
+.search-result-link span{display:block;color:var(--muted);font-size:10px}
+.search-personalization{display:flex;align-items:flex-start;gap:7px;margin:14px 0 4px;color:#526b80;font-size:10px;line-height:1.5}
+.search-personalization input{margin:2px 0 0;accent-color:var(--blue)}
+.search-privacy-note{margin:5px 0 0!important;color:#8997a3!important;font-size:9px!important;line-height:1.5}
+.search-hub .primary-button{font-size:11px;padding:9px 10px}
+.search-hub .directory-search{font-size:11px}
+@media(max-width:1100px){.right-rail{display:block}.layout{grid-template-columns:160px minmax(0,1fr)}.right-rail{grid-column:2}.search-hub{max-width:none}}
+@media(max-width:680px){.right-rail{display:block;margin-top:18px}.layout{display:block}.search-hub{margin-top:16px}}
