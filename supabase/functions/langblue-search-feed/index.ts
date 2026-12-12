@@ -52,6 +52,35 @@ function tagValue(xml: string, tag: string): string {
   return match ? xmlDecode(match[1]) : "";
 }
 
+function normalizeText(value: string): string {
+  return String(value || "").normalize("NFKC").toLocaleLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ").trim().replace(/\s+/g, " ");
+}
+
+function tokenize(value: string): string[] {
+  return normalizeText(value).split(" ").filter((term) => term.length > 1);
+}
+
+function canonicalUrl(value: string): string {
+  try {
+    const url = new URL(value);
+    if (!["https:", "http:"].includes(url.protocol)) return value.trim();
+    url.hostname = url.hostname.toLowerCase().replace(/^www\./, "");
+    url.hash = "";
+    for (const key of [...url.searchParams.keys()]) {
+      if (key.toLowerCase().startsWith("utm_") ||
+          ["fbclid", "gclid", "mc_cid", "mc_eid"].includes(key.toLowerCase())) {
+        url.searchParams.delete(key);
+      }
+    }
+    url.searchParams.sort();
+    url.pathname = url.pathname.replace(/\/$/, "");
+    return url.toString();
+  } catch {
+    return value.trim();
+  }
+}
+
 function parseItems(xml: string, publisher: { name: string; domain: string }) {
   const blocks = xml.match(/<item\b[^>]*>[\s\S]*?<\/item>/gi) || [];
   const items: any[] = [];
@@ -82,15 +111,59 @@ function parseItems(xml: string, publisher: { name: string; domain: string }) {
 }
 
 function relevance(item: any, query: string): number {
-  const terms = query.toLocaleLowerCase().split(/[^\p{L}\p{N}]+/u).filter((term) => term.length > 1);
-  const text = (item.title + " " + item.summary).toLocaleLowerCase();
-  const matches = terms.filter((term) => text.includes(term)).length;
-  let score = terms.length ? (matches / terms.length) * 10 : 0;
+  const queryText = normalizeText(query);
+  const terms = tokenize(query);
+  const title = normalizeText(item.title);
+  const summary = normalizeText(item.summary);
+  const titleTerms = new Set(tokenize(title));
+  const summaryTerms = new Set(tokenize(summary));
+  let score = 0;
+  if (terms.length) {
+    const titleCoverage = terms.filter((term) => titleTerms.has(term)).length / terms.length;
+    const summaryCoverage = terms.filter((term) => summaryTerms.has(term)).length / terms.length;
+    score = titleCoverage * 10 + summaryCoverage * 3.5;
+    if (queryText && title.includes(queryText)) score += 4;
+    else if (queryText && summary.includes(queryText)) score += 1.5;
+  }
   if (item.published_at) {
     const ageHours = Math.max(0, (Date.now() - new Date(item.published_at).getTime()) / 3600000);
-    score += Math.max(0, 4 - ageHours / 24);
+    score += Math.max(0, 3.6 - ageHours * 0.05);
   }
-  return score;
+  return Math.round(score * 10000) / 10000;
+}
+
+function rankAndDeduplicate(items: any[], query: string): any[] {
+  const seenUrls = new Set<string>();
+  const seenTitles = new Set<string>();
+  const candidates = items.map((item, index) => ({
+    ...item, rank_score: relevance(item, query), _index: index,
+  })).filter((item) => {
+    const urlKey = canonicalUrl(item.url || "");
+    const titleKey = normalizeText(item.title || "");
+    if ((urlKey && seenUrls.has(urlKey)) || (titleKey && seenTitles.has(titleKey))) return false;
+    if (urlKey) seenUrls.add(urlKey);
+    if (titleKey) seenTitles.add(titleKey);
+    return true;
+  });
+
+  const ranked: any[] = [];
+  let previousDomain: string | null = null;
+  while (candidates.length) {
+    let bestIndex = 0;
+    let bestScore = Number.NEGATIVE_INFINITY;
+    candidates.forEach((item, index) => {
+      const adjusted = item.rank_score - (item.domain === previousDomain ? 1.25 : 0);
+      if (adjusted > bestScore || (adjusted === bestScore && item._index < candidates[bestIndex]._index)) {
+        bestScore = adjusted;
+        bestIndex = index;
+      }
+    });
+    const [chosen] = candidates.splice(bestIndex, 1);
+    delete chosen._index;
+    ranked.push(chosen);
+    previousDomain = chosen.domain || null;
+  }
+  return ranked;
 }
 
 function rateLimit(request: Request): boolean {
@@ -157,8 +230,7 @@ Deno.serve(async (request: Request) => {
     }
   }));
 
-  const items = sourceResults.flatMap((source) => source.items);
-  items.sort((a, b) => relevance(b, query) - relevance(a, query));
+  const items = rankAndDeduplicate(sourceResults.flatMap((source) => source.items), query);
   const responseBody = {
     query,
     generated_at: new Date().toISOString(),
