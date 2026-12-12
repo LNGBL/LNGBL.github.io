@@ -93,10 +93,13 @@ function renderFeed() {
   let items = currentItems.filter(item => currentSource === 'all' || item.domain === currentSource);
   if (currentSort === 'latest') {
     items = [...items].sort((a, b) => new Date(b.published_at || 0) - new Date(a.published_at || 0));
-  } else if (personalizationEnabled) {
-    items = items.map((item, index) => ({ item, index }))
-      .sort((a, b) => (Number(interestScores[b.item.domain]) || 0) - (Number(interestScores[a.item.domain]) || 0) || a.index - b.index)
-      .map(entry => entry.item);
+  } else {
+    // The server's relevance/freshness score is authoritative. Local source
+    // affinity is only a small tie-breaker and never replaces topic relevance.
+    items = [...items].sort((a, b) =>
+      (Number(b.rank_score) || 0) - (Number(a.rank_score) || 0) ||
+      (personalizationEnabled ? (Number(interestScores[b.domain]) || 0) - (Number(interestScores[a.domain]) || 0) : 0)
+    );
   }
   if (!items.length) {
     feed.append(makeEmpty('No matching stories yet.', 'Try another phrase or choose a different publisher filter.'));

@@ -44,6 +44,24 @@ test('Feed cards are safe, source-attributed, and open the original result', () 
   assert.match(edge, /AbortSignal\.timeout/);
 });
 
+test('The ranking agent scores relevance, freshness, and removes duplicates', () => {
+  assert.match(edge, /function relevance\(/);
+  assert.match(edge, /titleCoverage \* 10/);
+  assert.match(edge, /ageHours \* 0\.05/);
+  assert.match(edge, /function rankAndDeduplicate\(/);
+  assert.match(edge, /canonicalUrl\(/);
+  assert.match(edge, /rank_score/);
+  assert.match(python, /def rank_feed\(/);
+  assert.match(python, /def canonical_url\(/);
+  assert.match(python, /def relevance_score\(/);
+});
+
+test('Top uses the server ranking score; local interests only break ties', () => {
+  assert.match(search, /Number\(b\.rank_score\)[\s\S]*Number\(a\.rank_score\)/);
+  assert.match(search, /tie-breaker/);
+  assert.match(search, /langblue-news-interest-v1/);
+});
+
 test('Personalization is optional and remains device-local', () => {
   assert.match(search, /3000/);
   assert.match(search, /recordInterest\(item\.domain, 4\)/);
