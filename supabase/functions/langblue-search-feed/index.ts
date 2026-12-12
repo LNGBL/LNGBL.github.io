@@ -110,33 +110,49 @@ function parseItems(xml: string, publisher: { name: string; domain: string }) {
   return items;
 }
 
-function relevance(item: any, query: string): number {
+function relevance(item: any, query: string): { score: number; reasons: string[] } {
   const queryText = normalizeText(query);
   const terms = tokenize(query);
   const title = normalizeText(item.title);
   const summary = normalizeText(item.summary);
   const titleTerms = new Set(tokenize(title));
   const summaryTerms = new Set(tokenize(summary));
-  let score = 0;
-  if (terms.length) {
-    const titleCoverage = terms.filter((term) => titleTerms.has(term)).length / terms.length;
-    const summaryCoverage = terms.filter((term) => summaryTerms.has(term)).length / terms.length;
-    score = titleCoverage * 10 + summaryCoverage * 3.5;
-    if (queryText && title.includes(queryText)) score += 4;
-    else if (queryText && summary.includes(queryText)) score += 1.5;
+  const titleCoverage = terms.length ? terms.filter((term) => titleTerms.has(term)).length / terms.length : 0;
+  const summaryCoverage = terms.length ? terms.filter((term) => summaryTerms.has(term)).length / terms.length : 0;
+  let score = titleCoverage * 12 + summaryCoverage * 4;
+  const reasons: string[] = [];
+  if (titleCoverage > 0) reasons.push("title match " + Math.round(titleCoverage * 100) + "%");
+  if (summaryCoverage > 0) reasons.push("context match " + Math.round(summaryCoverage * 100) + "%");
+  if (queryText && title.includes(queryText)) {
+    score += 4;
+    reasons.push("exact phrase in headline");
+  } else if (queryText && summary.includes(queryText)) {
+    score += 1.5;
+    reasons.push("exact phrase in summary");
   }
   if (item.published_at) {
-    const ageHours = Math.max(0, (Date.now() - new Date(item.published_at).getTime()) / 3600000);
-    score += Math.max(0, 3.6 - ageHours * 0.05);
+    const ageHours = (Date.now() - new Date(item.published_at).getTime()) / 3600000;
+    if (Number.isFinite(ageHours) && ageHours >= 0) {
+      score += 4.5 * Math.exp(-ageHours / 72);
+      reasons.push("recent publication");
+    } else if (ageHours < 0) {
+      score -= 2;
+    }
   }
-  return Math.round(score * 10000) / 10000;
+  if (summary.length >= 120) {
+    score += 1;
+    reasons.push("substantive summary");
+  } else if (summary.length >= 45) {
+    score += 0.4;
+  }
+  return { score: Math.round(score * 10000) / 10000, reasons };
 }
 
 function rankAndDeduplicate(items: any[], query: string): any[] {
   const seenUrls = new Set<string>();
   const seenTitles = new Set<string>();
   const candidates = items.map((item, index) => ({
-    ...item, rank_score: relevance(item, query), _index: index,
+    ...item, ...(() => { const result = relevance(item, query); return { rank_score: result.score, rank_reasons: result.reasons }; })(), _index: index,
   })).filter((item) => {
     const urlKey = canonicalUrl(item.url || "");
     const titleKey = normalizeText(item.title || "");
@@ -152,7 +168,7 @@ function rankAndDeduplicate(items: any[], query: string): any[] {
     let bestIndex = 0;
     let bestScore = Number.NEGATIVE_INFINITY;
     candidates.forEach((item, index) => {
-      const adjusted = item.rank_score - (item.domain === previousDomain ? 1.25 : 0);
+      const adjusted = item.rank_score - (item.domain === previousDomain ? 1.5 : 0);
       if (adjusted > bestScore || (adjusted === bestScore && item._index < candidates[bestIndex]._index)) {
         bestScore = adjusted;
         bestIndex = index;
@@ -210,24 +226,32 @@ Deno.serve(async (request: Request) => {
     ? { hl: "fa", gl: "DE", ceid: "DE:fa" }
     : { hl: "en-US", gl: "US", ceid: "US:en" };
 
+  const variants = [...new Set(query.includes(" ") ? ['"' + query + '"', query] : [query])];
   const sourceResults = await Promise.all(PUBLISHERS.map(async (publisher) => {
-    const params = new URLSearchParams({
-      q: "site:" + publisher.domain + " " + query,
-      hl: locale.hl, gl: locale.gl, ceid: locale.ceid,
-    });
-    const feedUrl = "https://news.google.com/rss/search?" + params.toString();
-    try {
-      const response = await fetch(feedUrl, {
-        headers: { "User-Agent": "LangBlue-Discover/1.0 (RSS feed reader)", "Accept": "application/rss+xml, application/xml, text/xml" },
-        signal: AbortSignal.timeout(7000),
+    const passes = await Promise.all(variants.map(async (variant) => {
+      const params = new URLSearchParams({
+        q: "site:" + publisher.domain + " " + variant,
+        hl: locale.hl, gl: locale.gl, ceid: locale.ceid,
       });
-      if (!response.ok) throw new Error("RSS source returned " + response.status);
-      const xml = (await response.text()).slice(0, 1_500_000);
-      const items = parseItems(xml, publisher).slice(0, 5);
-      return { publisher: publisher.name, domain: publisher.domain, available: true, count: items.length, items };
-    } catch {
-      return { publisher: publisher.name, domain: publisher.domain, available: false, count: 0, items: [] };
-    }
+      const feedUrl = "https://news.google.com/rss/search?" + params.toString();
+      try {
+        const response = await fetch(feedUrl, {
+          headers: { "User-Agent": "LangBlue-Discover/2.0 (RSS research reader)", "Accept": "application/rss+xml, application/xml, text/xml" },
+          signal: AbortSignal.timeout(7000),
+        });
+        if (!response.ok) throw new Error("RSS source returned " + response.status);
+        const xml = (await response.text()).slice(0, 1_500_000);
+        return { ok: true, items: parseItems(xml, publisher).slice(0, 8) };
+      } catch {
+        return { ok: false, items: [] };
+      }
+    }));
+    const items = passes.flatMap((pass) => pass.items);
+    return {
+      publisher: publisher.name, domain: publisher.domain,
+      available: passes.some((pass) => pass.ok), count: items.length, items,
+      passes_succeeded: passes.filter((pass) => pass.ok).length,
+    };
   }));
 
   const items = rankAndDeduplicate(sourceResults.flatMap((source) => source.items), query);
@@ -235,7 +259,15 @@ Deno.serve(async (request: Request) => {
     query,
     generated_at: new Date().toISOString(),
     total: items.length,
-    sources: sourceResults.map(({ publisher, domain, available, count }) => ({ publisher, domain, available, count })),
+    analysis: {
+      retrieval: "publisher-scoped RSS with exact-phrase and broad-query passes",
+      ranking: "headline relevance, summary context, recency decay, summary completeness and publisher diversity",
+      query_passes: variants.length,
+      candidates_before_deduplication: sourceResults.reduce((sum, source) => sum + source.count, 0),
+    },
+    sources: sourceResults.map(({ publisher, domain, available, count, passes_succeeded }) => ({
+      publisher, domain, available, count, passes_succeeded,
+    })),
     items: items.slice(0, 36),
   };
   return new Response(JSON.stringify(responseBody), {
