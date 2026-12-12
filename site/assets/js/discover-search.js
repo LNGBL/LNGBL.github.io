@@ -27,8 +27,8 @@ let personalizationEnabled = safeGet('langblue-search-personalization',true) !==
 let dwellTimers = new WeakMap();
 
 function openSearch(url) {
-  const opened = window.open(url, '_blank', 'noopener,noreferrer');
-  if (!opened) window.location.href = url;
+  const opened = window.open(url, '_blank');
+  if (opened) opened.opener = null;
 }
 function makeLink(title, detail, url, publisher) {
   const link=document.createElement('a');
