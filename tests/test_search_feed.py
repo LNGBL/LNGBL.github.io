@@ -1,6 +1,10 @@
 import unittest
 from datetime import datetime, timezone
-from tools.search_feed import PUBLISHERS, build_feed_url, parse_rss, rank_feed, relevance_score
+from tools.search_feed import (
+    PUBLISHERS, build_feed_url, canonical_url, parse_rss,
+    rank_feed, relevance_score,
+)
+
 
 class SearchFeedTests(unittest.TestCase):
     def test_only_known_publishers_can_be_queried(self):
@@ -29,15 +33,46 @@ class SearchFeedTests(unittest.TestCase):
     def test_malformed_xml_returns_empty_list(self):
         self.assertEqual(parse_rss("<rss>", PUBLISHERS[0]), [])
 
-    def test_rank_prefers_query_match_and_recent_sources(self):
+    def test_title_match_beats_summary_only_match(self):
         now = datetime(2026, 12, 13, tzinfo=timezone.utc)
-        matched = {"title":"Climate research update","summary":"New findings",
-                   "domain":"cnn.com","published_at":"2026-12-12T23:00:00+00:00"}
-        other = {"title":"Sports report","summary":"Match result","domain":"axios.com",
-                 "published_at":"2026-12-12T23:00:00+00:00"}
-        self.assertGreater(relevance_score(matched, "climate research", now=now),
-                           relevance_score(other, "climate research", now=now))
-        self.assertEqual(rank_feed([other, matched], "climate research")[0], matched)
+        title_match = {"title": "Climate research update", "summary": "New findings",
+                       "domain": "cnn.com", "published_at": "2026-12-12T23:00:00+00:00"}
+        summary_match = {"title": "A general report", "summary": "Climate research findings",
+                         "domain": "axios.com", "published_at": "2026-12-12T23:00:00+00:00"}
+        self.assertGreater(
+            relevance_score(title_match, "climate research", now=now),
+            relevance_score(summary_match, "climate research", now=now),
+        )
+
+    def test_duplicate_urls_and_titles_are_removed(self):
+        first = {"title": "Climate research update", "url": "https://www.example.com/story?utm_source=x#top",
+                 "domain": "cnn.com"}
+        duplicate_url = {"title": "Different headline", "url": "https://example.com/story",
+                         "domain": "axios.com"}
+        duplicate_title = {"title": "CLIMATE research update!", "url": "https://other.example/story",
+                           "domain": "gbnews.com"}
+        result = rank_feed([first, duplicate_url, duplicate_title], "climate research")
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["domain"], "cnn.com")
+        self.assertEqual(canonical_url(first["url"]), canonical_url(duplicate_url["url"]))
+
+    def test_rank_prefers_query_match_and_returns_score(self):
+        now = datetime(2026, 12, 13, tzinfo=timezone.utc)
+        matched = {"title": "Climate research update", "summary": "New findings",
+                   "domain": "cnn.com", "published_at": "2026-12-12T23:00:00+00:00"}
+        other = {"title": "Sports report", "summary": "Match result", "domain": "axios.com",
+                 "published_at": "2026-12-12T23:00:00+00:00"}
+        result = rank_feed([other, matched], "climate research", now=now)
+        self.assertEqual(result[0]["title"], matched["title"])
+        self.assertIn("rank_score", result[0])
+
+    def test_freshness_affects_ranking(self):
+        now = datetime(2026, 12, 13, tzinfo=timezone.utc)
+        fresh = {"title": "Research update", "summary": "", "published_at": "2026-12-13T00:00:00+00:00"}
+        old = {"title": "Research update", "summary": "", "published_at": "2026-12-01T00:00:00+00:00"}
+        self.assertGreater(relevance_score(fresh, "research", now=now),
+                           relevance_score(old, "research", now=now))
+
 
 if __name__ == "__main__":
     unittest.main()
