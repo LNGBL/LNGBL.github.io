@@ -26,7 +26,7 @@ test('Search keeps the five external web engines available', () => {
 });
 
 test('The live RSS service covers all nine selected publishers', () => {
-  for (const domain of ['axios.com','cnn.com','gbnews.com','novaramedia.com','newsweek.com','economist.com','bloomberg.com','channelnewsasia.com','cgtn.com']) {
+  for (const domain of ['axios.com','cnn.com','gbnews.com','novaramedia.com','newsweek.com','economist.com','bloomberg.com','channelnewsasia.com','cgtn.com','chinatimes.com','udn.com','ctee.com.tw']) {
     assert.ok(edge.includes(domain), domain);
     assert.ok(html.includes('data-source-filter="' + domain + '"'), domain);
     assert.ok(python.includes(domain), domain);
