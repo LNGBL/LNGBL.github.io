@@ -59,7 +59,7 @@ test('The v2 ranking agent scores headline relevance, freshness, and removes dup
 });
 
 test('Retrieval runs precise-phrase and broad-query passes', () => {
-  assert.match(edge, /query\.includes\(" " \? \[/);
+  assert.match(edge, /query\.includes\(" "\) \? \[/);
   assert.match(edge, /passes_succeeded/);
   assert.match(python, /def query_variants\(/);
   assert.match(python, /variants = \[f'"/);
