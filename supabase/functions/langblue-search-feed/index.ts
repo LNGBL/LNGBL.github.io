@@ -8,6 +8,9 @@ const PUBLISHERS = [
   { name: "Bloomberg", domain: "bloomberg.com" },
   { name: "CNA", domain: "channelnewsasia.com" },
   { name: "CGTN", domain: "cgtn.com" },
+  { name: "China Times", domain: "chinatimes.com" },
+  { name: "United Daily News", domain: "udn.com" },
+  { name: "Commercial Times", domain: "ctee.com.tw" },
 ];
 
 const ALLOWED_ORIGINS = new Set([
