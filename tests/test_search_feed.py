@@ -4,7 +4,8 @@ from tools.search_feed import PUBLISHERS, build_feed_url, parse_rss, rank_feed, 
 
 class SearchFeedTests(unittest.TestCase):
     def test_only_known_publishers_can_be_queried(self):
-        self.assertIn("site:cnn.com", build_feed_url("climate", "cnn.com"))
+        from urllib.parse import parse_qs, urlparse
+        self.assertEqual(parse_qs(urlparse(build_feed_url("climate", "cnn.com")).query)["q"], ["site:cnn.com climate"])
         with self.assertRaises(ValueError):
             build_feed_url("climate", "unknown.example")
 
