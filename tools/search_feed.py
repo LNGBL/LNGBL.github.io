@@ -26,7 +26,7 @@ PUBLISHERS = (
     {"name": "Bloomberg", "domain": "bloomberg.com"},
     {"name": "CNA", "domain": "channelnewsasia.com"},
     {"name": "CGTN", "domain": "cgtn.com"},
-}
+)
 
 def build_feed_url(query: str, domain: str, language: str = "en") -> str:
     """Build a publisher-scoped Google News RSS request."""
@@ -52,7 +52,7 @@ def _text(node: ET.Element | None, name: str) -> str:
         return ""
     value = "".join(found.itertext()).strip()
     value = re.sub(r"<[^>]*>", " ", value)
-    return re.sub(r"\\s+", " ", html.unescape(value)).strip()
+    return re.sub(r"\s+", " ", html.unescape(value)).strip()
 
 def parse_rss(xml_text: str, publisher: dict) -> list[dict]:
     """Parse RSS 2.0 items into safe, presentation-ready feed records."""
@@ -89,7 +89,7 @@ def relevance_score(item: dict, query: str, interest_scores: dict | None = None,
                     now: datetime | None = None) -> float:
     """Score text relevance, recency, and optional device-local source affinity."""
     now = now or datetime.now(timezone.utc)
-    terms = [term.lower() for term in re.findall(r"[^\\W_]+", query, flags=re.UNICODE)
+    terms = [term.lower() for term in re.findall(r"[^\W_]+", query, flags=re.UNICODE)
              if len(term) > 1]
     haystack = (item.get("title", "") + " " + item.get("summary", "")).lower()
     if terms:
