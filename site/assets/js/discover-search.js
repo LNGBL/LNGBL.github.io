@@ -33,6 +33,8 @@ function setSearchMode(enabled) {
   document.body.classList.toggle('discover-search-mode', enabled);
   $('discoverSearchView').hidden = !enabled;
   $('discoverSearchNav')?.classList.toggle('active', enabled);
+  document.querySelectorAll('[data-feed-link]').forEach(link => link.classList.remove('active'));
+  if (!enabled) document.querySelector('[data-feed-link="latest"]')?.classList.add('active');
   if (enabled) {
     $('discoverSearchNav')?.setAttribute('aria-current', 'page');
   } else {
@@ -168,6 +170,7 @@ function updateSourceButtons() {
     button.classList.toggle('active', button.dataset.sourceFilter === currentSource);
   });
 }
+updateSortButtons();
 function setMode(mode) {
   currentMode = mode;
   const members = mode === 'members';
@@ -185,6 +188,7 @@ function setMode(mode) {
   document.querySelectorAll('[data-discover-sort]').forEach(button => {
     button.disabled = members;
   });
+  updateSortButtons();
   if (members) $('memberSearch').focus();
 }
 
