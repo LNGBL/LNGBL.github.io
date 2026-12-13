@@ -58,7 +58,7 @@ create policy "authors remove own posts"
 
 create or replace function public.community_detach_media_after_post_removal()
 returns trigger language plpgsql security definer set search_path = ''
-as $
+as $post_removal$
 begin
   if old.status <> 'removed' and new.status = 'removed' then
     new.deleted_at := coalesce(new.deleted_at, now());
@@ -66,7 +66,7 @@ begin
   end if;
   return new;
 end;
-$;
+$post_removal$;
 drop trigger if exists community_posts_detach_media_after_removal on public.community_posts;
 create trigger community_posts_detach_media_after_removal
 before update of status on public.community_posts
