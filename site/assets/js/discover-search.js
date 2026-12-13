@@ -120,8 +120,25 @@ function renderFeed() {
     if (item.published_at) date.dateTime = item.published_at;
     meta.append(source, date);
 
+    const articleUrl = (() => {
+      try {
+        const parsed = new URL(item.url);
+        return ['https:', 'http:'].includes(parsed.protocol) ? parsed.href : null;
+      } catch { return null; }
+    })();
     const title = document.createElement('h3');
-    title.textContent = item.title || 'Untitled story';
+    if (articleUrl) {
+      const titleLink = document.createElement('a');
+      titleLink.className = 'discover-feed-title-link';
+      titleLink.href = articleUrl;
+      titleLink.target = '_blank';
+      titleLink.rel = 'noopener noreferrer';
+      titleLink.textContent = item.title || 'Untitled story';
+      titleLink.addEventListener('click', () => recordInterest(item.domain, 4));
+      title.append(titleLink);
+    } else {
+      title.textContent = item.title || 'Untitled story';
+    }
     const summary = document.createElement('p');
     summary.textContent = item.summary || 'Open the original publisher page to read this report.';
     const ranking = document.createElement('p');
@@ -134,18 +151,17 @@ function renderFeed() {
     const attribution = document.createElement('span');
     attribution.textContent = 'Original publisher · ' + (item.domain || '');
     const link = document.createElement('a');
-    try {
-      const url = new URL(item.url);
-      if (!['https:', 'http:'].includes(url.protocol)) throw new Error('Invalid URL');
-      link.href = url.href;
-    } catch {
+    if (articleUrl) {
+      link.href = articleUrl;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Read article ↗';
+      link.addEventListener('click', () => recordInterest(item.domain, 4));
+    } else {
       link.href = '#';
       link.setAttribute('aria-disabled', 'true');
+      link.textContent = 'Source link unavailable';
     }
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    link.textContent = 'Read article ↗';
-    link.addEventListener('click', () => recordInterest(item.domain, 4));
     actions.append(attribution, link);
     card.append(meta, title, summary, ranking, actions);
 
