@@ -20,6 +20,7 @@ on:
 permissions:
   contents: read
   actions: write
+  id-token: write
 
 concurrency:
   group: langblue-traffic-guardian
@@ -83,20 +84,29 @@ jobs:
           echo "pages_ok=$PAGES_OK" >> "$GITHUB_OUTPUT"
           echo "status_ok=$STATUS_OK" >> "$GITHUB_OUTPUT"
 
+      - name: Request short-lived GitHub OIDC token
+        id: guardian-auth
+        run: |
+          OIDC_URL="${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=langblue-guardian"
+          OIDC_TOKEN="$(curl --fail --silent --show-error \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$OIDC_URL" | jq -r '.value')"
+          if [ -z "$OIDC_TOKEN" ] || [ "$OIDC_TOKEN" = "null" ]; then
+            echo "::error::Could not obtain the GitHub OIDC token."
+            exit 1
+          fi
+          echo "::add-mask::$OIDC_TOKEN"
+          echo "token=$OIDC_TOKEN" >> "$GITHUB_OUTPUT"
+
       - name: Run the Supabase guardian
         env:
-          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
-          GUARDIAN_SECRET: ${{ secrets.COMMUNITY_MEDIA_CLEANUP_SECRET }}
+          SUPABASE_URL: https://ocxeyponzzcvlrvwndji.supabase.co
+          GUARDIAN_TOKEN: ${{ steps.guardian-auth.outputs.token }}
           PHASE: ${{ steps.phase.outputs.phase }}
           PAGES_OK: ${{ steps.health.outputs.pages_ok }}
           STATUS_OK: ${{ steps.health.outputs.status_ok }}
         run: |
-          if [ -z "$SUPABASE_URL" ] || [ -z "$GUARDIAN_SECRET" ]; then
-            echo "::error::Configure the existing SUPABASE_URL repository variable and COMMUNITY_MEDIA_CLEANUP_SECRET repository secret."
-            exit 1
-          fi
-          if [[ ! "$SUPABASE_URL" =~ ^https://[a-z0-9-]+\.supabase\.co$ ]]; then
-            echo "::error::SUPABASE_URL is not a valid HTTPS Supabase project URL."
-            exit 1
-          fi
-          curl --fail-with-body --silent --show-error --connect-timeout 10 --max-time 90 --retry 2 --retry-all-errors --retry-delay 5             --request POST "$SUPABASE_URL/functions/v1/langblue-traffic-guardian"             --header "Authorization: Bearer $GUARDIAN_SECRET"             --header "Content-Type: application/json"             --data "{\"phase\":\"$PHASE\",\"github_pages_ok\":$PAGES_OK,\"github_status_ok\":$STATUS_OK}"
+          curl --fail-with-body --silent --show-error --connect-timeout 10 --max-time 90 --retry 2 --retry-all-errors --retry-delay 5 \
+            --request POST "$SUPABASE_URL/functions/v1/langblue-traffic-guardian" \
+            --header "Authorization: Bearer $GUARDIAN_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data "{\"phase\":\"$PHASE\",\"github_pages_ok\":$PAGES_OK,\"github_status_ok\":$STATUS_OK}"
