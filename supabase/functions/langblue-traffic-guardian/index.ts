@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
+import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.9.6";
 
 const BUCKET = "community-media";
 const GRACE_HOURS = 24;
@@ -9,11 +10,20 @@ function response(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status, headers });
 }
 
-function safeEqual(a: string, b: string): boolean {
-  if (!a || !b || a.length !== b.length) return false;
-  let result = 0;
-  for (let i = 0; i < a.length; i++) result |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return result === 0;
+const githubJwks = createRemoteJWKSet(new URL("https://token.actions.githubusercontent.com/.well-known/jwks"));
+async function verifyGuardianToken(token: string): Promise<boolean> {
+  if (!token) return false;
+  try {
+    const { payload } = await jwtVerify(token, githubJwks, {
+      issuer: "https://token.actions.githubusercontent.com",
+      audience: "langblue-guardian",
+    });
+    return payload.repository === "LNGBL/LNGBL.github.io" &&
+      String(payload.repository_id) === "1377027656" &&
+      payload.ref === "refs/heads/main" &&
+      payload.workflow_ref === "LNGBL/LNGBL.github.io/.github/workflows/langblue-traffic-guardian.yml@refs/heads/main" &&
+      ["schedule", "workflow_dispatch"].includes(String(payload.event_name));
+  } catch { return false; }
 }
 
 async function checkSupabase(url: string, key: string): Promise<boolean> {
@@ -150,9 +160,8 @@ async function cleanupMedia(client: ReturnType<typeof createClient>) {
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return response({ error: "Method not allowed" }, 405);
-  const expected = Deno.env.get("COMMUNITY_MEDIA_CLEANUP_SECRET") || "";
   const supplied = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
-  if (!safeEqual(expected, supplied)) return response({ error: "Unauthorized" }, 401);
+  if (!await verifyGuardianToken(supplied)) return response({ error: "Unauthorized" }, 401);
 
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
