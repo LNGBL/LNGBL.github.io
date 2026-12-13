@@ -78,14 +78,15 @@ async function cleanupMedia(client: any) {
     .limit(200);
   if (expiredError) throw new Error("Expired media query failed: " + expiredError.message);
 
-  if (expired?.length) {
+  const expiredRows = (expired || []) as Array<{ id: string; storage_path: string }>;
+  if (expiredRows.length) {
     const { error: storageError } = await client.storage.from(BUCKET)
-      .remove(expired.map((row) => row.storage_path));
+      .remove(expiredRows.map((row: { id: string; storage_path: string }) => row.storage_path));
     if (storageError) throw new Error("Expired media removal failed: " + storageError.message);
     const { error: metadataError } = await client.from("community_post_media")
-      .delete().in("id", expired.map((row) => row.id));
+      .delete().in("id", expiredRows.map((row: { id: string; storage_path: string }) => row.id));
     if (metadataError) throw new Error("Expired media metadata cleanup failed: " + metadataError.message);
-    expiredDeleted = expired.length;
+    expiredDeleted = expiredRows.length;
   }
 
   const [postMedia, profileMedia, profiles] = await Promise.all([
@@ -113,7 +114,8 @@ async function cleanupMedia(client: any) {
     .select("storage_path,first_seen_at,status").eq("bucket_id", BUCKET)
     .in("storage_path", unreferenced.length ? unreferenced : ["__none__"]);
   if (knownError) throw new Error("Orphan candidate lookup failed: " + knownError.message);
-  const knownMap = new Map((known || []).map((row) => [row.storage_path, row]));
+  const knownRows = (known || []) as Array<{ storage_path: string; first_seen_at: string; status: string }>;
+  const knownMap = new Map(knownRows.map((row: { storage_path: string; first_seen_at: string; status: string }) => [row.storage_path, row]));
 
   const newCandidates = unreferenced.filter((path) => !knownMap.has(path)).map((storage_path) => ({
     bucket_id: BUCKET, storage_path, first_seen_at: nowIso, last_seen_at: nowIso,
@@ -135,13 +137,13 @@ async function cleanupMedia(client: any) {
     if (error) throw new Error("Could not refresh orphan candidates: " + error.message);
   }
 
-  const eligible = (known || []).filter((row) =>
+  const eligible = knownRows.filter((row: { storage_path: string; first_seen_at: string; status: string }) =>
     row.status === "pending" && new Date(row.first_seen_at).getTime() <= now.getTime() - GRACE_HOURS * 3600000 &&
     objectSet.has(row.storage_path) && !referenced.has(row.storage_path)
   );
   for (let i = 0; i < eligible.length; i += 100) {
     const batch = eligible.slice(i, i + 100);
-    const { error: removeError } = await client.storage.from(BUCKET).remove(batch.map((row) => row.storage_path));
+    const { error: removeError } = await client.storage.from(BUCKET).remove(batch.map((row: { storage_path: string }) => row.storage_path));
     if (removeError) {
       await client.from("community_media_orphan_candidates")
         .update({ status: "failed", last_error: removeError.message })
