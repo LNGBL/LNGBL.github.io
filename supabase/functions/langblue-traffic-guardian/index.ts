@@ -210,14 +210,15 @@ Deno.serve(async (req) => {
       reasonEn = "Access is temporarily restricted while the guardian investigates a service issue.";
     }
 
-    const lastError = healthy ? null : [
+    const issues = [
       !supabaseHealthy ? "Supabase health check failed" : null,
       !payload.github_pages_ok ? "GitHub Pages health check failed" : null,
       !payload.github_status_ok ? "GitHub status reports an incident" : null,
       metricsResult.error ? "Supabase database metrics query failed" : null,
       dbPressure ? "Supabase database connection pressure is at least 90%" : null,
       media?.missingReferenced ? "Referenced media objects are missing from Storage" : null,
-    ].filter(Boolean).join("; ");
+    ].filter(Boolean);
+    const lastError = issues.length ? issues.join("; ") : null;
 
     const { error: stateError } = await client.from("platform_maintenance_state").update({
       mode, ends_at: endsAt, reason_fa: reasonFa, reason_en: reasonEn,
