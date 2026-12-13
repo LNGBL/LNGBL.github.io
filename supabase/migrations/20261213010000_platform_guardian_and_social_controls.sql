@@ -143,3 +143,29 @@ as $$
 $$;
 revoke all on function public.platform_guardian_db_metrics() from public, anon, authenticated;
 grant execute on function public.platform_guardian_db_metrics() to service_role;
+
+-- Quote reposts may only reference a currently published post visible to the author.
+create or replace function public.community_assert_quote_target_visible()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $quote_guard$
+begin
+  if new.repost_of_id is not null and not exists (
+    select 1 from public.community_posts p
+    where p.id = new.repost_of_id
+      and p.status = 'published'
+      and (not p.is_adult_content or (select public.community_can_view_adult_content()))
+  ) then
+    raise exception 'The original post is not available for quoting.'
+      using errcode = '23503';
+  end if;
+  return new;
+end;
+$quote_guard$;
+revoke all on function public.community_assert_quote_target_visible() from public, anon, authenticated;
+drop trigger if exists community_posts_quote_target_guard on public.community_posts;
+create trigger community_posts_quote_target_guard
+before insert on public.community_posts
+for each row execute function public.community_assert_quote_target_visible();
