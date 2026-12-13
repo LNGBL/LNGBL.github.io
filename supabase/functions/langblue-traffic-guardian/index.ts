@@ -17,14 +17,18 @@ function safeEqual(a: string, b: string): boolean {
 }
 
 async function checkSupabase(url: string, key: string): Promise<boolean> {
-  try {
-    const res = await fetch(url + "/rest/v1/", {
-      method: "GET",
-      headers: { apikey: key, Authorization: "Bearer " + key },
-      signal: AbortSignal.timeout(8000),
-    });
-    return res.ok;
-  } catch { return false; }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url + "/rest/v1/", {
+        method: "GET",
+        headers: { apikey: key, Authorization: "Bearer " + key },
+        signal: AbortSignal.timeout(8000),
+      });
+      if (res.ok) return true;
+    } catch { /* Retry one transient failure. */ }
+    if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 1200));
+  }
+  return false;
 }
 
 async function listBucketObjects(client: ReturnType<typeof createClient>, prefix = ""): Promise<string[]> {
@@ -177,12 +181,18 @@ Deno.serve(async (req) => {
       if (error) throw new Error("Could not enable maintenance mode: " + error.message);
     }
 
-    const [supabaseHealthy, media] = await Promise.all([
+    const [supabaseHealthy, metricsResult, media] = await Promise.all([
       checkSupabase(url, serviceKey),
+      client.rpc("platform_guardian_db_metrics"),
       phase === "start" ? cleanupMedia(client) : Promise.resolve(null),
     ]);
+    const dbMetrics = metricsResult.data || null;
+    const activeConnections = Number(dbMetrics?.active_connections);
+    const maxConnections = Number(dbMetrics?.max_connections);
+    const dbPressure = !metricsResult.error && Number.isFinite(activeConnections) &&
+      Number.isFinite(maxConnections) && maxConnections > 0 && activeConnections >= maxConnections * 0.9;
     const githubHealthy = payload.github_pages_ok === true && payload.github_status_ok === true;
-    const healthy = supabaseHealthy && githubHealthy;
+    const healthy = supabaseHealthy && githubHealthy && !metricsResult.error && !dbPressure;
 
     let mode = "open";
     let endsAt: string | null = null;
@@ -204,6 +214,8 @@ Deno.serve(async (req) => {
       !supabaseHealthy ? "Supabase health check failed" : null,
       !payload.github_pages_ok ? "GitHub Pages health check failed" : null,
       !payload.github_status_ok ? "GitHub status reports an incident" : null,
+      metricsResult.error ? "Supabase database metrics query failed" : null,
+      dbPressure ? "Supabase database connection pressure is at least 90%" : null,
       media?.missingReferenced ? "Referenced media objects are missing from Storage" : null,
     ].filter(Boolean).join("; ");
 
@@ -214,7 +226,7 @@ Deno.serve(async (req) => {
     if (stateError) throw new Error("Could not update maintenance state: " + stateError.message);
 
     const summary = { phase, supabaseHealthy, githubPagesHealthy: payload.github_pages_ok === true,
-      githubStatusHealthy: payload.github_status_ok === true, media };
+      githubStatusHealthy: payload.github_status_ok === true, dbMetrics, dbPressure, media };
     const { error: logError } = await client.from("platform_guardian_runs").insert({
       phase, status: healthy ? (lastError ? "degraded" : (phase === "start" ? "maintenance" : "healthy")) : "degraded",
       started_at: startedIso, completed_at: new Date().toISOString(), summary, error: lastError,
