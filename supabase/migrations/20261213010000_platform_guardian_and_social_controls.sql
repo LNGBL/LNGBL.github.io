@@ -45,12 +45,32 @@ create table if not exists public.platform_guardian_runs (
 alter table public.platform_guardian_runs enable row level security;
 revoke all on public.platform_guardian_runs from anon, authenticated;
 
--- Authors may remove their own posts after publication. Cascading metadata removal
--- leaves Storage objects for the guardian's 24-hour orphan-verification window.
+-- Authors can remove their own published posts without breaking quote references.
+-- The removed row remains as a tombstone; its media metadata is detached for later
+-- 24-hour orphan verification and safe Storage cleanup.
+alter table public.community_posts add column if not exists deleted_at timestamptz;
 drop policy if exists "authors delete own posts" on public.community_posts;
-create policy "authors delete own posts"
-  on public.community_posts for delete to authenticated
-  using (author_id = (select auth.uid()));
+drop policy if exists "authors remove own posts" on public.community_posts;
+create policy "authors remove own posts"
+  on public.community_posts for update to authenticated
+  using (author_id = (select auth.uid()))
+  with check (author_id = (select auth.uid()) and status = 'removed');
+
+create or replace function public.community_detach_media_after_post_removal()
+returns trigger language plpgsql security definer set search_path = ''
+as $
+begin
+  if old.status <> 'removed' and new.status = 'removed' then
+    new.deleted_at := coalesce(new.deleted_at, now());
+    delete from public.community_post_media where post_id = new.id;
+  end if;
+  return new;
+end;
+$;
+drop trigger if exists community_posts_detach_media_after_removal on public.community_posts;
+create trigger community_posts_detach_media_after_removal
+before update of status on public.community_posts
+for each row execute function public.community_detach_media_after_post_removal();
 
 -- Enforce read-only maintenance mode at the database boundary, not only in the UI.
 create or replace function public.platform_assert_writes_allowed()
