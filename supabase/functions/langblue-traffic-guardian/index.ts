@@ -216,7 +216,7 @@ Deno.serve(async (req) => {
     const summary = { phase, supabaseHealthy, githubPagesHealthy: payload.github_pages_ok === true,
       githubStatusHealthy: payload.github_status_ok === true, media };
     const { error: logError } = await client.from("platform_guardian_runs").insert({
-      phase, status: healthy ? (phase === "start" ? "maintenance" : "healthy") : "degraded",
+      phase, status: healthy ? (lastError ? "degraded" : (phase === "start" ? "maintenance" : "healthy")) : "degraded",
       started_at: startedIso, completed_at: new Date().toISOString(), summary, error: lastError,
     });
     if (logError) throw new Error("Guardian ran but audit logging failed: " + logError.message);
