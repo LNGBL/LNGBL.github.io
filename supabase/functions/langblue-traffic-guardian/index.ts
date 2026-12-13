@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.120.0";
 
 const BUCKET = "community-media";
 const GRACE_HOURS = 24;
-const MAX_OBJECTS_PER_RUN = 500;
+const MAX_OBJECTS_PER_RUN = 1000;
 const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
 
 function response(body: unknown, status = 200) {
@@ -90,7 +90,8 @@ async function cleanupMedia(client: ReturnType<typeof createClient>) {
 
   const objects = await listBucketObjects(client);
   const objectSet = new Set(objects);
-  const missingPaths = [...referenced].filter((path) => !objectSet.has(path));
+  const scanComplete = objects.length < MAX_OBJECTS_PER_RUN;
+  const missingPaths = scanComplete ? [...referenced].filter((path) => !objectSet.has(path)) : [];
   missingReferenced = missingPaths.length;
 
   const unreferenced = objects.filter((path) => !referenced.has(path));
@@ -140,7 +141,7 @@ async function cleanupMedia(client: ReturnType<typeof createClient>) {
     orphanDeleted += batch.length;
   }
 
-  return { expiredDeleted, orphanMarked, orphanDeleted, missingReferenced, scannedObjects: objects.length };
+  return { expiredDeleted, orphanMarked, orphanDeleted, missingReferenced, scannedObjects: objects.length, scanComplete };
 }
 
 Deno.serve(async (req) => {
@@ -181,7 +182,7 @@ Deno.serve(async (req) => {
       phase === "start" ? cleanupMedia(client) : Promise.resolve(null),
     ]);
     const githubHealthy = payload.github_pages_ok === true && payload.github_status_ok === true;
-    const healthy = supabaseHealthy && githubHealthy && !media?.missingReferenced;
+    const healthy = supabaseHealthy && githubHealthy;
 
     let mode = "open";
     let endsAt: string | null = null;
