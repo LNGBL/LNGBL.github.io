@@ -1,0 +1,103 @@
+-- LangBlue platform guardian, maintenance state and author-owned post deletion.
+create table if not exists public.platform_maintenance_state (
+  singleton boolean primary key default true check (singleton),
+  mode text not null default 'open' check (mode in ('open','scheduled','emergency')),
+  starts_at timestamptz,
+  ends_at timestamptz,
+  reason_fa text not null default 'لانگ‌بلو برای بررسی سلامت و نگهداری کوتاه‌مدت در دسترس نیست.',
+  reason_en text not null default 'LangBlue is temporarily unavailable for scheduled maintenance and health checks.',
+  last_check_at timestamptz,
+  last_error text,
+  updated_at timestamptz not null default now()
+);
+insert into public.platform_maintenance_state(singleton,mode)
+values (true,'open') on conflict (singleton) do nothing;
+alter table public.platform_maintenance_state enable row level security;
+revoke all on public.platform_maintenance_state from anon, authenticated;
+grant select on public.platform_maintenance_state to anon, authenticated;
+drop policy if exists "public can read maintenance state" on public.platform_maintenance_state;
+create policy "public can read maintenance state"
+  on public.platform_maintenance_state for select to anon, authenticated using (true);
+
+create table if not exists public.community_media_orphan_candidates (
+  bucket_id text not null,
+  storage_path text not null,
+  first_seen_at timestamptz not null default now(),
+  last_seen_at timestamptz not null default now(),
+  eligible_after timestamptz not null default (now() + interval '24 hours'),
+  status text not null default 'pending' check (status in ('pending','deleted','missing','failed')),
+  deleted_at timestamptz,
+  last_error text,
+  primary key(bucket_id,storage_path)
+);
+alter table public.community_media_orphan_candidates enable row level security;
+revoke all on public.community_media_orphan_candidates from anon, authenticated;
+
+create table if not exists public.platform_guardian_runs (
+  id bigint generated always as identity primary key,
+  phase text not null,
+  status text not null check (status in ('healthy','degraded','maintenance','failed')),
+  started_at timestamptz not null default now(),
+  completed_at timestamptz,
+  summary jsonb not null default '{}'::jsonb,
+  error text
+);
+alter table public.platform_guardian_runs enable row level security;
+revoke all on public.platform_guardian_runs from anon, authenticated;
+
+-- Authors may remove their own posts after publication. Cascading metadata removal
+-- leaves Storage objects for the guardian's 24-hour orphan-verification window.
+drop policy if exists "authors delete own posts" on public.community_posts;
+create policy "authors delete own posts"
+  on public.community_posts for delete to authenticated
+  using (author_id = (select auth.uid()));
+
+-- Enforce read-only maintenance mode at the database boundary, not only in the UI.
+create or replace function public.platform_assert_writes_allowed()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  state_mode text;
+  state_ends_at timestamptz;
+begin
+  select mode, ends_at into state_mode, state_ends_at
+  from public.platform_maintenance_state
+  where singleton = true;
+
+  if state_mode in ('scheduled','emergency')
+     and (state_ends_at is null or state_ends_at > now()) then
+    raise exception 'LangBlue is in maintenance mode. Please try again after the displayed countdown.'
+      using errcode = 'P0001';
+  end if;
+  return coalesce(new, old);
+end;
+$$;
+revoke all on function public.platform_assert_writes_allowed() from public, anon, authenticated;
+
+do $$
+declare
+  target_table text;
+begin
+  foreach target_table in array array[
+    'community_posts',
+    'community_post_comments',
+    'community_post_reposts',
+    'community_post_likes',
+    'community_post_bookmarks',
+    'community_post_reactions',
+    'community_post_media',
+    'community_profile_media'
+  ] loop
+    if to_regclass('public.' || target_table) is not null then
+      execute format('drop trigger if exists platform_maintenance_guard on public.%I', target_table);
+      execute format(
+        'create trigger platform_maintenance_guard before insert or update or delete on public.%I for each row execute function public.platform_assert_writes_allowed()',
+        target_table
+      );
+    end if;
+  end loop;
+end;
+$$;
