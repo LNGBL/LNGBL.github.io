@@ -41,7 +41,7 @@ async function checkSupabase(url: string, key: string): Promise<boolean> {
   return false;
 }
 
-async function listBucketObjects(client: ReturnType<typeof createClient>, prefix = ""): Promise<string[]> {
+async function listBucketObjects(client: any, prefix = ""): Promise<string[]> {
   const found: string[] = [];
   for (let offset = 0; offset < 10000 && found.length < MAX_OBJECTS_PER_RUN; offset += 100) {
     const { data, error } = await client.storage.from(BUCKET).list(prefix, {
@@ -63,7 +63,7 @@ async function listBucketObjects(client: ReturnType<typeof createClient>, prefix
   return found.slice(0, MAX_OBJECTS_PER_RUN);
 }
 
-async function cleanupMedia(client: ReturnType<typeof createClient>) {
+async function cleanupMedia(client: any) {
   const now = new Date();
   const nowIso = now.toISOString();
   let expiredDeleted = 0;
@@ -174,7 +174,7 @@ Deno.serve(async (req) => {
     return response({ error: "Invalid guardian phase" }, 400);
   }
 
-  const client = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const client: any = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const startedAt = new Date();
   const startedIso = startedAt.toISOString();
 
