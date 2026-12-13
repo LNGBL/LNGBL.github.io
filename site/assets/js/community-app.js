@@ -1105,7 +1105,7 @@ $('redeemCommunityCode').addEventListener('click',async()=>{
 });
 $('postPollToggle').disabled=true;
 $('postPollToggle').closest('label')?.setAttribute('hidden','');
-$('cancelComment').addEventListener('click',()=>{$('commentDialog').close();activeCommentPost=null;});
+$('cancelComment').addEventListener('click',()=>{$('commentDialog').close();$('replyResearchAttestation').checked=false;activeCommentPost=null;});
 async function loadCommentThread(postId) {
   const box=$('commentThread');if(!box)return;
   box.replaceChildren();
@@ -1142,7 +1142,7 @@ $('commentForm').addEventListener('submit',async event=>{
   notify('Reply published.');
   await loadCommentThread(activeCommentPost);
 });
-$('cancelQuote').addEventListener('click',()=>{$('quoteDialog').close();activeQuotePost=null;});
+$('cancelQuote').addEventListener('click',()=>{$('quoteDialog').close();$('quoteResearchAttestation').checked=false;activeQuotePost=null;});
 $('quoteForm').addEventListener('submit',async event=>{
   event.preventDefault();
   if(!currentUser||!activeQuotePost)return;
