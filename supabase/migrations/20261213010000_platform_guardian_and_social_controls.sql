@@ -92,7 +92,8 @@ begin
     raise exception 'LangBlue is in maintenance mode. Please try again after the displayed countdown.'
       using errcode = 'P0001';
   end if;
-  return coalesce(new, old);
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
 end;
 $$;
 revoke all on function public.platform_assert_writes_allowed() from public, anon, authenticated;
