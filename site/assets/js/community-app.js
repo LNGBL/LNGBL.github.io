@@ -1105,7 +1105,7 @@ $('redeemCommunityCode').addEventListener('click',async()=>{
 });
 $('postPollToggle').disabled=true;
 $('postPollToggle').closest('label')?.setAttribute('hidden','');
-$('cancelComment').addEventListener('click',()=>{$('commentDialog').close();activeCommentPost=null;});
+$('cancelComment').addEventListener('click',()=>{$('commentDialog').close();$('replyResearchAttestation').checked=false;activeCommentPost=null;});
 async function loadCommentThread(postId) {
   const box=$('commentThread');if(!box)return;
   box.replaceChildren();
@@ -1130,6 +1130,7 @@ $('commentForm').addEventListener('submit',async event=>{
   if(!currentUser||!activeCommentPost)return;
   const body=$('commentBody').value.trim();
   if(!body)return;
+  if(!$('replyResearchAttestation').checked){notify('Please confirm that your reply follows the independent research community rules.');return;}
   const submit=$('commentForm').querySelector('button[type="submit"]');submit.disabled=true;
   const {error}=await supabase.from('community_post_comments').insert({
     post_id:activeCommentPost,author_id:currentUser.id,body
@@ -1137,22 +1138,27 @@ $('commentForm').addEventListener('submit',async event=>{
   submit.disabled=false;
   if(error){showError(error);return;}
   $('commentBody').value='';
+  $('replyResearchAttestation').checked=false;
   notify('Reply published.');
   await loadCommentThread(activeCommentPost);
 });
-$('cancelQuote').addEventListener('click',()=>{$('quoteDialog').close();activeQuotePost=null;});
+$('cancelQuote').addEventListener('click',()=>{$('quoteDialog').close();$('quoteResearchAttestation').checked=false;activeQuotePost=null;});
 $('quoteForm').addEventListener('submit',async event=>{
   event.preventDefault();
   if(!currentUser||!activeQuotePost)return;
   const body=$('quoteBody').value.trim();
   if(!body){notify('Add your own text before quoting this post.');return;}
+  if(!$('quoteResearchAttestation').checked){notify('Confirm that your quote text follows the research-only rules.');return;}
+  const wordCount=body.split(/\s+/).filter(Boolean).length;
+  const wordLimit=currentCommunityPaid?5000:1200;
+  if(wordCount>wordLimit){notify('Your current plan allows up to '+wordLimit+' words per quote.');return;}
   const original=await supabase.from('community_posts').select('language').eq('id',activeQuotePost).maybeSingle();
   if(original.error||!original.data){showError(original.error||new Error('Original post is unavailable.'));return;}
   const {error}=await supabase.from('community_posts').insert({
     author_id:currentUser.id,body,language:original.data.language,status:'published',repost_of_id:activeQuotePost
   });
   if(error){showError(error);return;}
-  $('quoteDialog').close();$('quoteBody').value='';activeQuotePost=null;
+  $('quoteDialog').close();$('quoteBody').value='';$('quoteResearchAttestation').checked=false;activeQuotePost=null;
   notify('Quote repost published.');
   await loadFeed();
 });
