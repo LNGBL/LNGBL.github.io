@@ -25,6 +25,8 @@ let currentFollowIds = new Set();
 let activePublicProfile = null;
 let activeNetwork = 'following';
 let activeCommentPost = null;
+let activeQuotePost = null;
+let maintenanceEndsAt = null;
 let activeProfileTimeline = 'posts';
 let currentCommunityPaid = false;
 let communityCooldownUntil = null;
@@ -50,6 +52,43 @@ function showError(error) {
   console.error(error);
   notify(error?.message || 'Something went wrong. Please try again.');
 }
+function updateMaintenanceCountdown() {
+  const node = $('maintenanceCountdown');
+  if (!node || $('maintenanceOverlay')?.hidden) return;
+  const remaining = maintenanceEndsAt ? new Date(maintenanceEndsAt).getTime() - Date.now() : 0;
+  if (!maintenanceEndsAt || remaining <= 0) {
+    node.textContent = 'Checking service health…';
+    return;
+  }
+  const seconds = Math.ceil(remaining / 1000);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = seconds % 60;
+  node.textContent = hours
+    ? hours + ':' + String(minutes).padStart(2,'0') + ':' + String(rest).padStart(2,'0')
+    : String(minutes).padStart(2,'0') + ':' + String(rest).padStart(2,'0');
+}
+async function refreshMaintenanceState() {
+  const overlay = $('maintenanceOverlay');
+  if (!overlay) return;
+  const { data, error } = await supabase.from('platform_maintenance_state')
+    .select('mode,ends_at,reason_fa,reason_en').eq('singleton', true).maybeSingle();
+  if (error) { console.warn('Maintenance state unavailable:', error.message); return; }
+  const active = Boolean(data && data.mode !== 'open');
+  overlay.hidden = !active;
+  document.body.classList.toggle('maintenance-active', active);
+  if (!active) { maintenanceEndsAt = null; return; }
+  maintenanceEndsAt = data.ends_at || null;
+  const persian = /^fa/i.test(navigator.language || '');
+  $('maintenanceTitle').textContent = data.mode === 'scheduled'
+    ? (persian ? 'نگهداری برنامه‌ریزی‌شده' : 'Scheduled maintenance')
+    : (persian ? 'حفاظت موقت از سرویس' : 'Temporary service protection');
+  $('maintenanceMessage').textContent = persian ? data.reason_fa : data.reason_en;
+  updateMaintenanceCountdown();
+}
+refreshMaintenanceState();
+window.setInterval(refreshMaintenanceState, 30000);
+window.setInterval(updateMaintenanceCountdown, 1000);
 function setComposerAccess() {
   const enabled = Boolean(currentUser && currentProfile);
   postText.disabled = !enabled;
@@ -204,6 +243,12 @@ async function loadFeed() {
   }
   const { data: posts, error } = await query;
   if (error) { showError(error); return; }
+  const quotedIds = [...new Set((posts || []).map(post => post.repost_of_id).filter(Boolean))];
+  const quotedResult = quotedIds.length
+    ? await supabase.from('community_posts').select('id,author_id,body,language').in('id', quotedIds)
+    : { data: [], error: null };
+  if (quotedResult.error) { showError(quotedResult.error); return; }
+  const quotedPostMap = new Map((quotedResult.data || []).map(post => [post.id, post]));
   const authorIds = [...new Set((posts || []).map(post => post.author_id))];
   let profiles = [];
   if (authorIds.length) {
@@ -312,7 +357,30 @@ async function loadFeed() {
     article.append(head);
     if(post.content_warning){const warning=document.createElement('p');warning.className='content-warning';warning.textContent='Content note: '+post.content_warning;article.append(warning);}
     article.append(body);
-    if(post.link_url){const link=document.createElement('a');link.className='embedded-link';link.href=post.link_url;link.target='_blank';link.rel='noopener noreferrer';link.textContent=post.link_url;article.append(link);}
+    if (post.repost_of_id) {
+      const quoted = quotedPostMap.get(post.repost_of_id);
+      const quoteBox = document.createElement('blockquote');
+      quoteBox.className = 'quoted-post';
+      const quoteLabel = document.createElement('strong');
+      quoteLabel.textContent = 'Quoted research post';
+      const quoteText = document.createElement('p');
+      quoteText.textContent = quoted ? quoted.body.slice(0, 700) : 'The original post is no longer available.';
+      quoteBox.append(quoteLabel, quoteText);
+      article.append(quoteBox);
+    }
+    if(post.link_url){
+      const link=document.createElement('a');
+      link.className='embedded-link';
+      try {
+        const safeLink = new URL(post.link_url);
+        if (safeLink.protocol !== 'https:') throw new Error('Invalid link');
+        link.href = safeLink.href;
+        link.target='_blank';
+        link.rel='noopener noreferrer';
+        link.textContent=post.link_url;
+        article.append(link);
+      } catch { /* Ignore malformed stored URLs. */ }
+    }
     if(post.hashtags?.length){const tags=document.createElement('div');tags.className='post-hashtags';for(const value of post.hashtags){const tag=document.createElement('span');tag.textContent='#'+value;tags.append(tag);}article.append(tags);}
     const mediaUrls=postMediaMap.get(post.id)||[];
     if(mediaUrls.length)article.append(renderSlideshow(mediaUrls,'post-slideshow'));
@@ -350,8 +418,17 @@ async function loadFeed() {
       const saved=savedIds.has(post.id);bookmark.classList.toggle('is-active',saved);bookmark.textContent=saved?'▣ Saved':'▢ Save';
       const repost=document.createElement('button');repost.type='button';repost.className='action-button';repost.dataset.action='repost';repost.dataset.postId=post.id;
       const reposted=repostedIds.has(post.id);repost.classList.toggle('is-active',reposted);repost.textContent=(reposted?'↶ Reposted':'↶ Repost')+' · '+Number(social.repost_count||0);
+      const reply=document.createElement('button');reply.type='button';reply.className='action-button';
+      reply.dataset.action='comment';reply.dataset.postId=post.id;reply.textContent='↩ Reply';
+      const quote=document.createElement('button');quote.type='button';quote.className='action-button';
+      quote.dataset.action='quote';quote.dataset.postId=post.id;quote.textContent='↶ Quote';
       const views=document.createElement('span');views.className='post-view-count';views.textContent='◉ '+Number(social.view_count||0)+' views';
-      actions.append(like,repost,bookmark,share,suggest,views);
+      actions.append(like,repost,reply,quote,bookmark,share,suggest,views);
+      if (own) {
+        const remove=document.createElement('button');remove.type='button';remove.className='action-button';
+        remove.dataset.action='delete-post';remove.dataset.postId=post.id;remove.textContent='Delete post';
+        actions.append(remove);
+      }
       const reactions=reactionMap.get(post.id)||[];
       if(reactions.length){const summary=document.createElement('span');summary.className='post-view-count';summary.textContent=reactions.map(r=>({heart:'❤️',laugh:'😂',surprised:'😮',sad:'😢',clap:'👏',sparkle:'✨'}[r.reaction_key])+' '+r.reaction_count).join(' · ');actions.append(summary);}
       if (currentUser && !own) {
@@ -365,6 +442,11 @@ async function loadFeed() {
         actions.append(follow, report, block);
       }
       article.append(actions);
+    }
+    if (own && post.status !== 'published') {
+      const remove=document.createElement('button');remove.type='button';remove.className='action-button';
+      remove.dataset.action='delete-post';remove.dataset.postId=post.id;remove.textContent='Delete post';
+      const ownActions=document.createElement('div');ownActions.className='post-actions';ownActions.append(remove);article.append(ownActions);
     }
     postList.append(article);
   }
@@ -940,7 +1022,31 @@ postList.addEventListener('click', async (event) => {
   if(button.dataset.action==='reaction'){await toggleReaction(button.dataset.postId,button.dataset.reaction);return;}
   if(button.dataset.action==='bookmark'){await toggleBookmark(button.dataset.postId);return;}
   if(button.dataset.action==='repost'){await toggleRepost(button.dataset.postId);return;}
-  if(button.dataset.action==='comment'){notify('Comments are currently disabled in the research-only community.');return;}
+  if(button.dataset.action==='comment'){
+    if(!currentUser){openAuth('signup');return;}
+    activeCommentPost=button.dataset.postId;
+    $('commentBody').value='';
+    $('commentDialog').showModal();
+    await loadCommentThread(activeCommentPost);
+    return;
+  }
+  if(button.dataset.action==='quote'){
+    if(!currentUser){openAuth('signup');return;}
+    activeQuotePost=button.dataset.postId;
+    $('quoteBody').value='';
+    $('quoteDialog').showModal();
+    return;
+  }
+  if(button.dataset.action==='delete-post'){
+    if(!currentUser || !window.confirm('Remove this post from the community?'))return;
+    const {error}=await supabase.from('community_posts')
+      .update({status:'removed',deleted_at:new Date().toISOString()})
+      .eq('id',button.dataset.postId).eq('author_id',currentUser.id);
+    if(error){showError(error);return;}
+    notify('Your post has been removed.');
+    await loadFeed();
+    return;
+  }
   if(button.dataset.action==='poll-vote'){await castPollVote(button.dataset.pollId,button.dataset.optionId);return;}
   if (button.dataset.action === 'suggest') { await suggestPostForExplore(button.dataset.postId); return; }
   if (button.dataset.action === 'share') { await sharePost(button.dataset.postId); return; }
@@ -1000,7 +1106,56 @@ $('redeemCommunityCode').addEventListener('click',async()=>{
 $('postPollToggle').disabled=true;
 $('postPollToggle').closest('label')?.setAttribute('hidden','');
 $('cancelComment').addEventListener('click',()=>{$('commentDialog').close();activeCommentPost=null;});
-$('commentForm').addEventListener('submit',event=>{event.preventDefault();notify('Comments are currently disabled in the research-only community.');});
+async function loadCommentThread(postId) {
+  const box=$('commentThread');if(!box)return;
+  box.replaceChildren();
+  const {data,error}=await supabase.from('community_post_comments')
+    .select('author_id,body,created_at').eq('post_id',postId).order('created_at',{ascending:true}).limit(30);
+  if(error){showError(error);return;}
+  const ids=[...new Set((data||[]).map(row=>row.author_id))];
+  const profiles=ids.length?await supabase.from('community_profiles').select('id,username,display_name').in('id',ids):{data:[],error:null};
+  if(profiles.error){showError(profiles.error);return;}
+  const names=new Map((profiles.data||[]).map(row=>[row.id,row.display_name||row.username||'Member']));
+  if(!data?.length){box.textContent='No replies yet. Start the discussion.';return;}
+  for(const row of data){
+    const item=document.createElement('div');item.className='comment-thread-item';
+    const author=document.createElement('strong');author.textContent=names.get(row.author_id)||'Member';
+    const body=document.createElement('p');body.textContent=row.body;
+    const time=document.createElement('time');time.textContent=new Date(row.created_at).toLocaleString();
+    item.append(author,body,time);box.append(item);
+  }
+}
+$('commentForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!currentUser||!activeCommentPost)return;
+  const body=$('commentBody').value.trim();
+  if(!body)return;
+  const submit=$('commentForm').querySelector('button[type="submit"]');submit.disabled=true;
+  const {error}=await supabase.from('community_post_comments').insert({
+    post_id:activeCommentPost,author_id:currentUser.id,body
+  });
+  submit.disabled=false;
+  if(error){showError(error);return;}
+  $('commentBody').value='';
+  notify('Reply published.');
+  await loadCommentThread(activeCommentPost);
+});
+$('cancelQuote').addEventListener('click',()=>{$('quoteDialog').close();activeQuotePost=null;});
+$('quoteForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(!currentUser||!activeQuotePost)return;
+  const body=$('quoteBody').value.trim();
+  if(!body){notify('Add your own text before quoting this post.');return;}
+  const original=await supabase.from('community_posts').select('language').eq('id',activeQuotePost).maybeSingle();
+  if(original.error||!original.data){showError(original.error||new Error('Original post is unavailable.'));return;}
+  const {error}=await supabase.from('community_posts').insert({
+    author_id:currentUser.id,body,language:original.data.language,status:'published',repost_of_id:activeQuotePost
+  });
+  if(error){showError(error);return;}
+  $('quoteDialog').close();$('quoteBody').value='';activeQuotePost=null;
+  notify('Quote repost published.');
+  await loadFeed();
+});
 document.querySelectorAll('[data-profile-timeline]').forEach(tab=>tab.addEventListener('click',async()=>{
  activeProfileTimeline=tab.dataset.profileTimeline;document.querySelectorAll('[data-profile-timeline]').forEach(t=>t.classList.toggle('active',t===tab));
  if(activePublicProfile)await loadProfileTimeline(activePublicProfile.id,activeProfileTimeline);
