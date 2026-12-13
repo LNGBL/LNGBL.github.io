@@ -36,7 +36,9 @@ test('research-only agreement prohibits political activity and limits publicatio
   assert.match(app,/POLICY_VERSION = '2026-12-11-r3'/);
   assert.match(app,/status:'published'/);
   assert.match(app,/Your post is now published/);
-  assert.doesNotMatch(app,/community_post_comments'\)\.insert/);
+  assert.match(app,/community_post_comments'\)\.insert/);
+  assert.match(app,/repost_of_id:activeQuotePost/);
+  assert.match(app,/status:'removed'/);
   assert.match(app,/postPollToggle'\)\.disabled=true/);
 });
 

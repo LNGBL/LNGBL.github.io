@@ -12,7 +12,7 @@
   <meta name="keywords" content="LangBlue, English community, Persian community, thoughtful conversations, writing community, language exchange, cultural discussion, moderated community">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"Organization","name":"LangBlue","url":"https://lngbl.github.io/","description":"A moderated English and Persian community for thoughtful conversations about language, culture, learning and everyday life."}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"LangBlue","url":"https://lngbl.github.io/","inLanguage":["en","fa"],"description":"A thoughtful, moderated English and Persian conversation community."}</script>
-  <link rel="stylesheet" href="assets/css/community.css">
+  <link rel="stylesheet" href="assets/css/community.css?v=20261213-guardian">
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 </head>
@@ -23,6 +23,15 @@
     <button class="avatar-button" id="accountButton" type="button" aria-label="Account">Sign in</button>
   </header>
 
+  <div id="maintenanceOverlay" class="maintenance-overlay" role="status" aria-live="polite" hidden>
+    <section class="maintenance-card">
+      <p class="eyebrow">LANGBLUE SERVICE STATUS</p>
+      <h1 id="maintenanceTitle">Scheduled maintenance</h1>
+      <p id="maintenanceMessage">LangBlue is temporarily unavailable.</p>
+      <div class="maintenance-countdown"><span>Expected return</span><strong id="maintenanceCountdown">Checking service health…</strong></div>
+      <small>Posts and account data remain protected during this window.</small>
+    </section>
+  </div>
   <main class="layout">
     <aside class="left-rail" aria-label="Main navigation">
       <div class="rail-group"><p class="rail-heading">YOUR COMMUNITY</p>
@@ -115,7 +124,7 @@
       </form>
       <div class="sign-in-prompt" id="signInPrompt">Sign in or create an account to publish academic and research work. Authors are responsible for their own publications.</div>
 
-      <div class="notice"><strong>Independent research community</strong><span>Only Persian- and English-language academic, educational and research content is accepted. Political activity is prohibited. Posts are published without prior review; each author is responsible for their own content. Reported content may be reviewed after publication. Comments and polls are currently disabled.</span></div>
+      <div class="notice"><strong>Independent research community</strong><span>Only Persian- and English-language academic, educational and research content is accepted. Political activity is prohibited. Posts are published under the author's responsibility. Replies and quote reposts are enabled; polls remain disabled.</span></div>
 
       <div id="postList" class="post-list" aria-live="polite"><p class="empty-state">Loading community posts…</p></div>
       <section class="network-panel side-card" id="networkPanel">
@@ -206,10 +215,11 @@
     <form method="dialog" id="reportForm"><p class="eyebrow">REPORT CONTENT</p><h2>Send a private report</h2><p>Reports go to the moderation queue. A report alone never automatically punishes the author.</p><label for="reportReason">Reason</label><select id="reportReason"><option value="threats">Threats or calls for violence</option><option value="harassment">Harassment or bullying</option><option value="spam">Spam, phishing or fraud</option><option value="impersonation">Impersonation</option><option value="privacy">Private information or images</option><option value="illegal">Illegal or exploitative content</option><option value="other">Something else</option></select><label for="reportDetails">Details (optional)</label><textarea id="reportDetails" maxlength="500" rows="3" placeholder="Add context for moderators"></textarea><div class="modal-actions"><button class="secondary-button" value="cancel">Cancel</button><button class="primary-button" id="sendReport" value="report">Submit report</button></div></form>
   </dialog>
 
-  <div id="newPostsBubble" class="new-posts-bubble" hidden><button type="button" id="showNewPosts">New posts are available · View latest</button></div><div class="toast" id="toast" role="status" aria-live="polite"></div><div class="comfort-shield-note" id="comfortShieldNote" hidden>Eye comfort mode is active for the evening.</div><dialog id="commentDialog" class="modal compact"><form id="commentForm"><p class="eyebrow">COMMUNITY COMMENT</p><h2>Write a comment</h2><label for="commentBody">Comment</label><textarea id="commentBody" rows="4" maxlength="2000" required></textarea><div class="modal-actions"><button type="button" class="secondary-button" id="cancelComment">Cancel</button><button type="submit" class="primary-button">Publish comment</button></div></form></dialog>
+  <div id="newPostsBubble" class="new-posts-bubble" hidden><button type="button" id="showNewPosts">New posts are available · View latest</button></div><div class="toast" id="toast" role="status" aria-live="polite"></div><div class="comfort-shield-note" id="comfortShieldNote" hidden>Eye comfort mode is active for the evening.</div><dialog id="commentDialog" class="modal compact"><form id="commentForm"><p class="eyebrow">COMMUNITY REPLY</p><h2>Reply to this research post</h2><div id="commentThread" class="comment-thread"></div><label for="commentBody">Your reply</label><textarea id="commentBody" rows="4" maxlength="2000" required></textarea><div class="modal-actions"><button type="button" class="secondary-button" id="cancelComment">Cancel</button><button type="submit" class="primary-button">Publish reply</button></div></form></dialog>
+  <dialog id="quoteDialog" class="modal compact"><form id="quoteForm"><p class="eyebrow">QUOTE REPOST</p><h2>Add your perspective</h2><p>Your text will appear above the original research post in your feed.</p><label for="quoteBody">Your text</label><textarea id="quoteBody" rows="5" maxlength="30000" required></textarea><div class="modal-actions"><button type="button" class="secondary-button" id="cancelQuote">Cancel</button><button type="submit" class="primary-button">Publish quote</button></div></form></dialog>
   <footer class="site-footer"><span>© 2026 LangBlue</span><span>Thoughtful conversation. Respectful community.</span><a href="https://t.me/LangBlue" rel="noopener noreferrer">Community contact</a></footer>
-  <script type="module" src="assets/js/community-app.js"></script>
-  <script type="module" src="assets/js/discover-search.js"></script>
+  <script type="module" src="assets/js/community-app.js?v=20261213-guardian"></script>
+  <script type="module" src="assets/js/discover-search.js?v=20261213-links"></script>
   <script type="module" src="assets/js/writing-tools.js"></script>
   <script>if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));</script>
 </body>

@@ -1,0 +1,112 @@
+name: LangBlue traffic and maintenance guardian
+
+on:
+  schedule:
+    # 23:59, 00:14 and 01:14 Asia/Tehran (UTC+03:30; Iran has no seasonal clock change).
+    - cron: "29 20 * * *"
+    - cron: "44 20 * * *"
+    - cron: "44 21 * * *"
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: Guardian phase
+        required: true
+        type: choice
+        options:
+          - start
+          - finish
+          - emergency_recheck
+
+permissions:
+  contents: read
+  actions: write
+  id-token: write
+
+concurrency:
+  group: langblue-traffic-guardian
+  cancel-in-progress: false
+
+jobs:
+  inspect-and-protect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Determine maintenance phase
+        id: phase
+        env:
+          SCHEDULE: ${{ github.event.schedule }}
+          MANUAL_PHASE: ${{ inputs.phase }}
+        run: |
+          if [ -n "$MANUAL_PHASE" ]; then
+            PHASE="$MANUAL_PHASE"
+          elif [ "$SCHEDULE" = "29 20 * * *" ]; then
+            PHASE="start"
+          elif [ "$SCHEDULE" = "44 20 * * *" ]; then
+            PHASE="finish"
+          else
+            PHASE="emergency_recheck"
+          fi
+          echo "phase=$PHASE" >> "$GITHUB_OUTPUT"
+
+      - name: Check GitHub Pages and GitHub status
+        id: health
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          PAGES_OK=true
+          STATUS_OK=true
+          if ! curl --fail --silent --show-error --max-time 15 https://lngbl.github.io/ -o /dev/null; then
+            PAGES_OK=false
+            echo "::warning::GitHub Pages health check failed."
+          fi
+
+          STATUS_JSON="$(curl --fail --silent --show-error --max-time 15 https://www.githubstatus.com/api/v2/status.json || true)"
+          INDICATOR="$(printf '%s' "$STATUS_JSON" | jq -r '.status.indicator // "unknown"')"
+          if [ "$INDICATOR" != "none" ]; then
+            STATUS_OK=false
+            echo "::warning::GitHub status indicator is $INDICATOR."
+          fi
+
+          # Safe automatic repair: retry only the latest failed Pages workflow.
+          if [ "$PAGES_OK" = false ]; then
+            RUNS="$(curl --fail --silent --show-error               -H "Accept: application/vnd.github+json"               -H "Authorization: Bearer $GH_TOKEN"               "https://api.github.com/repos/LNGBL/LNGBL.github.io/actions/workflows/pages.yml/runs?per_page=1" || true)"
+            RUN_ID="$(printf '%s' "$RUNS" | jq -r '.workflow_runs[0].id // empty')"
+            CONCLUSION="$(printf '%s' "$RUNS" | jq -r '.workflow_runs[0].conclusion // empty')"
+            if [ -n "$RUN_ID" ] && [ "$CONCLUSION" = "failure" ]; then
+              curl --fail --silent --show-error --request POST                 -H "Accept: application/vnd.github+json"                 -H "Authorization: Bearer $GH_TOKEN"                 "https://api.github.com/repos/LNGBL/LNGBL.github.io/actions/runs/$RUN_ID/rerun-failed-jobs"
+              sleep 8
+              if curl --fail --silent --show-error --max-time 15 https://lngbl.github.io/ -o /dev/null; then
+                PAGES_OK=true
+              fi
+            fi
+          fi
+
+          echo "pages_ok=$PAGES_OK" >> "$GITHUB_OUTPUT"
+          echo "status_ok=$STATUS_OK" >> "$GITHUB_OUTPUT"
+
+      - name: Request short-lived GitHub OIDC token
+        id: guardian-auth
+        run: |
+          OIDC_URL="${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=langblue-guardian"
+          OIDC_TOKEN="$(curl --fail --silent --show-error \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$OIDC_URL" | jq -r '.value')"
+          if [ -z "$OIDC_TOKEN" ] || [ "$OIDC_TOKEN" = "null" ]; then
+            echo "::error::Could not obtain the GitHub OIDC token."
+            exit 1
+          fi
+          echo "::add-mask::$OIDC_TOKEN"
+          echo "token=$OIDC_TOKEN" >> "$GITHUB_OUTPUT"
+
+      - name: Run the Supabase guardian
+        env:
+          SUPABASE_URL: https://ocxeyponzzcvlrvwndji.supabase.co
+          GUARDIAN_TOKEN: ${{ steps.guardian-auth.outputs.token }}
+          PHASE: ${{ steps.phase.outputs.phase }}
+          PAGES_OK: ${{ steps.health.outputs.pages_ok }}
+          STATUS_OK: ${{ steps.health.outputs.status_ok }}
+        run: |
+          curl --fail-with-body --silent --show-error --connect-timeout 10 --max-time 90 --retry 2 --retry-all-errors --retry-delay 5 \
+            --request POST "$SUPABASE_URL/functions/v1/langblue-traffic-guardian" \
+            --header "Authorization: Bearer $GUARDIAN_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data "{\"phase\":\"$PHASE\",\"github_pages_ok\":$PAGES_OK,\"github_status_ok\":$STATUS_OK}"

@@ -1,8 +1,6 @@
 name: Clean expired LangBlue community media
 
 on:
-  schedule:
-    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
