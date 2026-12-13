@@ -81,14 +81,12 @@ set search_path = ''
 as $$
 declare
   state_mode text;
-  state_ends_at timestamptz;
 begin
-  select mode, ends_at into state_mode, state_ends_at
+  select mode into state_mode
   from public.platform_maintenance_state
   where singleton = true;
 
-  if state_mode in ('scheduled','emergency')
-     and (state_ends_at is null or state_ends_at > now()) then
+  if state_mode in ('scheduled','emergency') then
     raise exception 'LangBlue is in maintenance mode. Please try again after the displayed countdown.'
       using errcode = 'P0001';
   end if;
@@ -122,3 +120,26 @@ begin
   end loop;
 end;
 $$;
+
+-- Private, aggregate-only database pressure metrics for the guardian.
+create or replace function public.platform_guardian_db_metrics()
+returns jsonb
+language sql
+security definer
+set search_path = ''
+as $$
+  select jsonb_build_object(
+    'active_connections',
+      (select count(*) from pg_catalog.pg_stat_activity where datname = current_database()),
+    'max_connections',
+      current_setting('max_connections')::integer,
+    'transactions_committed',
+      (select xact_commit from pg_catalog.pg_stat_database where datname = current_database()),
+    'transactions_rolled_back',
+      (select xact_rollback from pg_catalog.pg_stat_database where datname = current_database()),
+    'deadlocks',
+      (select deadlocks from pg_catalog.pg_stat_database where datname = current_database())
+  );
+$$;
+revoke all on function public.platform_guardian_db_metrics() from public, anon, authenticated;
+grant execute on function public.platform_guardian_db_metrics() to service_role;
