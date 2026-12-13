@@ -9,6 +9,8 @@ on:
       - ".github/workflows/guardian-annual-report.yml"
       - "supabase/config.toml"
       - "supabase/functions/langblue-guardian-subscription-consent/**"
+      - "supabase/functions/langblue-traffic-guardian/**"
+      - ".github/workflows/langblue-traffic-guardian.yml"
       - "supabase/migrations/**"
 
 permissions:
@@ -48,3 +50,6 @@ jobs:
           PY
       - name: Type-check guardian consent Edge Function
         run: deno check --node-modules-dir=auto supabase/functions/langblue-guardian-subscription-consent/index.ts
+
+      - name: Type-check LangBlue traffic guardian Edge Function
+        run: deno check --node-modules-dir=auto supabase/functions/langblue-traffic-guardian/index.ts
