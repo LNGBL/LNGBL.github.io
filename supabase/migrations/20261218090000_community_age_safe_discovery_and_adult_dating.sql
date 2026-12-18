@@ -87,7 +87,7 @@ begin
   return query
   select cp.id,cp.username,cp.display_name,cp.interests,
     array(
-      select distinct own_interest
+      select distinct u.interest
       from unnest(coalesce(viewer_interests,'{}'::text[])) as u(interest)
       where u.interest=any(coalesce(cp.interests,'{}'::text[]))
     ),
@@ -109,7 +109,7 @@ begin
     and not exists(select 1 from public.community_follows f
       where f.follower_id=viewer and f.followed_id=cp.id)
   order by cardinality(array(
-    select distinct own_interest
+    select distinct u.interest
     from unnest(coalesce(viewer_interests,'{}'::text[])) as u(interest)
     where u.interest=any(coalesce(cp.interests,'{}'::text[]))
   )) desc, 6 desc, cp.created_at desc
@@ -197,7 +197,7 @@ begin
   select cp.interests into viewer_interests from public.community_profiles cp where cp.id=viewer;
   return query
   select cp.id,cp.username,cp.display_name,cp.bio,cp.interests,
-    array(select distinct own_interest
+    array(select distinct u.interest
       from unnest(coalesce(viewer_interests,'{}'::text[])) as u(interest)
       where u.interest=any(coalesce(cp.interests,'{}'::text[])))
   from public.community_profiles cp
