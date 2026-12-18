@@ -922,23 +922,19 @@ function makeDatingBlockButton(userId) {
   return button;
 }
 async function loadDatingPanel() {
-  const status = $('datingAccessMessage'), toggle = $('datingOptIn'), candidatesBox = $('datingCandidates'), matchesBox = $('datingMatches');
-  if (!status || !toggle || !candidatesBox || !matchesBox) return;
+  const panel = $('datingPanel'), status = $('datingAccessMessage'), toggle = $('datingOptIn'), candidatesBox = $('datingCandidates'), matchesBox = $('datingMatches');
+  if (!panel || !status || !toggle || !candidatesBox || !matchesBox) return;
+  panel.hidden = true;
   candidatesBox.replaceChildren(); matchesBox.replaceChildren();
   toggle.checked = false; toggle.disabled = true;
-  if (!currentUser) { status.textContent = 'Sign in to view adult-only matching eligibility.'; return; }
-  if (!discoveryAccess.can_date) {
-    status.textContent = discoveryAccess.verification_status === 'under_17' || discoveryAccess.verified_age_band === '17'
-      ? 'Dating is unavailable to anyone under 18. Peer friendship discovery remains separate.'
-      : 'Adult age verification is required. Dating stays locked until a trusted verification process confirms 18+.';
-    return;
-  }
+  if (!currentUser || !discoveryAccess.can_date) return;
+  panel.hidden = false;
   const { data: enabled, error: statusError } = await supabase.rpc('community_dating_my_status');
   if (statusError) { showError(statusError); status.textContent = 'Dating status could not be loaded.'; return; }
   toggle.disabled = false; toggle.checked = enabled === true;
-  status.textContent = '18+ verified area. Only adults who independently opt in can appear. A match is created only after both people like each other.';
+  status.textContent = 'Your profile stays private unless you enable matching. A connection is created only when interest is mutual.';
   if (!toggle.checked) {
-    candidatesBox.textContent = 'Turn on your optional dating profile to see eligible adult members.';
+    candidatesBox.textContent = 'Enable this option to view available connections.';
     return;
   }
   const [candidateResult, matchResult] = await Promise.all([
@@ -1255,7 +1251,7 @@ $('datingOptIn').addEventListener('change', async () => {
   $('datingOptIn').disabled = true;
   const { error } = await supabase.rpc('community_dating_set_enabled', { p_enabled: enabled });
   if (error) { $('datingOptIn').checked = !enabled; showError(error); }
-  else notify(enabled ? 'Your optional adult dating profile is active.' : 'Your dating profile is paused and your likes were cleared.');
+  else notify(enabled ? 'Optional matching is enabled.' : 'Optional matching is paused and your likes were cleared.');
   await loadDatingPanel();
 });
 $('hashtagSearchInput').addEventListener('input',async()=>{await searchHashtags($('hashtagSearchInput').value.trim());});
