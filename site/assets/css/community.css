@@ -216,3 +216,20 @@ body.discover-search-mode .rail-link[data-feed-link="latest"]{border-left-color:
 .maintenance-countdown strong{font-size:27px;font-variant-numeric:tabular-nums;color:#d5e4ff}
 .maintenance-card small{color:#9ba9bd;font-size:10px}
 body.maintenance-active{overflow:hidden}
+
+/* Age-banded peer discovery and opt-in adult matching. */
+.social-suggestion-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.social-suggestion-identity{display:grid;gap:3px;min-width:0}
+.social-suggestion-identity .member-name{overflow-wrap:anywhere;text-align:left}
+.dating-panel{display:grid;gap:10px}
+.dating-opt-in{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.55}
+.dating-opt-in input{margin-top:3px;accent-color:var(--accent)}
+.dating-list{display:grid;gap:8px}
+.dating-list h3,.profile-peer-suggestions h3{margin:8px 0 2px;font-size:12px;color:var(--ink)}
+.dating-member{display:grid;gap:6px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.dating-member strong{font-size:11px;overflow-wrap:anywhere}
+.dating-member p{margin:0;color:var(--muted);font-size:10px;line-height:1.6;overflow-wrap:anywhere}
+.dating-member button{justify-self:start}
+.profile-peer-suggestions{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.profile-peer-suggestions[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.social-suggestion-row,.dating-member{transition:none}}
