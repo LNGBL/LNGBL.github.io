@@ -46,6 +46,8 @@ test('social discovery is age-banded and dating is adult-only with mutual opt-in
  assert.match(html,/id="datingPanel"/);
  assert.match(html,/id="datingOptIn"/);
  assert.match(html,/id="profileFriendSuggestions"/);
+ assert.match(html,/id="publicBlockButton"/);
+ assert.match(app,/blockCommunityMember/);
 });
 test('age-safe social discovery does not expose self-declared age controls',()=>{
  assert.doesNotMatch(html,/id="profileBirthYear"|id="profileAge"/);
