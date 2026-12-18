@@ -6,7 +6,7 @@ const html=readFileSync(new URL('../site/index.html',import.meta.url),'utf8');
 const app=readFileSync(new URL('../site/assets/js/community-app.js',import.meta.url),'utf8');
 const css=readFileSync(new URL('../site/assets/css/community.css',import.meta.url),'utf8');
 const migrationDir=new URL('../supabase/migrations/',import.meta.url);
-const safetyMigration=readFileSync(new URL('../supabase/migrations/20261211030000_community_policy_safety_and_rpc_hardening.sql',import.meta.url),'utf8');
+const safetyMigration=readFileSync(new URL('../supabase/migrations/2026121104500_community_policy_safety_and_rpc_hardening.sql',import.meta.url),'utf8');
 
 test('community v2 exposes social composer, profile media and saved activity controls',()=>{
   for(const id of ['postLink','postHashtags','postPollToggle','pollQuestion','postMediaFiles','profileMediaFiles','profileMediaManager','publicProfileMedia','publicProfileTimeline','hashtagSearchInput','communityPlanCode','newPostsBubble','commentDialog']) {
