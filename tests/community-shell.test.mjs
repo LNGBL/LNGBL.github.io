@@ -43,8 +43,12 @@ test('social discovery is age-banded and dating is adult-only with mutual opt-in
  assert.match(app,/community_dating_set_enabled/);
  assert.match(app,/community_dating_like/);
  assert.match(app,/community_dating_matches/);
- assert.match(html,/id="datingPanel"/);
+ assert.match(html,/<details class="private-connection-settings dating-panel" id="datingPanel" hidden>/);
+ assert.match(html,/summary>Connection preferences<\/summary>/);
  assert.match(html,/id="datingOptIn"/);
+ assert.doesNotMatch(html,/ADULT-ONLY\s*[·|\-]?\s*18\+/);
+ assert.doesNotMatch(html,/id="datingPanel"[^>]*side-card/);
+ assert.match(app,/panel\.hidden = true;[\s\S]*if \(!currentUser \|\| !discoveryAccess\.can_date\) return;[\s\S]*panel\.hidden = false;/);
  assert.match(html,/id="profileFriendSuggestions"/);
  assert.match(html,/id="publicBlockButton"/);
  assert.match(app,/blockCommunityMember/);
