@@ -34,6 +34,8 @@ let activeHashtag = null;
 let likeHoldTimer = null;
 let reactionPickerOpened = false;
 let birthdayAlreadySet = false;
+let composerPreviewUrls = [];
+let discoveryAccess = { verified_age_band: null, can_discover_friends: false, can_date: false, verification_status: 'unverified' };
 
 function applyTheme(theme) {
   const allowed = ['light','dark','teal','mustard','burgundy','cream'];
@@ -191,12 +193,14 @@ async function refreshSession(session) {
   currentProfile = null;
   if (!currentUser) {
     currentFollowIds = new Set();
+    discoveryAccess = { verified_age_band: null, can_discover_friends: false, can_date: false, verification_status: 'unverified' };
     currentFeed = 'latest';
     document.querySelectorAll('.tab').forEach(tab => { const active = tab.dataset.feed === 'latest'; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)); });
     setComposerAccess();
     await loadFeed();
     await loadNetwork(activeNetwork);
     await loadPeopleSuggestions();
+    await loadDatingPanel();
     return;
   }
   const { data: acceptance, error } = await supabase
@@ -213,6 +217,7 @@ async function refreshSession(session) {
     return;
   }
   await ensureProfile(currentUser);
+  await refreshDiscoveryAccess();
   const [subResult,birthdayResult]=await Promise.all([
     supabase.from('community_subscriptions').select('id').eq('user_id',currentUser.id).eq('status','active').gt('expires_at',new Date().toISOString()).limit(1),
     supabase.rpc('community_is_birthday_today')
@@ -224,6 +229,7 @@ async function refreshSession(session) {
   await loadFeed();
   await loadNetwork(activeNetwork);
   await loadPeopleSuggestions();
+  await loadDatingPanel();
   await loadModerationQueue();
   await refreshFocusState();
 }
@@ -402,28 +408,23 @@ async function loadFeed() {
     if (post.status === 'published') {
       const stats = engagementMap.get(post.id) || {};
       const actions = document.createElement('div'); actions.className = 'post-actions';
-      const like = document.createElement('button'); like.type = 'button'; like.className = 'action-button';
-      like.dataset.action = 'like'; like.dataset.postId = post.id;
-      const liked = Boolean(stats.liked_by_me); like.setAttribute('aria-pressed', String(liked));
-      if (liked) like.classList.add('is-active');
-      like.textContent = (liked ? '♥ Liked' : '♡ Like') + ' · ' + Number(stats.like_count || 0);
-      const share = document.createElement('button'); share.type = 'button'; share.className = 'action-button';
-      share.dataset.action = 'share'; share.dataset.postId = post.id; share.textContent = '↗ Share';
-      const suggest = document.createElement('button'); suggest.type = 'button'; suggest.className = 'action-button';
+      const liked = Boolean(stats.liked_by_me);
+      const like = makeSocialAction('like',post.id,'heart',liked?'Unlike':'Like',Number(stats.like_count||0),liked);
+      like.setAttribute('aria-pressed',String(liked));
+      const share = makeSocialAction('share',post.id,'send','Share');
+      const suggest = document.createElement('button'); suggest.type = 'button'; suggest.className = 'action-button text-action';
       suggest.dataset.action = 'suggest'; suggest.dataset.postId = post.id;
       const suggested = Boolean(stats.suggested_by_me); if (suggested) suggest.classList.add('is-active');
       suggest.disabled = suggested; suggest.textContent = suggested ? '✓ Suggested' : '＋ Suggest for Explore · ' + Number(stats.suggestion_count || 0);
       const social=socialMap.get(post.id)||{};
-      const bookmark=document.createElement('button');bookmark.type='button';bookmark.className='action-button';bookmark.dataset.action='bookmark';bookmark.dataset.postId=post.id;
-      const saved=savedIds.has(post.id);bookmark.classList.toggle('is-active',saved);bookmark.textContent=saved?'▣ Saved':'▢ Save';
-      const repost=document.createElement('button');repost.type='button';repost.className='action-button';repost.dataset.action='repost';repost.dataset.postId=post.id;
-      const reposted=repostedIds.has(post.id);repost.classList.toggle('is-active',reposted);repost.textContent=(reposted?'↶ Reposted':'↶ Repost')+' · '+Number(social.repost_count||0);
-      const reply=document.createElement('button');reply.type='button';reply.className='action-button';
-      reply.dataset.action='comment';reply.dataset.postId=post.id;reply.textContent='↩ Reply';
-      const quote=document.createElement('button');quote.type='button';quote.className='action-button';
-      quote.dataset.action='quote';quote.dataset.postId=post.id;quote.textContent='↶ Quote';
-      const views=document.createElement('span');views.className='post-view-count';views.textContent='◉ '+Number(social.view_count||0)+' views';
-      actions.append(like,repost,reply,quote,bookmark,share,suggest,views);
+      const saved=savedIds.has(post.id);
+      const bookmark=makeSocialAction('bookmark',post.id,'bookmark',saved?'Remove saved post':'Save',null,saved);
+      const reposted=repostedIds.has(post.id);
+      const repost=makeSocialAction('repost',post.id,'repeat',reposted?'Undo repost':'Repost',Number(social.repost_count||0),reposted);
+      const reply=makeSocialAction('comment',post.id,'message-circle','Comment');
+      const quote=makeSocialAction('quote',post.id,'quote','Quote');
+      const views=document.createElement('span');views.className='post-view-count post-view-icon';views.innerHTML=socialIcon('eye')+'<span>'+Number(social.view_count||0)+' views</span>';
+      actions.append(like,reply,repost,share,bookmark,quote,suggest,views);
       if (own) {
         const remove=document.createElement('button');remove.type='button';remove.className='action-button';
         remove.dataset.action='delete-post';remove.dataset.postId=post.id;remove.textContent='Delete post';
@@ -460,19 +461,52 @@ function mediaExtension(file){
  return map[file.type]||null;
 }
 function renderSlideshow(urls,className){
- const box=document.createElement('div');box.className=className;
- const image=document.createElement('img');image.alt='Community image';image.loading='lazy';image.src=urls[0];box.append(image);
+ const box=document.createElement('div');box.className=className+' instagram-media-frame';
+ const stage=document.createElement('div');stage.className='instagram-media-stage';
+ const image=document.createElement('img');image.alt='Community image';image.loading='lazy';image.decoding='async';image.src=urls[0];stage.append(image);
  if(urls.length>1){
-  let index=0;const controls=document.createElement('div');controls.className='slideshow-controls';
-  const previous=document.createElement('button');previous.type='button';previous.textContent='‹';previous.setAttribute('aria-label','Previous image');
-  const count=document.createElement('span');count.textContent='1 / '+urls.length;
-  const next=document.createElement('button');next.type='button';next.textContent='›';next.setAttribute('aria-label','Next image');
-  const show=()=>{image.src=urls[index];count.textContent=(index+1)+' / '+urls.length;};
+  let index=0;
+  const count=document.createElement('span');count.className='instagram-media-count';count.textContent='1 / '+urls.length;
+  const previous=document.createElement('button');previous.type='button';previous.className='instagram-media-arrow previous';previous.textContent='‹';previous.setAttribute('aria-label','Previous image');
+  const next=document.createElement('button');next.type='button';next.className='instagram-media-arrow next';next.textContent='›';next.setAttribute('aria-label','Next image');
+  const dots=document.createElement('div');dots.className='instagram-media-dots';
+  const indicators=urls.map((_,i)=>{const dot=document.createElement('span');if(i===0)dot.classList.add('active');dots.append(dot);return dot;});
+  const show=()=>{image.src=urls[index];count.textContent=(index+1)+' / '+urls.length;indicators.forEach((dot,i)=>dot.classList.toggle('active',i===index));};
   previous.addEventListener('click',()=>{index=(index-1+urls.length)%urls.length;show();});
   next.addEventListener('click',()=>{index=(index+1)%urls.length;show();});
-  controls.append(previous,count,next);box.append(controls);
+  stage.append(count,previous,next,dots);
  }
+ box.append(stage);
  return box;
+}
+function clearComposerMediaPreview(){
+ composerPreviewUrls.forEach(url=>URL.revokeObjectURL(url));composerPreviewUrls=[];
+ const preview=$('postMediaPreview');if(preview){preview.replaceChildren();preview.hidden=true;}
+}
+function renderComposerMediaPreview(){
+ clearComposerMediaPreview();
+ const files=Array.from($('postMediaFiles').files||[]),preview=$('postMediaPreview');
+ if(!files.length)return;
+ preview.hidden=false;
+ if(files.length>6){const note=document.createElement('p');note.className='media-preview-note is-warning';note.textContent='Select up to six images for one post.';preview.append(note);return;}
+ const allowed=['image/jpeg','image/png','image/webp','image/gif'];
+ const valid=files.filter(file=>allowed.includes(file.type)&&file.size<=8*1024*1024);
+ const invalid=files.length-valid.length;
+ if(!valid.length){const note=document.createElement('p');note.className='media-preview-note is-warning';note.textContent='Choose JPG, PNG, WEBP or GIF images up to 8 MB each.';preview.append(note);return;}
+ composerPreviewUrls=valid.map(file=>URL.createObjectURL(file));
+ const shell=document.createElement('div');shell.className='composer-media-shell';
+ const stage=document.createElement('div');stage.className='instagram-media-stage composer-media-stage';
+ const image=document.createElement('img');image.alt='Preview of selected post image';image.src=composerPreviewUrls[0];stage.append(image);
+ const count=document.createElement('span');count.className='instagram-media-count';count.textContent='1 / '+valid.length;stage.append(count);
+ const thumbs=document.createElement('div');thumbs.className='composer-media-thumbs';
+ composerPreviewUrls.forEach((url,index)=>{
+  const thumb=document.createElement('button');thumb.type='button';thumb.className='composer-media-thumb'+(index===0?' active':'');thumb.setAttribute('aria-label','Preview image '+(index+1));
+  const thumbImage=document.createElement('img');thumbImage.src=url;thumbImage.alt='';thumb.append(thumbImage);
+  thumb.addEventListener('click',()=>{image.src=url;count.textContent=(index+1)+' / '+valid.length;thumbs.querySelectorAll('button').forEach((item,i)=>item.classList.toggle('active',i===index));});
+  thumbs.append(thumb);
+ });
+ shell.append(stage,thumbs);preview.append(shell);
+ if(invalid){const note=document.createElement('p');note.className='media-preview-note is-warning';note.textContent=invalid+' file(s) will be skipped. Use JPG, PNG, WEBP or GIF up to 8 MB.';preview.append(note);}
 }
 async function uploadProfileMedia(){
  const files=Array.from($('profileMediaFiles').files||[]);if(!files.length)return;
@@ -552,6 +586,25 @@ async function uploadPostMedia(postId){
  }
 }
 
+function socialIcon(name){
+ const paths={
+  heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/>',
+  'message-circle':'<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.2 9.2 0 0 1-4-.9L3 21l1.5-4.4a8.2 8.2 0 1 1 16.5-5.1Z"/>',
+  send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  bookmark:'<path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4Z"/>',
+  repeat:'<path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
+  quote:'<path d="M3 21c3-1 5-4 5-8H3V5h8v8c0 4-3 7-8 8Zm10 0c3-1 5-4 5-8h-5V5h8v8c0 4-3 7-8 8Z"/>',
+  eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'
+ };
+ return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+(paths[name]||'')+'</svg>';
+}
+function makeSocialAction(action,postId,icon,label,count=null,active=false){
+ const button=document.createElement('button');button.type='button';button.className='action-button social-icon-button';
+ button.dataset.action=action;button.dataset.postId=postId;button.title=label;button.setAttribute('aria-label',label);
+ if(active)button.classList.add('is-active');
+ button.innerHTML=socialIcon(icon)+(count!==null?'<span class="social-action-count">'+count+'</span>':'');
+ return button;
+}
 function showReactionPicker(postId,anchor){
  const article=anchor.closest('.post');if(!article)return;
  article.querySelector('.reaction-picker')?.remove();
@@ -738,8 +791,10 @@ async function openPublicProfile(userId) {
   $('publicFollowButton').textContent = currentFollowIds.has(userId) ? 'Unfollow' : 'Follow';
   $('publicCloseFriendButton').hidden = !currentUser || own;
   $('publicCloseFriendButton').textContent = closeFriend.data ? 'Remove Close Friend' : 'Add to Close Friends';
+  $('publicBlockButton').hidden = !currentUser || own;
   $('publicProfileDialog').showModal();
   await loadProfileTimeline(userId,activeProfileTimeline);
+  await loadProfileFriendSuggestions(profile);
 }
 async function loadNetwork(type) {
   const container = $('networkList');
@@ -775,46 +830,148 @@ async function loadNetwork(type) {
     container.append(row);
   }
 }
+async function refreshDiscoveryAccess() {
+  discoveryAccess = { verified_age_band: null, can_discover_friends: false, can_date: false, verification_status: 'unverified' };
+  if (!currentUser) return discoveryAccess;
+  const { data, error } = await supabase.rpc('community_my_discovery_access');
+  if (error) { console.warn('Discovery access is unavailable:', error.message); return discoveryAccess; }
+  const row = Array.isArray(data) ? data[0] : data;
+  if (row) discoveryAccess = row;
+  return discoveryAccess;
+}
+function makeMemberSuggestion(person, options = {}) {
+  const row = document.createElement('div'); row.className = 'directory-member social-suggestion-row';
+  const identity = document.createElement('div'); identity.className = 'social-suggestion-identity';
+  const name = document.createElement('button'); name.type = 'button'; name.className = 'member-name';
+  name.textContent = (person.display_name || 'LangBlue member') + ' · @' + person.username;
+  name.addEventListener('click', () => openPublicProfile(person.user_id));
+  identity.append(name);
+  if (options.shared?.length) {
+    const note = document.createElement('span'); note.className = 'field-hint';
+    note.textContent = options.shared.slice(0,3).join(' · ');
+    identity.append(note);
+  }
+  const follow = document.createElement('button'); follow.type = 'button'; follow.className = 'action-button';
+  follow.textContent = currentFollowIds.has(person.user_id) ? 'Following' : 'Follow';
+  follow.disabled = !currentUser || currentFollowIds.has(person.user_id);
+  follow.addEventListener('click', async () => { await toggleFollow(person.user_id); await loadPeopleSuggestions(); });
+  row.append(identity, follow);
+  return row;
+}
 async function loadPeopleSuggestions() {
   const container = $('peopleSuggestions');
-  if (!currentUser) { container.textContent = 'Sign in to discover people followed by members you follow.'; return; }
-  const { data: first, error: firstError } = await supabase.from('community_follows').select('followed_id').eq('follower_id',currentUser.id);
-  if (firstError) { showError(firstError); return; }
-  const followed = [...new Set((first||[]).map(row=>row.followed_id))];
-  if (!followed.length) { container.textContent = 'Follow a few members to discover their communities.'; return; }
-  const { data: second, error: secondError } = await supabase.from('community_follows').select('followed_id').in('follower_id',followed).limit(100);
-  if (secondError) { showError(secondError); return; }
-  const candidates = [...new Set((second||[]).map(row=>row.followed_id))].filter(id=>id!==currentUser.id&&!currentFollowIds.has(id));
-  if (!candidates.length) { container.textContent = 'No new network suggestions yet.'; return; }
-  const { data: people, error } = await supabase.from('community_profiles').select('id,username,display_name').in('id',candidates).limit(30);
-  if (error) { showError(error); return; }
-  const picks = [...(people||[])].sort(()=>Math.random()-.5).slice(0,5);
-  container.replaceChildren();
-  if (!picks.length) { container.textContent = 'No new network suggestions yet.'; return; }
-  for (const person of picks) {
-    const row=document.createElement('div'); row.className='directory-member';
-    const name=document.createElement('button'); name.type='button'; name.className='member-name'; name.textContent=person.display_name+' · @'+person.username;
-    name.addEventListener('click',()=>openPublicProfile(person.id));
-    const follow=document.createElement('button'); follow.type='button'; follow.className='action-button'; follow.textContent='Follow';
-    follow.addEventListener('click',async()=>{await toggleFollow(person.id);await loadPeopleSuggestions();});
-    row.append(name,follow); container.append(row);
+  if (!currentUser) { container.textContent = 'Sign in to discover people.'; return; }
+  if (!discoveryAccess.can_discover_friends) {
+    container.textContent = discoveryAccess.verification_status === 'under_17'
+      ? 'Friend discovery is unavailable for accounts under 17.'
+      : 'Age verification is required before peer discovery can be enabled.';
+    return;
   }
+  const { data, error } = await supabase.rpc('community_friend_discovery_candidates', { p_query: null, p_limit: 5 });
+  if (error) { showError(error); return; }
+  container.replaceChildren();
+  if (!data?.length) { container.textContent = 'No new peer suggestions yet. Add interests to your profile to improve recommendations.'; return; }
+  for (const person of data) container.append(makeMemberSuggestion(person, { shared: person.shared_interests || [] }));
 }
 async function searchMembers(query) {
   const container = $('memberResults'); container.replaceChildren();
   if (query.length < 2) { container.textContent = 'Type at least 2 characters to search.'; return; }
-  const { data, error } = await supabase.from('community_profiles').select('id,username,display_name').ilike('username', '%' + query + '%').limit(12);
-  if (error) { showError(error); return; }
-  const members = (data || []).filter(member => member.id !== currentUser?.id);
-  if (!members.length) { container.textContent = 'No matching members found.'; return; }
-  for (const member of members) {
-    const row = document.createElement('div'); row.className = 'directory-member';
-    const open = document.createElement('button'); open.type = 'button'; open.className = 'member-name'; open.textContent = member.display_name + ' · @' + member.username;
-    open.addEventListener('click', () => openPublicProfile(member.id));
-    const follow = document.createElement('button'); follow.type = 'button'; follow.className = 'action-button'; follow.textContent = currentFollowIds.has(member.id) ? 'Following' : 'Follow'; follow.disabled = !currentUser;
-    follow.addEventListener('click', async () => { await toggleFollow(member.id); await searchMembers(query); });
-    row.append(open, follow); container.append(row);
+  if (!currentUser || !discoveryAccess.can_discover_friends) {
+    container.textContent = 'Verified peer discovery is required to search members.';
+    return;
   }
+  const { data, error } = await supabase.rpc('community_friend_discovery_candidates', { p_query: query, p_limit: 12 });
+  if (error) { showError(error); return; }
+  if (!data?.length) { container.textContent = 'No matching members in your verified peer group.'; return; }
+  for (const person of data) container.append(makeMemberSuggestion(person, { shared: person.shared_interests || [] }));
+}
+async function loadProfileFriendSuggestions(profile) {
+  const box = $('profileFriendSuggestions'), list = $('profileFriendSuggestionList');
+  if (!box || !list) return;
+  box.hidden = !currentUser || !discoveryAccess.can_discover_friends;
+  list.replaceChildren();
+  if (box.hidden) return;
+  const { data, error } = await supabase.rpc('community_friend_discovery_candidates', { p_query: null, p_limit: 20 });
+  if (error) { showError(error); return; }
+  const interests = new Set((profile.interests || []).map(value => String(value).toLowerCase()));
+  const ranked = (data || []).map(person => ({
+    ...person,
+    profile_shared: (person.interests || []).filter(value => interests.has(String(value).toLowerCase()))
+  })).filter(person => person.user_id !== profile.id)
+    .sort((a,b) => b.profile_shared.length - a.profile_shared.length);
+  for (const person of ranked.slice(0,3)) list.append(makeMemberSuggestion(person, { shared: person.profile_shared }));
+  if (!list.childElementCount) list.textContent = 'No additional peer suggestions yet.';
+}
+async function blockCommunityMember(userId) {
+  if (!currentUser || !userId || userId === currentUser.id) return;
+  if (!window.confirm('Block this member? They will be excluded from discovery and matching.')) return;
+  const { error } = await supabase.from('community_blocks').insert({ blocker_id: currentUser.id, blocked_id: userId });
+  if (error) {
+    if (String(error.message || '').toLowerCase().includes('duplicate')) notify('This member is already blocked.');
+    else showError(error);
+    return;
+  }
+  notify('Member blocked. They are excluded from your peer and dating discovery.');
+  if ($('publicProfileDialog')?.open) $('publicProfileDialog').close();
+  await Promise.all([loadPeopleSuggestions(), loadDatingPanel(), loadFeed()]);
+}
+function makeDatingBlockButton(userId) {
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'text-button dating-block-button'; button.textContent = 'Block';
+  button.addEventListener('click', () => blockCommunityMember(userId));
+  return button;
+}
+async function loadDatingPanel() {
+  const status = $('datingAccessMessage'), toggle = $('datingOptIn'), candidatesBox = $('datingCandidates'), matchesBox = $('datingMatches');
+  if (!status || !toggle || !candidatesBox || !matchesBox) return;
+  candidatesBox.replaceChildren(); matchesBox.replaceChildren();
+  toggle.checked = false; toggle.disabled = true;
+  if (!currentUser) { status.textContent = 'Sign in to view adult-only matching eligibility.'; return; }
+  if (!discoveryAccess.can_date) {
+    status.textContent = discoveryAccess.verification_status === 'under_17' || discoveryAccess.verified_age_band === '17'
+      ? 'Dating is unavailable to anyone under 18. Peer friendship discovery remains separate.'
+      : 'Adult age verification is required. Dating stays locked until a trusted verification process confirms 18+.';
+    return;
+  }
+  const { data: enabled, error: statusError } = await supabase.rpc('community_dating_my_status');
+  if (statusError) { showError(statusError); status.textContent = 'Dating status could not be loaded.'; return; }
+  toggle.disabled = false; toggle.checked = enabled === true;
+  status.textContent = '18+ verified area. Only adults who independently opt in can appear. A match is created only after both people like each other.';
+  if (!toggle.checked) {
+    candidatesBox.textContent = 'Turn on your optional dating profile to see eligible adult members.';
+    return;
+  }
+  const [candidateResult, matchResult] = await Promise.all([
+    supabase.rpc('community_dating_discover', { p_limit: 12 }),
+    supabase.rpc('community_dating_matches')
+  ]);
+  if (candidateResult.error || matchResult.error) { showError(candidateResult.error || matchResult.error); return; }
+  if (matchResult.data?.length) {
+    const heading = document.createElement('h3'); heading.textContent = 'Mutual matches'; matchesBox.append(heading);
+    for (const person of matchResult.data) {
+      const row = document.createElement('div'); row.className = 'dating-member';
+      const name = document.createElement('strong'); name.textContent = person.display_name + ' · @' + person.username;
+      const bio = document.createElement('p'); bio.textContent = person.bio || (person.interests || []).join(' · ');
+      row.append(name, bio); matchesBox.append(row);
+    }
+  } else matchesBox.textContent = 'No mutual matches yet.';
+  if (candidateResult.data?.length) {
+    const heading = document.createElement('h3'); heading.textContent = 'Discover adults'; candidatesBox.append(heading);
+    for (const person of candidateResult.data) {
+      const row = document.createElement('div'); row.className = 'dating-member';
+      const name = document.createElement('strong'); name.textContent = person.display_name + ' · @' + person.username;
+      const bio = document.createElement('p'); bio.textContent = person.bio || (person.interests || []).join(' · ');
+      const like = document.createElement('button'); like.type = 'button'; like.className = 'action-button'; like.textContent = 'Like';
+      like.addEventListener('click', async () => {
+        like.disabled = true;
+        const result = await supabase.rpc('community_dating_like', { p_target_id: person.user_id });
+        if (result.error) { showError(result.error); like.disabled = false; return; }
+        notify(result.data === true ? 'It is a mutual match.' : 'Like sent. Your interest stays private unless it is mutual.');
+        await loadDatingPanel();
+      });
+      row.append(name, bio, like); candidatesBox.append(row);
+    }
+  } else candidatesBox.textContent = 'No eligible adult profiles are available right now.';
 }
 
 async function loadModerationQueue() {
@@ -960,11 +1117,13 @@ $('profileForm').addEventListener('submit', async (event) => {
   notify('Profile saved. You can now use the community.');
   await Promise.all([loadFeed(), loadNetwork(activeNetwork), loadPeopleSuggestions()]);
 });
+$('postMediaFiles').addEventListener('change',renderComposerMediaPreview);
 $('composer').addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!currentUser || !currentProfile) { openAuth('signup'); return; }
   const body = postText.value.trim();
   if (!body) return;
+  if (($('postMediaFiles').files||[]).length > 6) { notify('Choose no more than six images for one post.'); return; }
   if (!$('researchAttestation')?.checked) { notify('Please confirm that this is academic or research content, not political activity.'); return; }
   const language = $('postLanguage').value;
   if (!['en','fa'].includes(language)) { notify('Only Persian and English posts are accepted.'); return; }
@@ -990,7 +1149,7 @@ $('composer').addEventListener('submit', async (event) => {
       else notify('Post published, but the poll could not be created.');
     }else notify('Post published; add a poll question and at least two options next time.');
   }
-  postText.value='';$('postLink').value='';$('postHashtags').value='';$('postWarning').value='';$('postMediaFiles').value='';$('researchAttestation').checked=false;
+  postText.value='';$('postLink').value='';$('postHashtags').value='';$('postWarning').value='';$('postMediaFiles').value='';clearComposerMediaPreview();$('researchAttestation').checked=false;
   $('postPollToggle').checked=false;$('pollFields').hidden=true;
   ['pollQuestion','pollOption1','pollOption2','pollOption3','pollOption4'].forEach(id=>$(id).value='');
   $('counter').textContent='0 words / 1200';
@@ -1010,7 +1169,7 @@ $('postText').addEventListener('input', () => {
 postList.addEventListener('pointerdown',event=>{
  const button=event.target.closest('[data-action="like"]');if(!button)return;
  const postId=button.dataset.postId;reactionPickerOpened=false;
- likeHoldTimer=window.setTimeout(()=>{reactionPickerOpened=true;showReactionPicker(postId,button);},3000);
+ likeHoldTimer=window.setTimeout(()=>{reactionPickerOpened=true;showReactionPicker(postId,button);},450);
 });
 ['pointerup','pointercancel','pointerleave'].forEach(name=>postList.addEventListener(name,()=>{if(likeHoldTimer){window.clearTimeout(likeHoldTimer);likeHoldTimer=null;}}));
 postList.addEventListener('click', async (event) => {
@@ -1090,6 +1249,15 @@ $('reportForm').addEventListener('submit', async (event) => {
   $('reportDetails').value = '';
 });
 $('memberSearch').addEventListener('input', async () => { await searchMembers($('memberSearch').value.trim()); });
+$('datingOptIn').addEventListener('change', async () => {
+  if (!currentUser || !discoveryAccess.can_date) { $('datingOptIn').checked = false; return; }
+  const enabled = $('datingOptIn').checked;
+  $('datingOptIn').disabled = true;
+  const { error } = await supabase.rpc('community_dating_set_enabled', { p_enabled: enabled });
+  if (error) { $('datingOptIn').checked = !enabled; showError(error); }
+  else notify(enabled ? 'Your optional adult dating profile is active.' : 'Your dating profile is paused and your likes were cleared.');
+  await loadDatingPanel();
+});
 $('hashtagSearchInput').addEventListener('input',async()=>{await searchHashtags($('hashtagSearchInput').value.trim());});
 $('redeemCommunityCode').addEventListener('click',async()=>{
  if(!currentUser){openAuth('signup');return;}
@@ -1189,6 +1357,7 @@ $('signOutButton').addEventListener('click', async () => {
 $('closeProfileView').addEventListener('click', () => $('publicProfileDialog').close());
 $('publicFollowButton').addEventListener('click', async () => { if (activePublicProfile) { await toggleFollow(activePublicProfile.id); await openPublicProfile(activePublicProfile.id); } });
 $('publicCloseFriendButton').addEventListener('click', async () => { if (activePublicProfile) { await toggleCloseFriend(activePublicProfile.id); await openPublicProfile(activePublicProfile.id); } });
+$('publicBlockButton').addEventListener('click', async () => { if (activePublicProfile) await blockCommunityMember(activePublicProfile.id); });
 document.querySelectorAll('.network-tab').forEach(tab => tab.addEventListener('click', async () => {
   activeNetwork = tab.dataset.network;
   document.querySelectorAll('.network-tab').forEach(item => item.classList.toggle('active', item === tab));

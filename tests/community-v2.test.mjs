@@ -22,7 +22,7 @@ test('community v2 connects social actions and server-side entitlements',()=>{
   for(const symbol of ['community_record_post_view','community_post_bookmarks','community_post_reposts','community_post_comments','community_polls','community_poll_results','community_personalized_feed','community_redeem_plan_code','community_record_active_seconds','community_post_reaction_stats']) {
     assert.ok(app.includes(symbol),symbol);
   }
-  assert.match(app,/setTimeout\(\(\)=>\{reactionPickerOpened=true;showReactionPicker\(postId,button\);\},3000\)/);
+  assert.match(app,/setTimeout\(\(\)=>\{reactionPickerOpened=true;showReactionPicker\(postId,button\);\},450\)/);
   assert.match(app,/createSignedUrl/);
   assert.match(app,/uploadPostMedia/);
   assert.match(app,/uploadProfileMedia/);
@@ -103,4 +103,14 @@ test('scheduled cleanup skips safely when its server secrets are not configured'
  const workflow=readFileSync(new URL('../.github/workflows/community-media-cleanup.yml',import.meta.url),'utf8');
  assert.match(workflow,/::notice::Media cleanup is safely skipped/);
  assert.match(workflow,/exit 0/);
+});
+
+test('Instagram-style post photo frames include a 4:5 preview and accessible carousel controls',()=>{
+ assert.match(html,/id="postMediaPreview"/);
+ assert.match(html,/Instagram-style 4:5 frame/);
+ assert.match(app,/function renderComposerMediaPreview/);
+ assert.match(app,/composer-media-thumbs/);
+ assert.match(app,/instagram-media-count/);
+ assert.match(css,/aspect-ratio:4\/5/);
+ assert.match(css,/instagram-media-arrow/);
 });
