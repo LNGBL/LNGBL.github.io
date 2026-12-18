@@ -853,6 +853,25 @@ async function loadProfileFriendSuggestions(profile) {
   for (const person of ranked.slice(0,3)) list.append(makeMemberSuggestion(person, { shared: person.profile_shared }));
   if (!list.childElementCount) list.textContent = 'No additional peer suggestions yet.';
 }
+async function blockCommunityMember(userId) {
+  if (!currentUser || !userId || userId === currentUser.id) return;
+  if (!window.confirm('Block this member? They will be excluded from discovery and matching.')) return;
+  const { error } = await supabase.from('community_blocks').insert({ blocker_id: currentUser.id, blocked_id: userId });
+  if (error) {
+    if (String(error.message || '').toLowerCase().includes('duplicate')) notify('This member is already blocked.');
+    else showError(error);
+    return;
+  }
+  notify('Member blocked. They are excluded from your peer and dating discovery.');
+  if ($('publicProfileDialog')?.open) $('publicProfileDialog').close();
+  await Promise.all([loadPeopleSuggestions(), loadDatingPanel(), loadFeed()]);
+}
+function makeDatingBlockButton(userId) {
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'text-button dating-block-button'; button.textContent = 'Block';
+  button.addEventListener('click', () => blockCommunityMember(userId));
+  return button;
+}
 async function loadDatingPanel() {
   const status = $('datingAccessMessage'), toggle = $('datingOptIn'), candidatesBox = $('datingCandidates'), matchesBox = $('datingMatches');
   if (!status || !toggle || !candidatesBox || !matchesBox) return;
