@@ -104,3 +104,13 @@ test('scheduled cleanup skips safely when its server secrets are not configured'
  assert.match(workflow,/::notice::Media cleanup is safely skipped/);
  assert.match(workflow,/exit 0/);
 });
+
+test('Instagram-style post photo frames include a 4:5 preview and accessible carousel controls',()=>{
+ assert.match(html,/id="postMediaPreview"/);
+ assert.match(html,/Instagram-style 4:5 frame/);
+ assert.match(app,/function renderComposerMediaPreview/);
+ assert.match(app,/composer-media-thumbs/);
+ assert.match(app,/instagram-media-count/);
+ assert.match(css,/aspect-ratio:4\/5/);
+ assert.match(css,/instagram-media-arrow/);
+});
