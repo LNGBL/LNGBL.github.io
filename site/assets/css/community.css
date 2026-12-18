@@ -236,3 +236,22 @@ body.maintenance-active{overflow:hidden}
 
 .dating-block-button{justify-self:start;color:var(--muted);font-size:10px}
 .dating-member .dating-block-button:hover{color:var(--danger,#a33)}
+
+/* Instagram-inspired, accessible social action icons. */
+.post-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.post-actions .social-icon-button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:32px;min-height:34px;padding:5px 2px;border:0;background:transparent;color:var(--ink);font-size:12px;box-shadow:none}
+.post-actions .social-icon-button svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:transform .16s ease,color .16s ease}
+.post-actions .social-icon-button:hover svg{transform:scale(1.12)}
+.post-actions .social-icon-button.is-active[data-action="like"]{color:#e54869}
+.post-actions .social-icon-button.is-active[data-action="like"] svg{fill:#e54869;stroke:#e54869}
+.post-actions .social-icon-button.is-active[data-action="bookmark"] svg{fill:currentColor}
+.post-actions .social-icon-button.is-active[data-action="repost"]{color:var(--accent)}
+.social-action-count{font-size:11px;font-variant-numeric:tabular-nums;color:var(--muted)}
+.post-view-icon{display:inline-flex;align-items:center;gap:5px}
+.post-view-icon svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.reaction-picker{display:flex;align-items:center;gap:7px;width:max-content;max-width:100%;padding:8px 11px;border:1px solid var(--line);border-radius:999px;background:var(--surface);box-shadow:0 8px 28px rgba(0,0,0,.14);animation:reaction-picker-in .18s ease-out}
+.reaction-picker button{width:34px;height:34px;border:0;border-radius:50%;background:transparent;font-size:23px;transition:transform .16s ease}
+.reaction-picker button:hover{transform:translateY(-4px) scale(1.15);background:var(--surface-2,var(--line))}
+@keyframes reaction-picker-in{from{opacity:0;transform:translateY(7px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:520px){.post-actions{gap:10px}.post-actions .social-icon-button{min-width:30px}.post-actions .social-icon-button svg{width:21px;height:21px}}
+@media(prefers-reduced-motion:reduce){.post-actions .social-icon-button svg,.reaction-picker,.reaction-picker button{transition:none;animation:none}}
