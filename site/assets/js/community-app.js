@@ -34,6 +34,7 @@ let activeHashtag = null;
 let likeHoldTimer = null;
 let reactionPickerOpened = false;
 let birthdayAlreadySet = false;
+let discoveryAccess = { verified_age_band: null, can_discover_friends: false, can_date: false, verification_status: 'unverified' };
 
 function applyTheme(theme) {
   const allowed = ['light','dark','teal','mustard','burgundy','cream'];
@@ -191,12 +192,14 @@ async function refreshSession(session) {
   currentProfile = null;
   if (!currentUser) {
     currentFollowIds = new Set();
+    discoveryAccess = { verified_age_band: null, can_discover_friends: false, can_date: false, verification_status: 'unverified' };
     currentFeed = 'latest';
     document.querySelectorAll('.tab').forEach(tab => { const active = tab.dataset.feed === 'latest'; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)); });
     setComposerAccess();
     await loadFeed();
     await loadNetwork(activeNetwork);
     await loadPeopleSuggestions();
+    await loadDatingPanel();
     return;
   }
   const { data: acceptance, error } = await supabase
@@ -213,6 +216,7 @@ async function refreshSession(session) {
     return;
   }
   await ensureProfile(currentUser);
+  await refreshDiscoveryAccess();
   const [subResult,birthdayResult]=await Promise.all([
     supabase.from('community_subscriptions').select('id').eq('user_id',currentUser.id).eq('status','active').gt('expires_at',new Date().toISOString()).limit(1),
     supabase.rpc('community_is_birthday_today')
@@ -224,6 +228,7 @@ async function refreshSession(session) {
   await loadFeed();
   await loadNetwork(activeNetwork);
   await loadPeopleSuggestions();
+  await loadDatingPanel();
   await loadModerationQueue();
   await refreshFocusState();
 }
@@ -740,6 +745,7 @@ async function openPublicProfile(userId) {
   $('publicCloseFriendButton').textContent = closeFriend.data ? 'Remove Close Friend' : 'Add to Close Friends';
   $('publicProfileDialog').showModal();
   await loadProfileTimeline(userId,activeProfileTimeline);
+  await loadProfileFriendSuggestions(profile);
 }
 async function loadNetwork(type) {
   const container = $('networkList');
@@ -775,46 +781,129 @@ async function loadNetwork(type) {
     container.append(row);
   }
 }
+async function refreshDiscoveryAccess() {
+  discoveryAccess = { verified_age_band: null, can_discover_friends: false, can_date: false, verification_status: 'unverified' };
+  if (!currentUser) return discoveryAccess;
+  const { data, error } = await supabase.rpc('community_my_discovery_access');
+  if (error) { console.warn('Discovery access is unavailable:', error.message); return discoveryAccess; }
+  const row = Array.isArray(data) ? data[0] : data;
+  if (row) discoveryAccess = row;
+  return discoveryAccess;
+}
+function makeMemberSuggestion(person, options = {}) {
+  const row = document.createElement('div'); row.className = 'directory-member social-suggestion-row';
+  const identity = document.createElement('div'); identity.className = 'social-suggestion-identity';
+  const name = document.createElement('button'); name.type = 'button'; name.className = 'member-name';
+  name.textContent = (person.display_name || 'LangBlue member') + ' · @' + person.username;
+  name.addEventListener('click', () => openPublicProfile(person.user_id));
+  identity.append(name);
+  if (options.shared?.length) {
+    const note = document.createElement('span'); note.className = 'field-hint';
+    note.textContent = options.shared.slice(0,3).join(' · ');
+    identity.append(note);
+  }
+  const follow = document.createElement('button'); follow.type = 'button'; follow.className = 'action-button';
+  follow.textContent = currentFollowIds.has(person.user_id) ? 'Following' : 'Follow';
+  follow.disabled = !currentUser || currentFollowIds.has(person.user_id);
+  follow.addEventListener('click', async () => { await toggleFollow(person.user_id); await loadPeopleSuggestions(); });
+  row.append(identity, follow);
+  return row;
+}
 async function loadPeopleSuggestions() {
   const container = $('peopleSuggestions');
-  if (!currentUser) { container.textContent = 'Sign in to discover people followed by members you follow.'; return; }
-  const { data: first, error: firstError } = await supabase.from('community_follows').select('followed_id').eq('follower_id',currentUser.id);
-  if (firstError) { showError(firstError); return; }
-  const followed = [...new Set((first||[]).map(row=>row.followed_id))];
-  if (!followed.length) { container.textContent = 'Follow a few members to discover their communities.'; return; }
-  const { data: second, error: secondError } = await supabase.from('community_follows').select('followed_id').in('follower_id',followed).limit(100);
-  if (secondError) { showError(secondError); return; }
-  const candidates = [...new Set((second||[]).map(row=>row.followed_id))].filter(id=>id!==currentUser.id&&!currentFollowIds.has(id));
-  if (!candidates.length) { container.textContent = 'No new network suggestions yet.'; return; }
-  const { data: people, error } = await supabase.from('community_profiles').select('id,username,display_name').in('id',candidates).limit(30);
-  if (error) { showError(error); return; }
-  const picks = [...(people||[])].sort(()=>Math.random()-.5).slice(0,5);
-  container.replaceChildren();
-  if (!picks.length) { container.textContent = 'No new network suggestions yet.'; return; }
-  for (const person of picks) {
-    const row=document.createElement('div'); row.className='directory-member';
-    const name=document.createElement('button'); name.type='button'; name.className='member-name'; name.textContent=person.display_name+' · @'+person.username;
-    name.addEventListener('click',()=>openPublicProfile(person.id));
-    const follow=document.createElement('button'); follow.type='button'; follow.className='action-button'; follow.textContent='Follow';
-    follow.addEventListener('click',async()=>{await toggleFollow(person.id);await loadPeopleSuggestions();});
-    row.append(name,follow); container.append(row);
+  if (!currentUser) { container.textContent = 'Sign in to discover people.'; return; }
+  if (!discoveryAccess.can_discover_friends) {
+    container.textContent = discoveryAccess.verification_status === 'under_17'
+      ? 'Friend discovery is unavailable for accounts under 17.'
+      : 'Age verification is required before peer discovery can be enabled.';
+    return;
   }
+  const { data, error } = await supabase.rpc('community_friend_discovery_candidates', { p_query: null, p_limit: 5 });
+  if (error) { showError(error); return; }
+  container.replaceChildren();
+  if (!data?.length) { container.textContent = 'No new peer suggestions yet. Add interests to your profile to improve recommendations.'; return; }
+  for (const person of data) container.append(makeMemberSuggestion(person, { shared: person.shared_interests || [] }));
 }
 async function searchMembers(query) {
   const container = $('memberResults'); container.replaceChildren();
   if (query.length < 2) { container.textContent = 'Type at least 2 characters to search.'; return; }
-  const { data, error } = await supabase.from('community_profiles').select('id,username,display_name').ilike('username', '%' + query + '%').limit(12);
-  if (error) { showError(error); return; }
-  const members = (data || []).filter(member => member.id !== currentUser?.id);
-  if (!members.length) { container.textContent = 'No matching members found.'; return; }
-  for (const member of members) {
-    const row = document.createElement('div'); row.className = 'directory-member';
-    const open = document.createElement('button'); open.type = 'button'; open.className = 'member-name'; open.textContent = member.display_name + ' · @' + member.username;
-    open.addEventListener('click', () => openPublicProfile(member.id));
-    const follow = document.createElement('button'); follow.type = 'button'; follow.className = 'action-button'; follow.textContent = currentFollowIds.has(member.id) ? 'Following' : 'Follow'; follow.disabled = !currentUser;
-    follow.addEventListener('click', async () => { await toggleFollow(member.id); await searchMembers(query); });
-    row.append(open, follow); container.append(row);
+  if (!currentUser || !discoveryAccess.can_discover_friends) {
+    container.textContent = 'Verified peer discovery is required to search members.';
+    return;
   }
+  const { data, error } = await supabase.rpc('community_friend_discovery_candidates', { p_query: query, p_limit: 12 });
+  if (error) { showError(error); return; }
+  if (!data?.length) { container.textContent = 'No matching members in your verified peer group.'; return; }
+  for (const person of data) container.append(makeMemberSuggestion(person, { shared: person.shared_interests || [] }));
+}
+async function loadProfileFriendSuggestions(profile) {
+  const box = $('profileFriendSuggestions'), list = $('profileFriendSuggestionList');
+  if (!box || !list) return;
+  box.hidden = !currentUser || !discoveryAccess.can_discover_friends;
+  list.replaceChildren();
+  if (box.hidden) return;
+  const { data, error } = await supabase.rpc('community_friend_discovery_candidates', { p_query: null, p_limit: 20 });
+  if (error) { showError(error); return; }
+  const interests = new Set((profile.interests || []).map(value => String(value).toLowerCase()));
+  const ranked = (data || []).map(person => ({
+    ...person,
+    profile_shared: (person.interests || []).filter(value => interests.has(String(value).toLowerCase()))
+  })).filter(person => person.user_id !== profile.id)
+    .sort((a,b) => b.profile_shared.length - a.profile_shared.length);
+  for (const person of ranked.slice(0,3)) list.append(makeMemberSuggestion(person, { shared: person.profile_shared }));
+  if (!list.childElementCount) list.textContent = 'No additional peer suggestions yet.';
+}
+async function loadDatingPanel() {
+  const status = $('datingAccessMessage'), toggle = $('datingOptIn'), candidatesBox = $('datingCandidates'), matchesBox = $('datingMatches');
+  if (!status || !toggle || !candidatesBox || !matchesBox) return;
+  candidatesBox.replaceChildren(); matchesBox.replaceChildren();
+  toggle.checked = false; toggle.disabled = true;
+  if (!currentUser) { status.textContent = 'Sign in to view adult-only matching eligibility.'; return; }
+  if (!discoveryAccess.can_date) {
+    status.textContent = discoveryAccess.verification_status === 'under_17' || discoveryAccess.verified_age_band === '17'
+      ? 'Dating is unavailable to anyone under 18. Peer friendship discovery remains separate.'
+      : 'Adult age verification is required. Dating stays locked until a trusted verification process confirms 18+.';
+    return;
+  }
+  const { data: enabled, error: statusError } = await supabase.rpc('community_dating_my_status');
+  if (statusError) { showError(statusError); status.textContent = 'Dating status could not be loaded.'; return; }
+  toggle.disabled = false; toggle.checked = enabled === true;
+  status.textContent = '18+ verified area. Only adults who independently opt in can appear. A match is created only after both people like each other.';
+  if (!toggle.checked) {
+    candidatesBox.textContent = 'Turn on your optional dating profile to see eligible adult members.';
+    return;
+  }
+  const [candidateResult, matchResult] = await Promise.all([
+    supabase.rpc('community_dating_discover', { p_limit: 12 }),
+    supabase.rpc('community_dating_matches')
+  ]);
+  if (candidateResult.error || matchResult.error) { showError(candidateResult.error || matchResult.error); return; }
+  if (matchResult.data?.length) {
+    const heading = document.createElement('h3'); heading.textContent = 'Mutual matches'; matchesBox.append(heading);
+    for (const person of matchResult.data) {
+      const row = document.createElement('div'); row.className = 'dating-member';
+      const name = document.createElement('strong'); name.textContent = person.display_name + ' · @' + person.username;
+      const bio = document.createElement('p'); bio.textContent = person.bio || (person.interests || []).join(' · ');
+      row.append(name, bio); matchesBox.append(row);
+    }
+  } else matchesBox.textContent = 'No mutual matches yet.';
+  if (candidateResult.data?.length) {
+    const heading = document.createElement('h3'); heading.textContent = 'Discover adults'; candidatesBox.append(heading);
+    for (const person of candidateResult.data) {
+      const row = document.createElement('div'); row.className = 'dating-member';
+      const name = document.createElement('strong'); name.textContent = person.display_name + ' · @' + person.username;
+      const bio = document.createElement('p'); bio.textContent = person.bio || (person.interests || []).join(' · ');
+      const like = document.createElement('button'); like.type = 'button'; like.className = 'action-button'; like.textContent = 'Like';
+      like.addEventListener('click', async () => {
+        like.disabled = true;
+        const result = await supabase.rpc('community_dating_like', { p_target_id: person.user_id });
+        if (result.error) { showError(result.error); like.disabled = false; return; }
+        notify(result.data === true ? 'It is a mutual match.' : 'Like sent. Your interest stays private unless it is mutual.');
+        await loadDatingPanel();
+      });
+      row.append(name, bio, like); candidatesBox.append(row);
+    }
+  } else candidatesBox.textContent = 'No eligible adult profiles are available right now.';
 }
 
 async function loadModerationQueue() {
@@ -1090,6 +1179,15 @@ $('reportForm').addEventListener('submit', async (event) => {
   $('reportDetails').value = '';
 });
 $('memberSearch').addEventListener('input', async () => { await searchMembers($('memberSearch').value.trim()); });
+$('datingOptIn').addEventListener('change', async () => {
+  if (!currentUser || !discoveryAccess.can_date) { $('datingOptIn').checked = false; return; }
+  const enabled = $('datingOptIn').checked;
+  $('datingOptIn').disabled = true;
+  const { error } = await supabase.rpc('community_dating_set_enabled', { p_enabled: enabled });
+  if (error) { $('datingOptIn').checked = !enabled; showError(error); }
+  else notify(enabled ? 'Your optional adult dating profile is active.' : 'Your dating profile is paused and your likes were cleared.');
+  await loadDatingPanel();
+});
 $('hashtagSearchInput').addEventListener('input',async()=>{await searchHashtags($('hashtagSearchInput').value.trim());});
 $('redeemCommunityCode').addEventListener('click',async()=>{
  if(!currentUser){openAuth('signup');return;}
