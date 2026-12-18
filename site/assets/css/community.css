@@ -233,3 +233,6 @@ body.maintenance-active{overflow:hidden}
 .profile-peer-suggestions{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .profile-peer-suggestions[hidden]{display:none}
 @media(prefers-reduced-motion:reduce){.social-suggestion-row,.dating-member{transition:none}}
+
+.dating-block-button{justify-self:start;color:var(--muted);font-size:10px}
+.dating-member .dating-block-button:hover{color:var(--danger,#a33)}
