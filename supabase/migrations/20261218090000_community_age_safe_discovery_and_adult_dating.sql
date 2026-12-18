@@ -88,8 +88,8 @@ begin
   select cp.id,cp.username,cp.display_name,cp.interests,
     array(
       select distinct own_interest
-      from unnest(coalesce(viewer_interests,'{}'::text[])) as own_interest
-      where own_interest=any(coalesce(cp.interests,'{}'::text[]))
+      from unnest(coalesce(viewer_interests,'{}'::text[])) as u(interest)
+      where u.interest=any(coalesce(cp.interests,'{}'::text[]))
     ),
     (select count(*)::integer
       from public.community_follows f1
@@ -108,11 +108,11 @@ begin
          or (b.blocker_id=cp.id and b.blocked_id=viewer))
     and not exists(select 1 from public.community_follows f
       where f.follower_id=viewer and f.followed_id=cp.id)
-  order by 6 desc, cardinality(array(
+  order by cardinality(array(
     select distinct own_interest
-    from unnest(coalesce(viewer_interests,'{}'::text[])) as own_interest
-    where own_interest=any(coalesce(cp.interests,'{}'::text[]))
-  )) desc, cp.created_at desc
+    from unnest(coalesce(viewer_interests,'{}'::text[])) as u(interest)
+    where u.interest=any(coalesce(cp.interests,'{}'::text[]))
+  )) desc, 6 desc, cp.created_at desc
   limit greatest(1,least(coalesce(p_limit,5),30));
 end;
 $$;
@@ -185,8 +185,9 @@ create or replace function public.community_dating_discover(p_limit integer defa
 returns table(user_id uuid,username text,display_name text,bio text,interests text[],shared_interests text[])
 language plpgsql stable security definer set search_path=''
 as $$
-declare viewer uuid := (select auth.uid());
-declare viewer_interests text[];
+declare
+  viewer uuid := (select auth.uid());
+  viewer_interests text[];
 begin
   if viewer is null then raise exception 'Authentication required.' using errcode='42501'; end if;
   if not exists(select 1 from public.community_profiles cp
@@ -197,8 +198,8 @@ begin
   return query
   select cp.id,cp.username,cp.display_name,cp.bio,cp.interests,
     array(select distinct own_interest
-      from unnest(coalesce(viewer_interests,'{}'::text[])) as own_interest
-      where own_interest=any(coalesce(cp.interests,'{}'::text[])))
+      from unnest(coalesce(viewer_interests,'{}'::text[])) as u(interest)
+      where u.interest=any(coalesce(cp.interests,'{}'::text[])))
   from public.community_profiles cp
   join public.community_dating_preferences dp on dp.user_id=cp.id and dp.enabled
   where cp.id<>viewer and cp.profile_visibility='public'
@@ -208,9 +209,9 @@ begin
     and not exists(select 1 from public.community_blocks b
       where (b.blocker_id=viewer and b.blocked_id=cp.id)
          or (b.blocker_id=cp.id and b.blocked_id=viewer))
-  order by cardinality(array(select distinct own_interest
-      from unnest(coalesce(viewer_interests,'{}'::text[])) as own_interest
-      where own_interest=any(coalesce(cp.interests,'{}'::text[])))) desc,cp.created_at desc
+  order by cardinality(array(select distinct u.interest
+      from unnest(coalesce(viewer_interests,'{}'::text[])) as u(interest)
+      where u.interest=any(coalesce(cp.interests,'{}'::text[])))) desc,cp.created_at desc
   limit greatest(1,least(coalesce(p_limit,12),30));
 end;
 $$;
