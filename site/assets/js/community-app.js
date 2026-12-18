@@ -407,28 +407,23 @@ async function loadFeed() {
     if (post.status === 'published') {
       const stats = engagementMap.get(post.id) || {};
       const actions = document.createElement('div'); actions.className = 'post-actions';
-      const like = document.createElement('button'); like.type = 'button'; like.className = 'action-button';
-      like.dataset.action = 'like'; like.dataset.postId = post.id;
-      const liked = Boolean(stats.liked_by_me); like.setAttribute('aria-pressed', String(liked));
-      if (liked) like.classList.add('is-active');
-      like.textContent = (liked ? '♥ Liked' : '♡ Like') + ' · ' + Number(stats.like_count || 0);
-      const share = document.createElement('button'); share.type = 'button'; share.className = 'action-button';
-      share.dataset.action = 'share'; share.dataset.postId = post.id; share.textContent = '↗ Share';
-      const suggest = document.createElement('button'); suggest.type = 'button'; suggest.className = 'action-button';
+      const liked = Boolean(stats.liked_by_me);
+      const like = makeSocialAction('like',post.id,'heart',liked?'Unlike':'Like',Number(stats.like_count||0),liked);
+      like.setAttribute('aria-pressed',String(liked));
+      const share = makeSocialAction('share',post.id,'send','Share');
+      const suggest = document.createElement('button'); suggest.type = 'button'; suggest.className = 'action-button text-action';
       suggest.dataset.action = 'suggest'; suggest.dataset.postId = post.id;
       const suggested = Boolean(stats.suggested_by_me); if (suggested) suggest.classList.add('is-active');
       suggest.disabled = suggested; suggest.textContent = suggested ? '✓ Suggested' : '＋ Suggest for Explore · ' + Number(stats.suggestion_count || 0);
       const social=socialMap.get(post.id)||{};
-      const bookmark=document.createElement('button');bookmark.type='button';bookmark.className='action-button';bookmark.dataset.action='bookmark';bookmark.dataset.postId=post.id;
-      const saved=savedIds.has(post.id);bookmark.classList.toggle('is-active',saved);bookmark.textContent=saved?'▣ Saved':'▢ Save';
-      const repost=document.createElement('button');repost.type='button';repost.className='action-button';repost.dataset.action='repost';repost.dataset.postId=post.id;
-      const reposted=repostedIds.has(post.id);repost.classList.toggle('is-active',reposted);repost.textContent=(reposted?'↶ Reposted':'↶ Repost')+' · '+Number(social.repost_count||0);
-      const reply=document.createElement('button');reply.type='button';reply.className='action-button';
-      reply.dataset.action='comment';reply.dataset.postId=post.id;reply.textContent='↩ Reply';
-      const quote=document.createElement('button');quote.type='button';quote.className='action-button';
-      quote.dataset.action='quote';quote.dataset.postId=post.id;quote.textContent='↶ Quote';
-      const views=document.createElement('span');views.className='post-view-count';views.textContent='◉ '+Number(social.view_count||0)+' views';
-      actions.append(like,repost,reply,quote,bookmark,share,suggest,views);
+      const saved=savedIds.has(post.id);
+      const bookmark=makeSocialAction('bookmark',post.id,'bookmark',saved?'Remove saved post':'Save',null,saved);
+      const reposted=repostedIds.has(post.id);
+      const repost=makeSocialAction('repost',post.id,'repeat',reposted?'Undo repost':'Repost',Number(social.repost_count||0),reposted);
+      const reply=makeSocialAction('comment',post.id,'message-circle','Comment');
+      const quote=makeSocialAction('quote',post.id,'quote','Quote');
+      const views=document.createElement('span');views.className='post-view-count post-view-icon';views.innerHTML=socialIcon('eye')+'<span>'+Number(social.view_count||0)+' views</span>';
+      actions.append(like,reply,repost,share,bookmark,quote,suggest,views);
       if (own) {
         const remove=document.createElement('button');remove.type='button';remove.className='action-button';
         remove.dataset.action='delete-post';remove.dataset.postId=post.id;remove.textContent='Delete post';
@@ -557,6 +552,25 @@ async function uploadPostMedia(postId){
  }
 }
 
+function socialIcon(name){
+ const paths={
+  heart:'<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/>',
+  'message-circle':'<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9.2 9.2 0 0 1-4-.9L3 21l1.5-4.4a8.2 8.2 0 1 1 16.5-5.1Z"/>',
+  send:'<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>',
+  bookmark:'<path d="M6 4.8A1.8 1.8 0 0 1 7.8 3h8.4A1.8 1.8 0 0 1 18 4.8V21l-6-4-6 4Z"/>',
+  repeat:'<path d="m17 2 4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="m7 22-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/>',
+  quote:'<path d="M3 21c3-1 5-4 5-8H3V5h8v8c0 4-3 7-8 8Zm10 0c3-1 5-4 5-8h-5V5h8v8c0 4-3 7-8 8Z"/>',
+  eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>'
+ };
+ return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">'+(paths[name]||'')+'</svg>';
+}
+function makeSocialAction(action,postId,icon,label,count=null,active=false){
+ const button=document.createElement('button');button.type='button';button.className='action-button social-icon-button';
+ button.dataset.action=action;button.dataset.postId=postId;button.title=label;button.setAttribute('aria-label',label);
+ if(active)button.classList.add('is-active');
+ button.innerHTML=socialIcon(icon)+(count!==null?'<span class="social-action-count">'+count+'</span>':'');
+ return button;
+}
 function showReactionPicker(postId,anchor){
  const article=anchor.closest('.post');if(!article)return;
  article.querySelector('.reaction-picker')?.remove();
@@ -1119,7 +1133,7 @@ $('postText').addEventListener('input', () => {
 postList.addEventListener('pointerdown',event=>{
  const button=event.target.closest('[data-action="like"]');if(!button)return;
  const postId=button.dataset.postId;reactionPickerOpened=false;
- likeHoldTimer=window.setTimeout(()=>{reactionPickerOpened=true;showReactionPicker(postId,button);},3000);
+ likeHoldTimer=window.setTimeout(()=>{reactionPickerOpened=true;showReactionPicker(postId,button);},450);
 });
 ['pointerup','pointercancel','pointerleave'].forEach(name=>postList.addEventListener(name,()=>{if(likeHoldTimer){window.clearTimeout(likeHoldTimer);likeHoldTimer=null;}}));
 postList.addEventListener('click', async (event) => {
