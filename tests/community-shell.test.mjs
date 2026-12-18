@@ -36,3 +36,19 @@ test('responsive assets and writing helpers exist',()=>{
  assert.match(css,/@media\(max-width:680px\)/);
  assert.match(css,/prefers-reduced-motion/);
 });
+
+test('social discovery is age-banded and dating is adult-only with mutual opt-in',()=>{
+ assert.match(app,/community_my_discovery_access/);
+ assert.match(app,/community_friend_discovery_candidates/);
+ assert.match(app,/community_dating_set_enabled/);
+ assert.match(app,/community_dating_like/);
+ assert.match(app,/community_dating_matches/);
+ assert.match(html,/id="datingPanel"/);
+ assert.match(html,/id="datingOptIn"/);
+ assert.match(html,/id="profileFriendSuggestions"/);
+});
+test('age-safe social discovery does not expose self-declared age controls',()=>{
+ assert.doesNotMatch(html,/id="profileBirthYear"|id="profileAge"/);
+ assert.match(app,/discoveryAccess\.can_date/);
+ assert.match(app,/discoveryAccess\.can_discover_friends/);
+});
