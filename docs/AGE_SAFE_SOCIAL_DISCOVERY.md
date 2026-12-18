@@ -30,3 +30,8 @@ The feature does not expose contact details or automatically open messaging. A s
 3. Test under-17, verified-17, unverified, and verified-18-plus accounts with separate test identities.
 4. Verify RPC permissions, reciprocal-match behavior, block behavior, and opt-out deletion.
 5. Apply this migration before deploying the updated frontend.
+
+
+## Quiet, private entry point
+
+The matching control is not advertised in public sidebars, feeds, or profiles. It appears only as a collapsed **Connection preferences** item inside signed-in account settings, and only after the server reports verified adult eligibility. The control is opt-in; its state and candidate list are private. The server-side age gate and reciprocal-interest checks remain mandatory regardless of UI visibility.
