@@ -1123,6 +1123,7 @@ $('composer').addEventListener('submit', async (event) => {
   if (!currentUser || !currentProfile) { openAuth('signup'); return; }
   const body = postText.value.trim();
   if (!body) return;
+  if (($('postMediaFiles').files||[]).length > 6) { notify('Choose no more than six images for one post.'); return; }
   if (!$('researchAttestation')?.checked) { notify('Please confirm that this is academic or research content, not political activity.'); return; }
   const language = $('postLanguage').value;
   if (!['en','fa'].includes(language)) { notify('Only Persian and English posts are accepted.'); return; }
