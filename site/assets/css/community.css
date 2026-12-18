@@ -273,3 +273,11 @@ body.maintenance-active{overflow:hidden}
 @keyframes reaction-picker-in{from{opacity:0;transform:translateY(7px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:520px){.post-actions{gap:10px}.post-actions .social-icon-button{min-width:30px}.post-actions .social-icon-button svg{width:21px;height:21px}}
 @media(prefers-reduced-motion:reduce){.post-actions .social-icon-button svg,.reaction-picker,.reaction-picker button{transition:none;animation:none}}
+
+
+/* Private, opt-in connection controls inside account settings. */
+.private-connection-settings{margin:16px 0;padding:12px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.private-connection-settings[hidden]{display:none!important}
+.private-connection-settings>summary{cursor:pointer;color:var(--ink);font-size:12px;font-weight:700;list-style-position:inside}
+.private-connection-body{display:grid;gap:9px;padding-top:10px}
+.private-connection-body .dating-list:empty{display:none}
