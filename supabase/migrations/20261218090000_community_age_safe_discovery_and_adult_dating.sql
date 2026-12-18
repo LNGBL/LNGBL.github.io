@@ -279,6 +279,7 @@ as $$
   where mine.liker_id=(select auth.uid())
     and viewer.discovery_age_band='18_plus' and viewer.age_gate_status='adult_verified' and viewer.age_verified_at is not null
     and target.discovery_age_band='18_plus' and target.age_gate_status='adult_verified' and target.age_verified_at is not null
+    and target.profile_visibility='public'
     and not exists(select 1 from public.community_blocks b
       where (b.blocker_id=mine.liker_id and b.blocked_id=mine.liked_id)
          or (b.blocker_id=mine.liked_id and b.blocked_id=mine.liker_id))
