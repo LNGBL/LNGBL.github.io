@@ -743,6 +743,7 @@ async function openPublicProfile(userId) {
   $('publicFollowButton').textContent = currentFollowIds.has(userId) ? 'Unfollow' : 'Follow';
   $('publicCloseFriendButton').hidden = !currentUser || own;
   $('publicCloseFriendButton').textContent = closeFriend.data ? 'Remove Close Friend' : 'Add to Close Friends';
+  $('publicBlockButton').hidden = !currentUser || own;
   $('publicProfileDialog').showModal();
   await loadProfileTimeline(userId,activeProfileTimeline);
   await loadProfileFriendSuggestions(profile);
@@ -1306,6 +1307,7 @@ $('signOutButton').addEventListener('click', async () => {
 $('closeProfileView').addEventListener('click', () => $('publicProfileDialog').close());
 $('publicFollowButton').addEventListener('click', async () => { if (activePublicProfile) { await toggleFollow(activePublicProfile.id); await openPublicProfile(activePublicProfile.id); } });
 $('publicCloseFriendButton').addEventListener('click', async () => { if (activePublicProfile) { await toggleCloseFriend(activePublicProfile.id); await openPublicProfile(activePublicProfile.id); } });
+$('publicBlockButton').addEventListener('click', async () => { if (activePublicProfile) await blockCommunityMember(activePublicProfile.id); });
 document.querySelectorAll('.network-tab').forEach(tab => tab.addEventListener('click', async () => {
   activeNetwork = tab.dataset.network;
   document.querySelectorAll('.network-tab').forEach(item => item.classList.toggle('active', item === tab));
