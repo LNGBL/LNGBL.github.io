@@ -34,6 +34,7 @@ let activeHashtag = null;
 let likeHoldTimer = null;
 let reactionPickerOpened = false;
 let birthdayAlreadySet = false;
+let composerPreviewUrls = [];
 let discoveryAccess = { verified_age_band: null, can_discover_friends: false, can_date: false, verification_status: 'unverified' };
 
 function applyTheme(theme) {
@@ -460,19 +461,52 @@ function mediaExtension(file){
  return map[file.type]||null;
 }
 function renderSlideshow(urls,className){
- const box=document.createElement('div');box.className=className;
- const image=document.createElement('img');image.alt='Community image';image.loading='lazy';image.src=urls[0];box.append(image);
+ const box=document.createElement('div');box.className=className+' instagram-media-frame';
+ const stage=document.createElement('div');stage.className='instagram-media-stage';
+ const image=document.createElement('img');image.alt='Community image';image.loading='lazy';image.decoding='async';image.src=urls[0];stage.append(image);
  if(urls.length>1){
-  let index=0;const controls=document.createElement('div');controls.className='slideshow-controls';
-  const previous=document.createElement('button');previous.type='button';previous.textContent='‹';previous.setAttribute('aria-label','Previous image');
-  const count=document.createElement('span');count.textContent='1 / '+urls.length;
-  const next=document.createElement('button');next.type='button';next.textContent='›';next.setAttribute('aria-label','Next image');
-  const show=()=>{image.src=urls[index];count.textContent=(index+1)+' / '+urls.length;};
+  let index=0;
+  const count=document.createElement('span');count.className='instagram-media-count';count.textContent='1 / '+urls.length;
+  const previous=document.createElement('button');previous.type='button';previous.className='instagram-media-arrow previous';previous.textContent='‹';previous.setAttribute('aria-label','Previous image');
+  const next=document.createElement('button');next.type='button';next.className='instagram-media-arrow next';next.textContent='›';next.setAttribute('aria-label','Next image');
+  const dots=document.createElement('div');dots.className='instagram-media-dots';
+  const indicators=urls.map((_,i)=>{const dot=document.createElement('span');if(i===0)dot.classList.add('active');dots.append(dot);return dot;});
+  const show=()=>{image.src=urls[index];count.textContent=(index+1)+' / '+urls.length;indicators.forEach((dot,i)=>dot.classList.toggle('active',i===index));};
   previous.addEventListener('click',()=>{index=(index-1+urls.length)%urls.length;show();});
   next.addEventListener('click',()=>{index=(index+1)%urls.length;show();});
-  controls.append(previous,count,next);box.append(controls);
+  stage.append(count,previous,next,dots);
  }
+ box.append(stage);
  return box;
+}
+function clearComposerMediaPreview(){
+ composerPreviewUrls.forEach(url=>URL.revokeObjectURL(url));composerPreviewUrls=[];
+ const preview=$('postMediaPreview');if(preview){preview.replaceChildren();preview.hidden=true;}
+}
+function renderComposerMediaPreview(){
+ clearComposerMediaPreview();
+ const files=Array.from($('postMediaFiles').files||[]),preview=$('postMediaPreview');
+ if(!files.length)return;
+ preview.hidden=false;
+ if(files.length>6){const note=document.createElement('p');note.className='media-preview-note is-warning';note.textContent='Select up to six images for one post.';preview.append(note);return;}
+ const allowed=['image/jpeg','image/png','image/webp','image/gif'];
+ const valid=files.filter(file=>allowed.includes(file.type)&&file.size<=8*1024*1024);
+ const invalid=files.length-valid.length;
+ if(!valid.length){const note=document.createElement('p');note.className='media-preview-note is-warning';note.textContent='Choose JPG, PNG, WEBP or GIF images up to 8 MB each.';preview.append(note);return;}
+ composerPreviewUrls=valid.map(file=>URL.createObjectURL(file));
+ const shell=document.createElement('div');shell.className='composer-media-shell';
+ const stage=document.createElement('div');stage.className='instagram-media-stage composer-media-stage';
+ const image=document.createElement('img');image.alt='Preview of selected post image';image.src=composerPreviewUrls[0];stage.append(image);
+ const count=document.createElement('span');count.className='instagram-media-count';count.textContent='1 / '+valid.length;stage.append(count);
+ const thumbs=document.createElement('div');thumbs.className='composer-media-thumbs';
+ composerPreviewUrls.forEach((url,index)=>{
+  const thumb=document.createElement('button');thumb.type='button';thumb.className='composer-media-thumb'+(index===0?' active':'');thumb.setAttribute('aria-label','Preview image '+(index+1));
+  const thumbImage=document.createElement('img');thumbImage.src=url;thumbImage.alt='';thumb.append(thumbImage);
+  thumb.addEventListener('click',()=>{image.src=url;count.textContent=(index+1)+' / '+valid.length;thumbs.querySelectorAll('button').forEach((item,i)=>item.classList.toggle('active',i===index));});
+  thumbs.append(thumb);
+ });
+ shell.append(stage,thumbs);preview.append(shell);
+ if(invalid){const note=document.createElement('p');note.className='media-preview-note is-warning';note.textContent=invalid+' file(s) will be skipped. Use JPG, PNG, WEBP or GIF up to 8 MB.';preview.append(note);}
 }
 async function uploadProfileMedia(){
  const files=Array.from($('profileMediaFiles').files||[]);if(!files.length)return;
@@ -1083,6 +1117,7 @@ $('profileForm').addEventListener('submit', async (event) => {
   notify('Profile saved. You can now use the community.');
   await Promise.all([loadFeed(), loadNetwork(activeNetwork), loadPeopleSuggestions()]);
 });
+$('postMediaFiles').addEventListener('change',renderComposerMediaPreview);
 $('composer').addEventListener('submit', async (event) => {
   event.preventDefault();
   if (!currentUser || !currentProfile) { openAuth('signup'); return; }
@@ -1113,7 +1148,7 @@ $('composer').addEventListener('submit', async (event) => {
       else notify('Post published, but the poll could not be created.');
     }else notify('Post published; add a poll question and at least two options next time.');
   }
-  postText.value='';$('postLink').value='';$('postHashtags').value='';$('postWarning').value='';$('postMediaFiles').value='';$('researchAttestation').checked=false;
+  postText.value='';$('postLink').value='';$('postHashtags').value='';$('postWarning').value='';$('postMediaFiles').value='';clearComposerMediaPreview();$('researchAttestation').checked=false;
   $('postPollToggle').checked=false;$('pollFields').hidden=true;
   ['pollQuestion','pollOption1','pollOption2','pollOption3','pollOption4'].forEach(id=>$(id).value='');
   $('counter').textContent='0 words / 1200';
