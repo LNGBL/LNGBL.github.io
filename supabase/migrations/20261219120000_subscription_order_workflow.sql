@@ -88,8 +88,8 @@ create table if not exists public.subscription_order_weeks (
   week_start date primary key,
   base_capacity integer not null default 50 check (base_capacity=50),
   extra_capacity integer not null default 0 check (extra_capacity in (0,10)),
-  lottery_drawn_at timestamptz,
-  lottery_drawn_by uuid references auth.users(id) on delete set null,
+  random_selection_at timestamptz,
+  random_selection_by uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -255,7 +255,7 @@ $$;
 revoke all on function public.subscription_order_create(uuid,text,text[],text,text,text,text) from public,anon,authenticated;
 grant execute on function public.subscription_order_create(uuid,text,text[],text,text,text,text) to service_role;
 
-create or replace function public.subscription_order_draw_lottery(
+create or replace function public.subscription_order_random_select(
   p_week_start date,
   p_admin_user_id uuid
 ) returns jsonb
@@ -282,10 +282,10 @@ begin
   select * into v_week from public.subscription_order_weeks
   where week_start=p_week_start for update;
   if not found then raise exception 'WEEK_NOT_FOUND'; end if;
-  if v_week.lottery_drawn_at is not null then raise exception 'LOTTERY_ALREADY_DRAWN'; end if;
+  if v_week.random_selection_at is not null then raise exception 'RANDOM_SELECTION_ALREADY_DONE'; end if;
 
   update public.subscription_order_weeks
-  set extra_capacity=10,lottery_drawn_at=now(),lottery_drawn_by=p_admin_user_id,updated_at=now()
+  set extra_capacity=10,random_selection_at=now(),random_selection_by=p_admin_user_id,updated_at=now()
   where week_start=p_week_start;
 
   with picked as (
@@ -312,8 +312,8 @@ begin
   return jsonb_build_object('ok',true,'week_start',p_week_start,'selected',v_selected,'extra_capacity',10);
 end;
 $$;
-revoke all on function public.subscription_order_draw_lottery(date,uuid) from public,anon,authenticated;
-grant execute on function public.subscription_order_draw_lottery(date,uuid) to service_role;
+revoke all on function public.subscription_order_random_select(date,uuid) from public,anon,authenticated;
+grant execute on function public.subscription_order_random_select(date,uuid) to service_role;
 
 create or replace function public.subscription_order_confirm_payment(
   p_request_id uuid,
@@ -480,7 +480,7 @@ begin
     and capacity_status in ('admitted','waitlisted','lottery_selected');
   get diagnostics v_moved = row_count;
 
-  if not exists(select 1 from public.subscription_order_weeks w where w.week_start=v_week_start and w.lottery_drawn_at is not null) then
+  if not exists(select 1 from public.subscription_order_weeks w where w.week_start=v_week_start and w.random_selection_at is not null) then
     with ranked as (
       select r.id,row_number() over(order by r.created_at,r.id) as rn
       from public.subscription_requests r
