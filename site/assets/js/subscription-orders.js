@@ -22,7 +22,7 @@ async function loadCatalog(){
 }
 function statusLabel(row){
  if(row.capacity_status==='waitlisted')return 'صف انتظار ظرفیت';
- if(row.capacity_status==='lottery_selected')return 'انتخاب‌شده در ظرفیت اضافه';
+ if(row.capacity_status==='random_selected')return 'انتخاب‌شده در ظرفیت اضافه';
  const labels={queued:'در صف بررسی',contact_window_wait:'منتظر بازه ارتباط',contact_requested:'درخواست ارتباط ارسال شد',contact_accepted:'درخواست ارتباط پذیرفته شد',awaiting_payment:'در انتظار پرداخت',payment_confirmed:'پرداخت تأیید شد',delivery_wait:'در انتظار تحویل کد',code_ready:'کد آماده است',delivered:'تحویل/فعال‌سازی انجام شد',delivery_blocked:'نیازمند بررسی موجودی کد',cancelled:'لغوشده',rejected:'ردشده'};
  return labels[row.order_stage]||row.order_stage||row.status;
 }
