@@ -80,7 +80,7 @@ function safeError(error: unknown) {
   const message = error instanceof Error ? error.message : "INTERNAL_ERROR";
   const allowed = new Set([
     "AUTH_REQUIRED","ADMIN_UNAUTHORIZED","IRAN_IP_REQUIRED","IP_BLOCKED","IP_IDENTITY_UNAVAILABLE",
-    "PLAN_UNAVAILABLE","PRODUCT_UNAVAILABLE","INVALID_PRODUCTS","INVALID_INITIAL_IMAGE",
+    "PLAN_UNAVAILABLE","PRODUCT_UNAVAILABLE","INVALID_PRODUCTS","IRAN_ONLY","CODE_VAULT_ENTRY_MISSING","INVALID_INITIAL_IMAGE",
     "INITIAL_IMAGE_MISSING","INVALID_REQUEST_HASH","ORDER_NOT_FOUND","INVALID_ORDER_STAGE",
     "CONTACT_WINDOW_CLOSED","CAPACITY_WAITLISTED","QUOTE_REQUIRED","PAYMENT_RECEIPT_REQUIRED",
     "PAYMENT_NOT_CONFIRMED","AUTO_DELIVERY_NOT_DUE","NO_MATCHING_CODE_STOCK",
@@ -392,7 +392,9 @@ Deno.serve(async (req: Request) => {
         const found = await db.from("activation_codes").select("id,plan_id,product_ids,active,uses,max_uses")
           .eq("code_hash", hash).maybeSingle();
         if (found.error || !found.data || !found.data.active || found.data.uses !== 0 || found.data.max_uses !== 1) throw new Error("CODE_NOT_FOUND_OR_INACTIVE");
-        if (found.data.plan_id !== planId || !productIds.every((id: string) => (found.data.product_ids || []).includes(id))) throw new Error("CODE_PLAN_MISMATCH");
+        const codeProducts = [...new Set(found.data.product_ids || [])].sort();
+        const requestedProducts = [...new Set(productIds)].sort();
+        if (found.data.plan_id !== planId || JSON.stringify(codeProducts) !== JSON.stringify(requestedProducts)) throw new Error("CODE_PLAN_MISMATCH");
         const encrypted = await encryptCode(code);
         const saved = await db.from("subscription_code_vault").insert({
           activation_code_ref: String(found.data.id), ciphertext: encrypted.ciphertext, iv: encrypted.iv, created_by: user.id
