@@ -1256,7 +1256,7 @@ $('datingOptIn').addEventListener('change', async () => {
   await loadDatingPanel();
 });
 $('hashtagSearchInput').addEventListener('input',async()=>{await searchHashtags($('hashtagSearchInput').value.trim());});
-$('redeemCommunityCode').addEventListener('click',async()=>{
+if($('redeemCommunityCode')) $('redeemCommunityCode').addEventListener('click',async()=>{
  if(!currentUser){openAuth('signup');return;}
  const code=$('communityPlanCode').value.trim();if(!code){notify('Enter your PX activation code.');return;}
  $('redeemCommunityCode').disabled=true;
