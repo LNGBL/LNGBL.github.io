@@ -6,7 +6,7 @@
 - Legacy 7-day and 14-day paid plans and their unused activation codes are retired; trial plans remain separate.
 - Orders use the existing `subscription_requests` table.
 - Each Iran-local week starts on Saturday. The queue admits the first 50 eligible orders and waitlists the rest.
-- An owner-authorized lottery can select at most 10 waitlisted orders once per week.
+- An owner-authorized random selection can select at most 10 waitlisted orders once per week.
 - Contact requests are only accepted Thursday 20:00–23:00 and Friday 18:00–24:00 in `Asia/Tehran`.
 - Payment confirmation is admin-only. The 48-hour clock starts at the exact server-side payment confirmation timestamp.
 - Activation codes must already exist in `activation_codes`, be one-use, match the selected plan and include all requested products.
@@ -33,4 +33,4 @@ The current `LNGBL/LNGBL.github.io` repository and connected Supabase project do
 
 ## Frontend status
 
-This PR includes a customer order page at `/subscription-orders.html` and an admin panel at `/admin-subscriptions.html`. The customer page supports plan selection, initial image upload, status checks, contact acceptance, payment receipt upload, and viewing an assigned code. The customer page polls the order endpoint so a code assigned by the worker appears automatically after the due time; this is account-portal delivery, not a DM. The admin panel supports queue review, one-time weekly lottery, contact-request state, quoting, payment confirmation, manual code assignment, inventory import, and IP blocking. The contact-request state is not a real DM until the existing messaging system is identified and connected. No production migration or Edge Function deployment is performed by this PR.
+This PR includes a customer order page at `/subscription-orders.html` and an admin panel at `/admin-subscriptions.html`. The customer page supports plan selection, initial image upload, status checks, contact acceptance, payment receipt upload, and viewing an assigned code. The customer page polls the order endpoint so a code assigned by the worker appears automatically after the due time; this is account-portal delivery, not a DM. The admin panel supports queue review, one-time weekly random selection, contact-request state, quoting, payment confirmation, manual code assignment, inventory import, and IP blocking. The contact-request state is not a real DM until the existing messaging system is identified and connected. No production migration or Edge Function deployment is performed by this PR.
