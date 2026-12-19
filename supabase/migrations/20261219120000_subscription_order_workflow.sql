@@ -26,7 +26,7 @@ alter table public.subscription_requests
   check (plan_id in ('irt_21d','irt_1m','irt_3m','irt_6m','irt_12m'));
 
 -- Retire legacy 7/14-day activation codes without deleting historical records.
-update public.activation_codes set active=false where plan_id in ('irt_7d','irt_14d');
+update public.activation_codes set active=false,code=null where plan_id in ('irt_7d','irt_14d');
 alter table public.activation_codes
   add column if not exists order_reserved boolean not null default false;
 
