@@ -90,7 +90,7 @@ function safeError(error: unknown) {
     "PAYMENT_NOT_CONFIRMED","AUTO_DELIVERY_NOT_DUE","NO_MATCHING_CODE_STOCK",
     "CODE_VAULT_KEY_NOT_CONFIGURED","IP_HASH_KEY_NOT_CONFIGURED","IP_RATE_LIMITED","CODE_NOT_FOUND_OR_INACTIVE","CODE_ALREADY_INVENTORIED",
     "CODE_PLAN_MISMATCH","INVALID_AMOUNT","RECEIPT_PATH_INVALID","RECEIPT_FILE_MISSING",
-    "LOTTERY_ALREADY_DRAWN","WEEK_NOT_FOUND","WEEK_NOT_CURRENT","OPEN_ORDER_EXISTS","REQUEST_NOT_ALLOWED","METHOD_NOT_ALLOWED"
+    "RANDOM_SELECTION_ALREADY_DONE","WEEK_NOT_FOUND","WEEK_NOT_CURRENT","OPEN_ORDER_EXISTS","REQUEST_NOT_ALLOWED","METHOD_NOT_ALLOWED"
   ]);
   return allowed.has(message) ? message : "INTERNAL_ERROR";
 }
@@ -385,11 +385,11 @@ Deno.serve(async (req: Request) => {
         const delivered = await orderCode(db, requestId, user.id, false);
         return reply({ ok: true, activation_code: delivered.code, activation_code_ref: delivered.activation_code_ref });
       }
-      if (action === "admin_draw_lottery") {
+      if (action === "admin_random_select") {
         if (!contactWindowOpen()) throw new Error("CONTACT_WINDOW_CLOSED");
         const weekStart = String(body.weekStart || "");
         if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) throw new Error("WEEK_NOT_FOUND");
-        const result = await db.rpc("subscription_order_draw_lottery", { p_week_start: weekStart, p_admin_user_id: user.id });
+        const result = await db.rpc("subscription_order_random_select", { p_week_start: weekStart, p_admin_user_id: user.id });
         if (result.error) throw new Error(result.error.message.split(":")[0].trim());
         return reply(result.data);
       }
