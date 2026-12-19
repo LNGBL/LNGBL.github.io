@@ -378,7 +378,7 @@ Deno.serve(async (req: Request) => {
       if (action === "admin_draw_lottery") {
         if (!contactWindowOpen()) throw new Error("CONTACT_WINDOW_CLOSED");
         const weekStart = String(body.weekStart || "");
-        if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(weekStart)) throw new Error("WEEK_NOT_FOUND");
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(weekStart)) throw new Error("WEEK_NOT_FOUND");
         const result = await db.rpc("subscription_order_draw_lottery", { p_week_start: weekStart, p_admin_user_id: user.id });
         if (result.error) throw new Error(result.error.message.split(":")[0].trim());
         return reply(result.data);
