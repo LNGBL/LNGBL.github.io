@@ -217,7 +217,7 @@ begin
   from public.subscription_requests r
   where r.service_week_start=v_week_start
     and r.capacity_status in ('admitted','lottery_selected')
-    and r.order_stage not in ('cancelled','rejected','delivered');
+    and r.order_stage not in ('cancelled','rejected');
   select 50 + w.extra_capacity into v_capacity_limit
   from public.subscription_order_weeks w where w.week_start=v_week_start;
 
@@ -410,8 +410,8 @@ begin
       where r.activation_code_ref=ac.id::text
     )
   order by ac.created_at asc
-  for update of ac skip locked
-  limit 1;
+  limit 1
+  for update of ac skip locked;
 
   if v_code_ref is null then raise exception 'NO_MATCHING_CODE_STOCK'; end if;
 
@@ -542,7 +542,7 @@ begin
   set uses=uses+1,used=(uses+1>=max_uses),used_at=now(),order_reserved=false
   where id=v_code.id;
   update public.subscription_requests
-  set order_stage='delivered',updated_at=now()
+  set order_stage='delivered',status='approved',reviewed_at=now(),updated_at=now()
   where activation_code_ref=v_code.id::text and learner_user_id=p_user_id;
 
   return jsonb_build_object(
