@@ -5,6 +5,8 @@ import { readFileSync, existsSync } from 'node:fs';
 const migration = readFileSync(new URL('../supabase/migrations/20261219120000_subscription_order_workflow.sql', import.meta.url), 'utf8');
 const edge = readFileSync(new URL('../supabase/functions/langblue-subscription-orders/index.ts', import.meta.url), 'utf8');
 const worker = readFileSync(new URL('../.github/workflows/subscription-order-worker.yml', import.meta.url), 'utf8');
+const membership = readFileSync(new URL('../supabase/migrations/20261219143744_community_membership_private_order_messaging.sql', import.meta.url), 'utf8');
+const membershipPricing = readFileSync(new URL('../supabase/migrations/20261219180000_community_membership_independent_catalog_and_renewal_pricing.sql', import.meta.url), 'utf8');
 const config = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 
 test('paid plan catalogue is restricted to the five current plans', () => {
@@ -54,4 +56,30 @@ test('scheduled worker uses a dedicated secret and five-minute cadence', () => {
   assert.match(worker, /LANGBLUE_SUBSCRIPTION_WORKER_SECRET/);
   assert.match(config, /\[functions\.langblue-subscription-orders\][\s\S]*verify_jwt = false/);
   assert.ok(existsSync(new URL('../docs/SUBSCRIPTION_ORDER_WORKFLOW.md', import.meta.url)));
+});
+
+test('Community Membership has a private order-scoped inbox with owner-only RLS', () => {
+  assert.match(membership, /create table if not exists public\.community_membership_orders/);
+  assert.match(membership, /create table if not exists public\.community_membership_messages/);
+  assert.match(membership, /requester_user_id = \(select auth\.uid\(\)\)/);
+  assert.match(membership, /revoke all on public\.community_membership_messages from anon,authenticated/);
+  assert.match(edge, /membership_create_order/);
+  assert.match(edge, /membership_thread/);
+  assert.match(edge, /membership_admin_queue/);
+  assert.match(edge, /LB-C8F5670A/);
+});
+
+test('membership payment requires owner confirmation and sends a private 48-hour overdue reminder', () => {
+  assert.match(edge, /membership_report_payment/);
+  assert.match(edge, /membership_admin_confirm_payment/);
+  assert.match(edge, /48 \* 60 \* 60 \* 1000/);
+  assert.match(edge, /membership_reminders_sent/);
+  assert.match(edge, /reminder_sent_at/);
+  assert.match(worker, /cron: "\*\/5 \* \* \* \*"/);
+});
+
+test('21-day renewal pricing resets after six months and caps at 1.8 million toman', () => {
+  assert.match(membershipPricing, /last_21d_expires_at \+ interval '6 months' >= now\(\)/);
+  assert.match(membershipPricing, /least\(v_state\.last_21d_price_toman \+ 350000,1800000\)/);
+  assert.match(membershipPricing, /750000/);
 });
