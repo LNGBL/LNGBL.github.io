@@ -4,11 +4,11 @@
 
 insert into public.plans (id,label,days,months,price_irt,active)
 values
-  ('irt_21d','۲۱ روزه',21,null,210000,true),
+  ('irt_21d','۲۱ روزه',21,null,0,true),
   ('irt_1m','۱ ماهه',30,1,0,true),
-  ('irt_3m','۳ ماهه',90,3,900000,true),
-  ('irt_6m','۶ ماهه',180,6,1800000,true),
-  ('irt_12m','۱۲ ماهه',365,12,3650000,true)
+  ('irt_3m','۳ ماهه',90,3,0,true),
+  ('irt_6m','۶ ماهه',180,6,0,true),
+  ('irt_12m','۱۲ ماهه',365,12,0,true)
 on conflict (id) do update
 set label=excluded.label,
     days=excluded.days,
