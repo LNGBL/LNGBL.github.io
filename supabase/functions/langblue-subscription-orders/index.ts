@@ -22,12 +22,12 @@ const sha256 = async (value: string) => {
 };
 const hashIp = async (ip: string) => {
   const secret = Deno.env.get("LANGBLUE_IP_HASH_KEY") || "";
-  const key = await crypto.subtle.importKey("raw", fromHex(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const key = await crypto.subtle.importKey("raw", fromHex(secret, "IP_HASH_KEY_NOT_CONFIGURED"), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(ip));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 };
-const fromHex = (hex: string) => {
-  if (!/^[0-9a-f]{64}$/i.test(hex)) throw new Error("CODE_VAULT_KEY_NOT_CONFIGURED");
+const fromHex = (hex: string, missingError = "CODE_VAULT_KEY_NOT_CONFIGURED") => {
+  if (!/^[0-9a-f]{64}$/i.test(hex)) throw new Error(missingError);
   return Uint8Array.from(hex.match(/.{2}/g)!, (part) => parseInt(part, 16));
 };
 const toBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
@@ -84,7 +84,7 @@ function safeError(error: unknown) {
     "INITIAL_IMAGE_MISSING","INVALID_REQUEST_HASH","ORDER_NOT_FOUND","INVALID_ORDER_STAGE",
     "CONTACT_WINDOW_CLOSED","CAPACITY_WAITLISTED","QUOTE_REQUIRED","PAYMENT_RECEIPT_REQUIRED",
     "PAYMENT_NOT_CONFIRMED","AUTO_DELIVERY_NOT_DUE","NO_MATCHING_CODE_STOCK",
-    "CODE_VAULT_KEY_NOT_CONFIGURED","CODE_NOT_FOUND_OR_INACTIVE","CODE_ALREADY_INVENTORIED",
+    "CODE_VAULT_KEY_NOT_CONFIGURED","IP_HASH_KEY_NOT_CONFIGURED","IP_RATE_LIMITED","CODE_NOT_FOUND_OR_INACTIVE","CODE_ALREADY_INVENTORIED",
     "CODE_PLAN_MISMATCH","INVALID_AMOUNT","RECEIPT_PATH_INVALID","RECEIPT_FILE_MISSING",
     "LOTTERY_ALREADY_DRAWN","WEEK_NOT_FOUND","REQUEST_NOT_ALLOWED","METHOD_NOT_ALLOWED"
   ]);
@@ -361,7 +361,7 @@ Deno.serve(async (req: Request) => {
         if (!current.data.payment_confirmed_at || !["payment_confirmed","delivery_wait","delivery_blocked"].includes(current.data.order_stage)) throw new Error("INVALID_ORDER_STAGE");
         const update = await db.from("subscription_requests").update({
           auto_delivery_enabled: enabled,
-          auto_delivery_due_at: enabled ? (current.data.auto_delivery_due_at || new Date(Date.now()+48*60*60*1000).toISOString()) : null,
+          auto_delivery_due_at: enabled ? new Date(new Date(current.data.payment_confirmed_at).getTime()+48*60*60*1000).toISOString() : null,
           order_stage: enabled ? "delivery_wait" : "payment_confirmed",
           last_delivery_error: null,
           updated_at: new Date().toISOString()
