@@ -404,14 +404,30 @@ Deno.serve(async (req: Request) => {
         const planId = String(body.planId || "");
         const productIds = Array.isArray(body.productIds) ? [...new Set(body.productIds.map((x: unknown) => String(x)))] : [];
         const isCommunity = COMMUNITY_PLAN_IDS.has(planId);
-        if (isCommunity ? productIds.length !== 0 : (!PAID_PLANS.has(planId) || productIds.length < 1 || productIds.length > 7)) throw new Error("CODE_PLAN_MISMATCH");
         if (isCommunity) {
-          const plan = await db.from("community_membership_plans").select("plan_id").eq("plan_id", planId).eq("active", true).maybeSingle();
+          if (productIds.length !== 0) throw new Error("CODE_PLAN_MISMATCH");
+          const plan = await db.from("community_subscription_plans").select("id").eq("id", planId).eq("active", true).maybeSingle();
           if (plan.error || !plan.data) throw new Error("PLAN_UNAVAILABLE");
-        } else {
-          const validProducts = await db.from("products").select("id").in("id", productIds).eq("active", true);
-          if (validProducts.error || (validProducts.data || []).length !== productIds.length) throw new Error("PRODUCT_UNAVAILABLE");
+          const code = generateActivationCode();
+          const codeHash = await sha256(code.toUpperCase());
+          const created = await db.from("community_plan_codes").insert({ plan_id: planId, code_hash: codeHash, active: true }).select("id").single();
+          if (created.error || !created.data) throw new Error(created.error?.code === "23505" ? "CODE_ALREADY_INVENTORIED" : "INTERNAL_ERROR");
+          try {
+            const encrypted = await encryptCode(code);
+            const saved = await db.from("community_plan_code_vault").insert({
+              community_plan_code_id: String(created.data.id), ciphertext: encrypted.ciphertext,
+              iv: encrypted.iv, created_by: user.id
+            });
+            if (saved.error) throw new Error("INTERNAL_ERROR");
+          } catch (error) {
+            await db.from("community_plan_codes").update({ active: false }).eq("id", created.data.id);
+            throw error;
+          }
+          return reply({ ok: true, code, plan_id: planId, community_plan_code_ref: String(created.data.id) });
         }
+        if (!PAID_PLANS.has(planId) || productIds.length < 1 || productIds.length > 7) throw new Error("CODE_PLAN_MISMATCH");
+        const validProducts = await db.from("products").select("id").in("id", productIds).eq("active", true);
+        if (validProducts.error || (validProducts.data || []).length !== productIds.length) throw new Error("PRODUCT_UNAVAILABLE");
         const code = generateActivationCode();
         const codeHash = await sha256(code);
         const created = await db.from("activation_codes").insert({ code_hash: codeHash, plan_id: planId, product_ids: productIds, max_uses: 1, active: true, order_reserved: false }).select("id").single();
@@ -442,9 +458,7 @@ Deno.serve(async (req: Request) => {
             cleared++;
             continue;
           }
-          if (COMMUNITY_PLAN_IDS.has(row.plan_id)) {
-            if ((row.product_ids || []).length !== 0) { skipped++; continue; }
-          } else if (!PAID_PLANS.has(row.plan_id)) {
+          if (!PAID_PLANS.has(row.plan_id)) {
             skipped++;
             continue;
           }
@@ -488,8 +502,31 @@ Deno.serve(async (req: Request) => {
         const planId = String(body.planId || "");
         const productIds = Array.isArray(body.productIds) ? [...new Set(body.productIds.map((x: unknown) => String(x)))] : [];
         const isCommunity = COMMUNITY_PLAN_IDS.has(planId);
-        if ((!isCommunity && (!PAID_PLANS.has(planId) || productIds.length < 1 || productIds.length > 7))
-          || (isCommunity && productIds.length !== 0) || !code || code.length < 8 || code.length > 100) throw new Error("CODE_PLAN_MISMATCH");
+        if (isCommunity) {
+          const normalizedCode = code.toUpperCase();
+          if (productIds.length !== 0 || normalizedCode.length < 8 || normalizedCode.length > 80) throw new Error("CODE_PLAN_MISMATCH");
+          const plan = await db.from("community_subscription_plans").select("id").eq("id", planId).eq("active", true).maybeSingle();
+          if (plan.error || !plan.data) throw new Error("PLAN_UNAVAILABLE");
+          const hash = await sha256(normalizedCode);
+          const existing = await db.from("community_plan_codes").select("id").eq("code_hash", hash).maybeSingle();
+          if (existing.error) throw new Error("INTERNAL_ERROR");
+          if (existing.data) throw new Error("CODE_ALREADY_INVENTORIED");
+          const created = await db.from("community_plan_codes").insert({ plan_id: planId, code_hash: hash, active: true }).select("id").single();
+          if (created.error || !created.data) throw new Error(created.error?.code === "23505" ? "CODE_ALREADY_INVENTORIED" : "INTERNAL_ERROR");
+          try {
+            const encrypted = await encryptCode(normalizedCode);
+            const saved = await db.from("community_plan_code_vault").insert({
+              community_plan_code_id: String(created.data.id), ciphertext: encrypted.ciphertext,
+              iv: encrypted.iv, created_by: user.id
+            });
+            if (saved.error) throw new Error("INTERNAL_ERROR");
+          } catch (error) {
+            await db.from("community_plan_codes").update({ active: false }).eq("id", created.data.id);
+            throw error;
+          }
+          return reply({ ok: true, plan_id: planId, community_plan_code_ref: String(created.data.id) });
+        }
+        if (!PAID_PLANS.has(planId) || !code || code.length < 8 || code.length > 100 || !productIds.length) throw new Error("CODE_PLAN_MISMATCH");
         const hash = await sha256(code);
         const found = await db.from("activation_codes").select("id,plan_id,product_ids,active,uses,max_uses")
           .eq("code_hash", hash).maybeSingle();
@@ -497,10 +534,6 @@ Deno.serve(async (req: Request) => {
         const codeProducts = [...new Set(found.data.product_ids || [])].sort();
         const requestedProducts = [...new Set(productIds)].sort();
         if (found.data.plan_id !== planId || JSON.stringify(codeProducts) !== JSON.stringify(requestedProducts)) throw new Error("CODE_PLAN_MISMATCH");
-        if (isCommunity) {
-          const plan = await db.from("community_membership_plans").select("plan_id").eq("plan_id", planId).eq("active", true).maybeSingle();
-          if (plan.error || !plan.data) throw new Error("PLAN_UNAVAILABLE");
-        }
         const encrypted = await encryptCode(code);
         const saved = await db.from("subscription_code_vault").insert({
           activation_code_ref: String(found.data.id), ciphertext: encrypted.ciphertext, iv: encrypted.iv, created_by: user.id
