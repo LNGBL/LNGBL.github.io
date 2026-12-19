@@ -35,6 +35,33 @@ async function act(action,payload){try{const r=await call(action,payload);say(ac
 $('refreshAdmin').addEventListener('click',()=>load().catch(e=>say(e.message,true)));
 $('generateAndVault').addEventListener('click',async()=>{try{const planId=$('inventoryPlan').value;const r=await call('admin_create_and_inventory',{planId,productIds:[]});$('generatedCode').hidden=false;$('generatedCode').textContent=r.code;try{await navigator.clipboard.writeText(r.code);say('کد جدید ساخته، رمزنگاری و در مخزن ثبت شد؛ نسخه یک‌باره کد نیز کپی شد.');}catch{say('کد ساخته و در مخزن ثبت شد؛ آن را از کادر زیر کپی کن.');}await load();}catch(e){say(e.message,true);}});
 $('addInventory').addEventListener('click',async()=>{try{const code=$('inventoryCode').value.trim();const planId=$('inventoryPlan').value;const r=await call('admin_inventory_add',{code,planId,productIds:[]});$('inventoryCode').value='';say('کد با موفقیت در مخزن رمزنگاری‌شده ثبت شد.');await load();}catch(e){say(e.message,true);}});
+
+async function loadMembership(){
+ const data=await call('membership_admin_queue');
+ const root=$('membershipAdminOrders');if(!root)return;root.innerHTML='';
+ if(!(data.orders||[]).length){root.textContent='هنوز درخواست عضویتی ثبت نشده است.';return;}
+ for(const order of data.orders){
+  const card=document.createElement('article');card.className='order-card';
+  const head=document.createElement('div');head.className='order-toolbar';
+  const title=document.createElement('strong');title.textContent=order.request_ref+' · '+(order.account?.display_name||order.account?.username||order.requester_user_id)+' · '+(order.account?.public_id||'');
+  const status=document.createElement('span');status.className='order-status';status.textContent=order.order_stage;head.append(title,status);card.append(head);
+  const meta=document.createElement('p');meta.className='order-muted';meta.textContent='پلن: '+order.plan_id+' · قیمت پایه: '+Number(order.plan_price_toman).toLocaleString('fa-IR')+' تومان · درخواست: '+order.requested_items;card.append(meta);
+  const thread=document.createElement('div');thread.className='membership-thread';
+  for(const m of (data.messages||[]).filter(x=>x.order_id===order.id)){const item=document.createElement('div');item.className='membership-message '+(m.sender_user_id===order.requester_user_id?'theirs':'mine');const p=document.createElement('p');p.textContent=m.body;const tm=document.createElement('small');tm.textContent=new Date(m.created_at).toLocaleString('fa-IR');item.append(p,tm);thread.append(item);}card.append(thread);
+  const reply=document.createElement('form');reply.className='membership-send';const msg=document.createElement('textarea');msg.placeholder='پاسخ خصوصی به همین عضو…';msg.maxLength=5000;msg.required=true;const send=document.createElement('button');send.textContent='ارسال پیام خصوصی';reply.append(msg,send);reply.onsubmit=async e=>{e.preventDefault();try{await call('membership_admin_send_message',{orderId:order.id,message:msg.value});await loadMembership();say('پیام فقط برای صاحب همین سفارش ارسال شد.');}catch(err){say(err.message,true);}};card.append(reply);
+  if(['requested','quoted'].includes(order.order_stage)){
+   const quote=document.createElement('form');quote.className='membership-send';const amount=document.createElement('input');amount.type='number';amount.min='1';amount.value=order.quote_toman||order.plan_price_toman;amount.placeholder='مبلغ نهایی به تومان';amount.required=true;
+   const instructions=document.createElement('textarea');instructions.placeholder='اطلاعات پرداخت / شماره کارت و نام صاحب حساب';instructions.value=order.payment_instructions||'';instructions.required=true;
+   const submit=document.createElement('button');submit.textContent='ثبت مبلغ و ارسال اطلاعات پرداخت';quote.append(amount,instructions,submit);quote.onsubmit=async e=>{e.preventDefault();try{await call('membership_admin_quote',{orderId:order.id,amountToman:Number(amount.value),paymentInstructions:instructions.value});say('مبلغ و اطلاعات پرداخت در دایرکت خصوصی همان کاربر ارسال شد.');await loadMembership();}catch(err){say(err.message,true);}};card.append(quote);
+  }
+  if(order.order_stage==='payment_reported'){const b=document.createElement('button');b.textContent='تأیید واریز و شروع مهلت ۴۸ ساعته';b.onclick=async()=>{try{const r=await call('membership_admin_confirm_payment',{orderId:order.id});say('پرداخت تأیید شد؛ مهلت تا '+new Date(r.delivery_due_at).toLocaleString('fa-IR')+' ثبت شد.');await loadMembership();}catch(e){say(e.message,true);}};card.append(b);}
+  if(order.delivery_due_at){const due=document.createElement('p');due.className='order-muted';due.textContent='مهلت تحویل: '+new Date(order.delivery_due_at).toLocaleString('fa-IR');card.append(due);}
+  if(['delivery_wait','overdue'].includes(order.order_stage)){const b=document.createElement('button');b.textContent='ثبت تکمیل و تحویل سفارش';b.onclick=async()=>{try{await call('membership_admin_delivered',{orderId:order.id});say('تکمیل سفارش در دایرکت همان کاربر ثبت شد.');await loadMembership();}catch(e){say(e.message,true);}};card.append(b);}
+  root.append(card);
+ }
+}
+$('refreshAdmin').addEventListener('click',()=>loadMembership().catch(e=>say(e.message,true)));
+
 async function bootAdmin(){
  try{
   const {data:{user},error}=await supabase.auth.getUser();
@@ -43,6 +70,7 @@ async function bootAdmin(){
   if(gateError||!data?.ok){ window.location.replace('/'); return; }
   document.body.style.visibility='visible';
   await load();
+  await loadMembership();
  }catch(e){ window.location.replace('/'); }
 }
 bootAdmin();
