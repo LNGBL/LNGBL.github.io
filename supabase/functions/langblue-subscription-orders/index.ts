@@ -4,6 +4,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const ORIGIN = "https://lngbl.github.io";
 const BUCKET = "langblue-payment-receipts";
 const PAID_PLANS = new Set(["irt_21d","irt_1m","irt_3m","irt_6m","irt_12m"]);
+const COMMUNITY_PLAN_IDS = new Set(["community_21d","community_3m","community_6m","community_12m"]);
 const HEADERS = {
   "Access-Control-Allow-Origin": ORIGIN,
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-langblue-worker-secret",
@@ -199,6 +200,12 @@ Deno.serve(async (req: Request) => {
       if (action.startsWith("admin_")) throw error;
       return null;
     });
+
+    if (action === "community_membership_catalog") {
+      const result = await db.rpc("community_membership_quote", { p_user_id: user.id });
+      if (result.error) throw new Error("INTERNAL_ERROR");
+      return reply({ ok: true, plans: result.data || [] });
+    }
 
     if (action === "catalog") {
       const geo = await requireIranAndNotBlocked(req, db);
@@ -396,9 +403,15 @@ Deno.serve(async (req: Request) => {
       if (action === "admin_create_and_inventory") {
         const planId = String(body.planId || "");
         const productIds = Array.isArray(body.productIds) ? [...new Set(body.productIds.map((x: unknown) => String(x)))] : [];
-        if (!PAID_PLANS.has(planId) || productIds.length < 1 || productIds.length > 7) throw new Error("CODE_PLAN_MISMATCH");
-        const validProducts = await db.from("products").select("id").in("id", productIds).eq("active", true);
-        if (validProducts.error || (validProducts.data || []).length !== productIds.length) throw new Error("PRODUCT_UNAVAILABLE");
+        const isCommunity = COMMUNITY_PLAN_IDS.has(planId);
+        if (isCommunity ? productIds.length !== 0 : (!PAID_PLANS.has(planId) || productIds.length < 1 || productIds.length > 7)) throw new Error("CODE_PLAN_MISMATCH");
+        if (isCommunity) {
+          const plan = await db.from("community_membership_plans").select("plan_id").eq("plan_id", planId).eq("active", true).maybeSingle();
+          if (plan.error || !plan.data) throw new Error("PLAN_UNAVAILABLE");
+        } else {
+          const validProducts = await db.from("products").select("id").in("id", productIds).eq("active", true);
+          if (validProducts.error || (validProducts.data || []).length !== productIds.length) throw new Error("PRODUCT_UNAVAILABLE");
+        }
         const code = generateActivationCode();
         const codeHash = await sha256(code);
         const created = await db.from("activation_codes").insert({ code_hash: codeHash, plan_id: planId, product_ids: productIds, max_uses: 1, active: true, order_reserved: false }).select("id").single();
@@ -429,7 +442,9 @@ Deno.serve(async (req: Request) => {
             cleared++;
             continue;
           }
-          if (!PAID_PLANS.has(row.plan_id)) {
+          if (COMMUNITY_PLAN_IDS.has(row.plan_id)) {
+            if ((row.product_ids || []).length !== 0) { skipped++; continue; }
+          } else if (!PAID_PLANS.has(row.plan_id)) {
             skipped++;
             continue;
           }
@@ -472,7 +487,9 @@ Deno.serve(async (req: Request) => {
         const code = String(body.code || "").trim();
         const planId = String(body.planId || "");
         const productIds = Array.isArray(body.productIds) ? [...new Set(body.productIds.map((x: unknown) => String(x)))] : [];
-        if (!PAID_PLANS.has(planId) || !code || code.length < 8 || code.length > 100 || !productIds.length) throw new Error("CODE_PLAN_MISMATCH");
+        const isCommunity = COMMUNITY_PLAN_IDS.has(planId);
+        if ((!isCommunity && (!PAID_PLANS.has(planId) || productIds.length < 1 || productIds.length > 7))
+          || (isCommunity && productIds.length !== 0) || !code || code.length < 8 || code.length > 100) throw new Error("CODE_PLAN_MISMATCH");
         const hash = await sha256(code);
         const found = await db.from("activation_codes").select("id,plan_id,product_ids,active,uses,max_uses")
           .eq("code_hash", hash).maybeSingle();
@@ -480,6 +497,10 @@ Deno.serve(async (req: Request) => {
         const codeProducts = [...new Set(found.data.product_ids || [])].sort();
         const requestedProducts = [...new Set(productIds)].sort();
         if (found.data.plan_id !== planId || JSON.stringify(codeProducts) !== JSON.stringify(requestedProducts)) throw new Error("CODE_PLAN_MISMATCH");
+        if (isCommunity) {
+          const plan = await db.from("community_membership_plans").select("plan_id").eq("plan_id", planId).eq("active", true).maybeSingle();
+          if (plan.error || !plan.data) throw new Error("PLAN_UNAVAILABLE");
+        }
         const encrypted = await encryptCode(code);
         const saved = await db.from("subscription_code_vault").insert({
           activation_code_ref: String(found.data.id), ciphertext: encrypted.ciphertext, iv: encrypted.iv, created_by: user.id
