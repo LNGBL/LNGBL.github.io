@@ -389,6 +389,49 @@ Deno.serve(async (req: Request) => {
         if (result.error) throw new Error(result.error.message.split(":")[0].trim());
         return reply(result.data);
       }
+      if (action === "admin_vault_existing") {
+        const rows = await db.from("activation_codes")
+          .select("id,code,code_hash,plan_id,product_ids,active,uses,max_uses")
+          .not("code", "is", null);
+        if (rows.error) throw new Error("INTERNAL_ERROR");
+        let imported = 0, cleared = 0, skipped = 0;
+        for (const row of rows.data || []) {
+          const code = String(row.code || "").trim();
+          if (!code) continue;
+          if (["irt_7d","irt_14d"].includes(row.plan_id)) {
+            const retired = await db.from("activation_codes").update({ code: null, active: false })
+              .eq("id", row.id).eq("code", row.code);
+            if (retired.error) throw new Error("INTERNAL_ERROR");
+            cleared++;
+            continue;
+          }
+          if (!PAID_PLANS.has(row.plan_id) || row.active !== true || Number(row.uses) !== 0 || Number(row.max_uses) !== 1) {
+            skipped++;
+            continue;
+          }
+          if (await sha256(code) !== row.code_hash) {
+            skipped++;
+            continue;
+          }
+          const existing = await db.from("subscription_code_vault").select("activation_code_ref")
+            .eq("activation_code_ref", String(row.id)).maybeSingle();
+          if (existing.error) throw new Error("INTERNAL_ERROR");
+          if (!existing.data) {
+            const encrypted = await encryptCode(code);
+            const saved = await db.from("subscription_code_vault").insert({
+              activation_code_ref: String(row.id), ciphertext: encrypted.ciphertext,
+              iv: encrypted.iv, created_by: user.id
+            });
+            if (saved.error) throw new Error("INTERNAL_ERROR");
+            imported++;
+          }
+          const clearedRow = await db.from("activation_codes").update({ code: null })
+            .eq("id", row.id).eq("code", row.code);
+          if (clearedRow.error) throw new Error("INTERNAL_ERROR");
+          cleared++;
+        }
+        return reply({ ok: true, imported, cleared_plaintext_rows: cleared, skipped });
+      }
       if (action === "admin_inventory_add") {
         const code = String(body.code || "").trim();
         const planId = String(body.planId || "");
