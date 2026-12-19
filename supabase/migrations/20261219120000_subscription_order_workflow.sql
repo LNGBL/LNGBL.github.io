@@ -408,6 +408,7 @@ begin
   join public.subscription_code_vault v on v.activation_code_ref=ac.id::text
   where ac.plan_id=v_request.plan_id
     and coalesce(ac.product_ids,'{}'::text[]) @> v_request.product_ids
+    and v_request.product_ids @> coalesce(ac.product_ids,'{}'::text[])
     and ac.active=true
     and coalesce(ac.order_reserved,false)=false
     and coalesce(ac.uses,0)=0
