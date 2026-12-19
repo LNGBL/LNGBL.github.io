@@ -6,6 +6,7 @@ const migration = readFileSync(new URL('../supabase/migrations/20261219120000_su
 const edge = readFileSync(new URL('../supabase/functions/langblue-subscription-orders/index.ts', import.meta.url), 'utf8');
 const worker = readFileSync(new URL('../.github/workflows/subscription-order-worker.yml', import.meta.url), 'utf8');
 const membership = readFileSync(new URL('../supabase/migrations/20261219143744_community_membership_private_order_messaging.sql', import.meta.url), 'utf8');
+const membershipRls = readFileSync(new URL('../supabase/migrations/20261219143820_restrict_membership_inbox_reads_to_order_owner.sql', import.meta.url), 'utf8');
 const membershipPricing = readFileSync(new URL('../supabase/migrations/20261219180000_community_membership_independent_catalog_and_renewal_pricing.sql', import.meta.url), 'utf8');
 const config = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 
@@ -61,7 +62,7 @@ test('scheduled worker uses a dedicated secret and five-minute cadence', () => {
 test('Community Membership has a private order-scoped inbox with owner-only RLS', () => {
   assert.match(membership, /create table if not exists public\.community_membership_orders/);
   assert.match(membership, /create table if not exists public\.community_membership_messages/);
-  assert.match(membership, /requester_user_id = \(select auth\.uid\(\)\)/);
+  assert.match(membershipRls, /requester_user_id = \(select auth\.uid\(\)\)/);
   assert.match(membership, /revoke all on public\.community_membership_messages from anon,authenticated/);
   assert.match(edge, /membership_create_order/);
   assert.match(edge, /membership_thread/);
