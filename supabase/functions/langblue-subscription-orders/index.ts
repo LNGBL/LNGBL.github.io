@@ -388,7 +388,7 @@ Deno.serve(async (req: Request) => {
         const planId = String(body.planId || "");
         const productIds = Array.isArray(body.productIds) ? [...new Set(body.productIds.map((x: unknown) => String(x)))] : [];
         if (!PAID_PLANS.has(planId) || !code || code.length < 8 || code.length > 100 || !productIds.length) throw new Error("CODE_PLAN_MISMATCH");
-        const hash = await sha256(code.toUpperCase());
+        const hash = await sha256(code);
         const found = await db.from("activation_codes").select("id,plan_id,product_ids,active,uses,max_uses")
           .eq("code_hash", hash).maybeSingle();
         if (found.error || !found.data || !found.data.active || found.data.uses !== 0 || found.data.max_uses !== 1) throw new Error("CODE_NOT_FOUND_OR_INACTIVE");
