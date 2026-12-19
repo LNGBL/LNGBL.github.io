@@ -316,7 +316,7 @@ Deno.serve(async (req: Request) => {
         ]);
         if (week.error || stock.error || vault.error) throw new Error("INTERNAL_ERROR");
         const vaulted = new Set((vault.data || []).map((item: any) => item.activation_code_ref));
-        const stockCounts: Record<string, number> = {};
+        const stockCounts: Record<string, number> = Object.fromEntries([...PAID_PLANS].map((planId) => [planId, 0]));
         for (const item of stock.data || []) {
           if (vaulted.has(String(item.id))) stockCounts[item.plan_id] = (stockCounts[item.plan_id] || 0) + 1;
         }
