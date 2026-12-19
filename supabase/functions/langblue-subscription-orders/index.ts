@@ -150,7 +150,7 @@ Deno.serve(async (req: Request) => {
       const rollover = await db.rpc("subscription_order_rollover_waitlist");
       if (rollover.error) throw new Error("INTERNAL_ERROR");
       const due = await db.from("subscription_requests")
-        .select("id,order_stage")
+        .select("id,order_stage,delivery_attempts")
         .eq("auto_delivery_enabled", true)
         .lte("auto_delivery_due_at", new Date().toISOString())
         .is("activation_code_ref", null)
@@ -161,7 +161,7 @@ Deno.serve(async (req: Request) => {
       let assigned = 0, stockBlocked = 0;
       for (const order of due.data || []) {
         const attempt = await db.from("subscription_requests")
-          .update({ last_delivery_attempt_at: new Date().toISOString(), delivery_attempts: undefined })
+          .update({ last_delivery_attempt_at: new Date().toISOString(), delivery_attempts: (order.delivery_attempts || 0) + 1 })
           .eq("id", order.id);
         if (attempt.error) console.warn("Unable to record delivery attempt", order.id);
         try {
@@ -220,7 +220,7 @@ Deno.serve(async (req: Request) => {
     if (action === "my_orders") {
       await requireIranAndNotBlocked(req, db);
       const result = await db.from("subscription_requests")
-        .select("id,request_ref,plan_id,product_ids,status,amount_irt,order_stage,service_week_start,capacity_status,created_at,contact_requested_at,contact_accepted_at,payment_confirmed_at,auto_delivery_due_at,receipt_path,activation_code_ref,code_assigned_at,last_delivery_error")
+        .select("id,request_ref,plan_id,product_ids,status,amount_irt,order_stage,service_week_start,capacity_status,created_at,contact_requested_at,contact_accepted_at,payment_confirmed_at,auto_delivery_due_at,receipt_path,activation_code_ref,code_assigned_at,code_delivered_at,last_delivery_error")
         .eq("requester_user_id", user.id)
         .order("created_at", { ascending: false }).limit(25);
       if (result.error) throw new Error("INTERNAL_ERROR");
