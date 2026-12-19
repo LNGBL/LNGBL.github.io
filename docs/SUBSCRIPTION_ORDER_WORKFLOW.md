@@ -20,6 +20,7 @@ Set these Supabase Edge Function secrets before deploying the function:
 
 - `LANGBLUE_CODE_VAULT_KEY`: exactly 64 hexadecimal characters (32 random bytes). Keep a secure backup; losing it makes stored inventory codes unrecoverable.
 - `LANGBLUE_SUBSCRIPTION_WORKER_SECRET`: a long random secret used by the scheduled worker.
+- `LANGBLUE_IP_HASH_KEY`: exactly 64 hexadecimal characters (32 random bytes), used as an HMAC key so raw customer IP addresses are never stored.
 
 Add the same `LANGBLUE_SUBSCRIPTION_WORKER_SECRET` as a GitHub Actions repository secret. The worker workflow runs every five minutes and calls `process_due`. The Edge Function uses `verify_jwt=false` only because the worker has its own secret; every browser action still validates the user's Supabase access token and admin role where required.
 
@@ -29,6 +30,6 @@ Do not deploy the migration or function until the trusted ingress has been verif
 
 The current `LNGBL/LNGBL.github.io` repository and connected Supabase project do not contain a direct-message/conversation schema or a direct-message UI. The `admin_contact_request` action therefore records the approved contact-request state only; it does not pretend to send a DM. Before enabling the purchase workflow end-to-end, connect this action to the actual messaging product or add an approved messaging integration.
 
-## Remaining frontend work
+## Frontend status
 
-This PR adds the order backend, inventory vault, weekly worker, and admin/customer APIs. The customer order screen and admin panel must be wired to `langblue-subscription-orders` before public launch. No production migration or Edge Function deployment is performed by this PR.
+This PR includes a customer order page at `/subscription-orders.html` and an admin panel at `/admin-subscriptions.html`. The customer page supports plan selection, initial image upload, status checks, contact acceptance, payment receipt upload, and viewing an assigned code. The admin panel supports queue review, one-time weekly lottery, contact-request state, quoting, payment confirmation, manual code assignment, inventory import, and IP blocking. The contact-request state is not a real DM until the existing messaging system is identified and connected. No production migration or Edge Function deployment is performed by this PR.
