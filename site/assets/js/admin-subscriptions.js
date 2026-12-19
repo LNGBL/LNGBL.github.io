@@ -11,6 +11,7 @@ function iranWeekStart(){const p=Object.fromEntries(new Intl.DateTimeFormat('en-
 const labels={queued:'در صف',contact_window_wait:'منتظر ساعات ارتباط',contact_requested:'درخواست ارتباط ارسال شد',contact_accepted:'ارتباط پذیرفته شد',awaiting_payment:'در انتظار پرداخت',payment_confirmed:'پرداخت تأیید شد',delivery_wait:'زمان‌سنج ۴۸ ساعته',code_ready:'کد آماده',delivered:'تحویل‌شده',delivery_blocked:'کمبود کد',cancelled:'لغوشده',rejected:'ردشده'};
 async function load(){
  const data=await call('admin_queue');products=(await supabase.from('products').select('id,label').eq('active',true)).data||[];
+ const activeWeek=iranWeekStart();
  $('inventoryProducts').innerHTML=products.map(p=>'<label class="order-plan"><input type="checkbox" name="invProduct" value="'+esc(p.id)+'"><span>'+esc(p.label)+'</span></label>').join('');
  $('weekCapacity').innerHTML=(data.weeks||[]).map(w=>{const count=(data.orders||[]).filter(o=>o.service_week_start===w.week_start&&['admitted','lottery_selected'].includes(o.capacity_status)).length;return '<div class="order-card"><strong>هفته '+esc(w.week_start)+'</strong><p>ظرفیت پایه: ۵۰ · اضافه: '+esc(w.extra_capacity)+' · سفارش‌های پذیرفته‌شده: '+count+'</p><p class="order-muted">'+(w.lottery_drawn_at?'قرعه‌کشی انجام شده':'قرعه‌کشی هنوز انجام نشده')+'</p>'+(w.lottery_drawn_at||w.week_start!==activeWeek?'':'<button data-lottery="'+esc(w.week_start)+'">انتخاب تصادفی حداکثر ۱۰ نفر</button>')+'</div>';}).join('')||'<p class="order-muted">هنوز هفته‌ای ثبت نشده است.</p>';
  $('adminOrders').innerHTML='';
