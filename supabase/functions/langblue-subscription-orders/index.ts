@@ -305,11 +305,17 @@ Deno.serve(async (req: Request) => {
           enriched.push({ ...row, account: (() => { const p = profileMap.get(row.requester_user_id) as any; return p ? { ...p, display_name: p.name || p.username } : null; })(),
             initial_image_url: initial?.data?.signedUrl || null, receipt_url: receipt?.data?.signedUrl || null });
         }
-        const week = await db.from("subscription_order_weeks").select("*").order("week_start", { ascending: false }).limit(4);
-        const stock = await db.from("activation_codes").select("plan_id,id").eq("active", true).eq("uses", 0).eq("order_reserved", false);
-        if (week.error || stock.error) throw new Error("INTERNAL_ERROR");
+        const [week, stock, vault] = await Promise.all([
+          db.from("subscription_order_weeks").select("*").order("week_start", { ascending: false }).limit(4),
+          db.from("activation_codes").select("plan_id,id").eq("active", true).eq("uses", 0).eq("order_reserved", false),
+          db.from("subscription_code_vault").select("activation_code_ref")
+        ]);
+        if (week.error || stock.error || vault.error) throw new Error("INTERNAL_ERROR");
+        const vaulted = new Set((vault.data || []).map((item: any) => item.activation_code_ref));
         const stockCounts: Record<string, number> = {};
-        for (const item of stock.data || []) stockCounts[item.plan_id] = (stockCounts[item.plan_id] || 0) + 1;
+        for (const item of stock.data || []) {
+          if (vaulted.has(String(item.id))) stockCounts[item.plan_id] = (stockCounts[item.plan_id] || 0) + 1;
+        }
         return reply({ ok: true, orders: enriched, weeks: week.data || [], stock: stockCounts, contact_window_open: contactWindowOpen() });
       }
       if (action === "admin_contact_request") {
