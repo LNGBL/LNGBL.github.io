@@ -1,0 +1,33 @@
+name: LangBlue subscription order worker
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: langblue-subscription-order-worker
+  cancel-in-progress: false
+
+jobs:
+  process-due-orders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Process due subscription orders
+        env:
+          WORKER_SECRET: ${{ secrets.LANGBLUE_SUBSCRIPTION_WORKER_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WORKER_SECRET}" ]; then
+            echo "Missing LANGBLUE_SUBSCRIPTION_WORKER_SECRET repository secret."
+            exit 1
+          fi
+          curl --fail-with-body --silent --show-error --max-time 25 \
+            -X POST "https://ocxeyponzzcvlrvwndji.supabase.co/functions/v1/langblue-subscription-orders" \
+            -H "Content-Type: application/json" \
+            -H "x-langblue-worker-secret: ${WORKER_SECRET}" \
+            --data '{"action":"process_due"}'
