@@ -228,10 +228,14 @@ Deno.serve(async (req: Request) => {
       for (const row of result.data || []) {
         let activation_code: string | null = null;
         if (row.activation_code_ref && ["code_ready","delivered"].includes(row.order_stage)) {
-          const vault = await db.from("subscription_code_vault").select("ciphertext,iv")
-            .eq("activation_code_ref", row.activation_code_ref).maybeSingle();
-          if (vault.error || !vault.data) throw new Error("INTERNAL_ERROR");
-          activation_code = await decryptCode(vault.data.ciphertext, vault.data.iv);
+          const [vault, codeState] = await Promise.all([
+            db.from("subscription_code_vault").select("ciphertext,iv").eq("activation_code_ref", row.activation_code_ref).maybeSingle(),
+            db.from("activation_codes").select("uses,active").eq("id", row.activation_code_ref).maybeSingle()
+          ]);
+          if (vault.error || codeState.error) throw new Error("INTERNAL_ERROR");
+          if (vault.data && codeState.data?.active && Number(codeState.data.uses) === 0) {
+            activation_code = await decryptCode(vault.data.ciphertext, vault.data.iv);
+          }
           await db.from("subscription_requests").update({ code_delivered_at: row.code_delivered_at || new Date().toISOString() }).eq("id", row.id).eq("requester_user_id", user.id);
         }
         orders.push({ ...row, activation_code });
@@ -285,14 +289,14 @@ Deno.serve(async (req: Request) => {
           .order("created_at", { ascending: true }).limit(250);
         if (rows.error) throw new Error("INTERNAL_ERROR");
         const ids = [...new Set((rows.data || []).map((r: any) => r.requester_user_id))];
-        const profiles = ids.length ? await db.from("profiles").select("id,username,display_name").in("id", ids) : { data: [], error: null };
+        const profiles = ids.length ? await db.from("profiles").select("id,username,name").in("id", ids) : { data: [], error: null };
         if (profiles.error) throw new Error("INTERNAL_ERROR");
         const profileMap = new Map((profiles.data || []).map((p: any) => [p.id, p]));
         const enriched = [];
         for (const row of rows.data || []) {
           const initial = row.initial_image_path ? await db.storage.from(BUCKET).createSignedUrl(row.initial_image_path, 300) : null;
           const receipt = row.receipt_path ? await db.storage.from(BUCKET).createSignedUrl(row.receipt_path, 300) : null;
-          enriched.push({ ...row, account: profileMap.get(row.requester_user_id) || null,
+          enriched.push({ ...row, account: (() => { const p = profileMap.get(row.requester_user_id) as any; return p ? { ...p, display_name: p.name || p.username } : null; })(),
             initial_image_url: initial?.data?.signedUrl || null, receipt_url: receipt?.data?.signedUrl || null });
         }
         const week = await db.from("subscription_order_weeks").select("*").order("week_start", { ascending: false }).limit(4);
