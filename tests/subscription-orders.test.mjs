@@ -33,6 +33,8 @@ test('contact windows and payment-anchored 48-hour timer are server-side', () =>
 test('Iran-only checks fail closed and use trusted ingress headers, not browser fields', () => {
   assert.match(edge, /cf-ipcountry/);
   assert.match(edge, /cf-connecting-ip/);
+  assert.match(edge, /HMAC/);
+  assert.match(edge, /LANGBLUE_IP_HASH_KEY/);
   assert.match(edge, /country !== "IR"/);
   assert.match(migration, /subscription_ip_denylist/);
 });
