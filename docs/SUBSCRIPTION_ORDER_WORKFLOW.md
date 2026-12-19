@@ -9,7 +9,7 @@
 - An owner-authorized random selection can select at most 10 waitlisted orders once per week.
 - Contact requests are only accepted Thursday 20:00–23:00 and Friday 18:00–24:00 in `Asia/Tehran`.
 - Payment confirmation is admin-only. The 48-hour clock starts at the exact server-side payment confirmation timestamp.
-- Activation codes must already exist in `activation_codes`, be one-use, match the selected plan and include all requested products.
+- Activation codes must be one-use and match the selected plan and exact product set. The admin panel can import eligible pre-registered codes or generate a new code and save it directly into the encrypted vault.
 - Code plaintext is stored only as AES-256-GCM ciphertext in `subscription_code_vault`.
 - The admin panel has a one-time import action that verifies existing `activation_codes.code` values against their hashes, encrypts eligible one-use current-plan codes, then clears their plaintext database fields. Hash mismatches and unsupported stock are skipped for manual review.
 - Code reservation is transactional and one-order-only. The existing redemption RPC now verifies that a reserved code belongs to the account redeeming it.
@@ -33,4 +33,4 @@ The current `LNGBL/LNGBL.github.io` repository and connected Supabase project do
 
 ## Frontend status
 
-This PR includes a customer order page at `/subscription-orders.html` and an admin panel at `/admin-subscriptions.html`. The customer page supports plan selection, initial image upload, status checks, contact acceptance, payment receipt upload, and viewing an assigned code. The customer page polls the order endpoint so a code assigned by the worker appears automatically after the due time; this is account-portal delivery, not a DM. The admin panel supports queue review, one-time weekly random selection, contact-request state, quoting, payment confirmation, manual code assignment, inventory import, and IP blocking. The contact-request state is not a real DM until the existing messaging system is identified and connected. No production migration or Edge Function deployment is performed by this PR.
+This PR includes a customer order page at `/subscription-orders.html` and an admin panel at `/admin-subscriptions.html`. The customer page supports plan selection, initial image upload, status checks, contact acceptance, payment receipt upload, and viewing an assigned code. The customer page polls the order endpoint so a code assigned by the worker appears automatically after the due time; this is account-portal delivery, not a DM. The admin panel supports queue review, one-time weekly random selection, contact-request state, quoting, payment confirmation, manual code assignment, secure import of existing codes, new code generation, and IP blocking. The contact-request state is not a real DM until the existing messaging system is identified and connected. No production migration or Edge Function deployment is performed by this PR.
