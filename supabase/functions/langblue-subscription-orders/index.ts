@@ -135,6 +135,16 @@ async function orderCode(db: any, requestId: string, adminId: string | null, aut
   return { code: await decryptCode(row.ciphertext, row.iv), activation_code_ref: row.activation_code_ref };
 }
 
+
+async function membershipMessage(db: any, orderId: string, senderId: string, body: string) {
+  const clean = String(body || "").trim();
+  if (!clean || clean.length > 5000) throw new Error("INVALID_MESSAGE");
+  const saved = await db.from("community_membership_messages").insert({
+    order_id: orderId, sender_user_id: senderId, body: clean
+  });
+  if (saved.error) throw new Error("INTERNAL_ERROR");
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: HEADERS });
   if (req.method !== "POST") return reply({ ok: false, error: "METHOD_NOT_ALLOWED" }, 405);
@@ -192,12 +202,27 @@ Deno.serve(async (req: Request) => {
           }
         }
       }
-      return reply({ ok: true, checked: due.data?.length || 0, assigned, stock_blocked: stockBlocked, rollover: rollover.data });
+      const overdue = await db.from("community_membership_orders")
+        .select("id,official_user_id,requester_user_id,request_ref")
+        .eq("order_stage", "delivery_wait").lte("delivery_due_at", new Date().toISOString())
+        .is("reminder_sent_at", null).limit(100);
+      if (overdue.error) throw new Error("INTERNAL_ERROR");
+      let reminders = 0;
+      for (const order of overdue.data || []) {
+        const updated = await db.from("community_membership_orders").update({
+          order_stage: "overdue", reminder_sent_at: new Date().toISOString(), updated_at: new Date().toISOString()
+        }).eq("id", order.id).eq("order_stage", "delivery_wait").is("reminder_sent_at", null).select("id").maybeSingle();
+        if (updated.error || !updated.data) continue;
+        await membershipMessage(db, order.id, order.official_user_id,
+          "پیگیری خودکار LangBlue: مهلت ۴۸ ساعته سفارش شما به پایان رسیده و هنوز تکمیل آن ثبت نشده است. درخواست شما در حال پیگیری است؛ پاسخ و زمان‌بندی جدید را در همین گفت‌وگوی خصوصی دریافت می‌کنید.");
+        reminders++;
+      }
+      return reply({ ok: true, checked: due.data?.length || 0, assigned, stock_blocked: stockBlocked, membership_overdue_checked: overdue.data?.length || 0, membership_reminders_sent: reminders, rollover: rollover.data });
     }
 
     const user = await authUser(req, url, anon);
     const role = await isAdmin(db, user.id).catch((error) => {
-      if (action.startsWith("admin_")) throw error;
+      if (action.startsWith("admin_") || action.startsWith("membership_admin_")) throw error;
       return null;
     });
 
@@ -206,6 +231,138 @@ Deno.serve(async (req: Request) => {
       if (result.error) throw new Error("INTERNAL_ERROR");
       return reply({ ok: true, plans: result.data || [] });
     }
+    if (action === "membership_create_order") {
+      const planId = String(body.planId || "");
+      const quoted = await db.rpc("community_membership_quote", { p_user_id: user.id });
+      if (quoted.error) throw new Error("INTERNAL_ERROR");
+      const plan = (quoted.data || []).find((p: any) => p.plan_id === planId);
+      if (!plan) throw new Error("PLAN_UNAVAILABLE");
+      const official = await db.from("community_profiles").select("id").eq("public_id", "LB-C8F5670A").single();
+      if (official.error || !official.data) throw new Error("INTERNAL_ERROR");
+      const created = await db.from("community_membership_orders").insert({
+        requester_user_id: user.id, official_user_id: official.data.id,
+        plan_id: planId, plan_price_toman: plan.price_toman,
+        requested_items: "در انتظار توضیحات کاربر", quantity: "در انتظار تعیین مقدار"
+      }).select("id,request_ref,plan_id,plan_price_toman,order_stage,created_at").single();
+      if (created.error) throw new Error("INTERNAL_ERROR");
+      await membershipMessage(db, created.data.id, official.data.id,
+        "درخواست شما ثبت شد. لطفاً در همین گفت‌وگو بنویسید چه محصول یا خدمتی می‌خواهید و چه مقدار نیاز دارید. پس از بررسی، مبلغ نهایی و اطلاعات پرداخت را همین‌جا اعلام می‌کنیم.");
+      return reply({ ok: true, order: created.data });
+    }
+
+    if (action === "membership_thread") {
+      const orders = await db.from("community_membership_orders")
+        .select("id,request_ref,plan_id,plan_price_toman,renewal_count,requested_items,quantity,order_stage,quote_toman,payment_instructions,payment_reported_at,payment_confirmed_at,delivery_due_at,delivered_at,created_at")
+        .eq("requester_user_id", user.id).order("created_at", { ascending: false }).limit(20);
+      if (orders.error) throw new Error("INTERNAL_ERROR");
+      const ids = (orders.data || []).map((o: any) => o.id);
+      const messages = ids.length ? await db.from("community_membership_messages")
+        .select("id,order_id,sender_user_id,body,created_at").in("order_id", ids).order("created_at", { ascending: true }).limit(500)
+        : { data: [], error: null };
+      if (messages.error) throw new Error("INTERNAL_ERROR");
+      return reply({ ok: true, orders: orders.data || [], messages: messages.data || [] });
+    }
+
+    if (action === "membership_send_message") {
+      const orderId = String(body.orderId || "");
+      const message = String(body.message || "").trim();
+      const order = await db.from("community_membership_orders")
+        .select("id,requester_user_id,official_user_id,order_stage").eq("id", orderId).maybeSingle();
+      if (order.error || !order.data || (order.data.requester_user_id !== user.id && !role)) throw new Error("ORDER_NOT_FOUND");
+      await membershipMessage(db, orderId, user.id, message);
+      if (order.data.requester_user_id === user.id && order.data.order_stage === "requested") {
+        await db.from("community_membership_orders").update({
+          requested_items: message.slice(0, 5000), updated_at: new Date().toISOString()
+        }).eq("id", orderId);
+      }
+      return reply({ ok: true });
+    }
+
+    if (action === "membership_report_payment") {
+      const orderId = String(body.orderId || "");
+      const order = await db.from("community_membership_orders").select("id,requester_user_id,order_stage")
+        .eq("id", orderId).eq("requester_user_id", user.id).maybeSingle();
+      if (order.error || !order.data) throw new Error("ORDER_NOT_FOUND");
+      if (order.data.order_stage !== "quoted") throw new Error("INVALID_ORDER_STAGE");
+      const updated = await db.from("community_membership_orders").update({
+        order_stage: "payment_reported", payment_reported_at: new Date().toISOString(), updated_at: new Date().toISOString()
+      }).eq("id", orderId).eq("order_stage", "quoted").select("id").maybeSingle();
+      if (updated.error || !updated.data) throw new Error("INVALID_ORDER_STAGE");
+      await membershipMessage(db, orderId, user.id, "پرداخت را انجام داده‌ام؛ لطفاً واریز را بررسی و تأیید کنید.");
+      return reply({ ok: true });
+    }
+
+    if (action === "membership_admin_queue") {
+      if (!role) throw new Error("ADMIN_UNAUTHORIZED");
+      const orders = await db.from("community_membership_orders")
+        .select("id,request_ref,requester_user_id,plan_id,plan_price_toman,renewal_count,requested_items,quantity,order_stage,quote_toman,payment_instructions,payment_reported_at,payment_confirmed_at,delivery_due_at,delivered_at,created_at")
+        .order("created_at", { ascending: false }).limit(100);
+      if (orders.error) throw new Error("INTERNAL_ERROR");
+      const ids = (orders.data || []).map((o: any) => o.id);
+      const messages = ids.length ? await db.from("community_membership_messages")
+        .select("id,order_id,sender_user_id,body,created_at").in("order_id", ids).order("created_at", { ascending: true }).limit(1000)
+        : { data: [], error: null };
+      if (messages.error) throw new Error("INTERNAL_ERROR");
+      const users = [...new Set((orders.data || []).map((o: any) => o.requester_user_id))];
+      const profiles = users.length ? await db.from("community_profiles")
+        .select("id,public_id,username,display_name").in("id", users) : { data: [], error: null };
+      if (profiles.error) throw new Error("INTERNAL_ERROR");
+      const map = new Map((profiles.data || []).map((p: any) => [p.id, p]));
+      return reply({ ok: true, orders: (orders.data || []).map((o: any) => ({...o, account: map.get(o.requester_user_id)})), messages: messages.data || [] });
+    }
+
+    if (action === "membership_admin_quote") {
+      if (!role) throw new Error("ADMIN_UNAUTHORIZED");
+      const orderId = String(body.orderId || "");
+      const amount = Number(body.amountToman);
+      const instructions = String(body.paymentInstructions || "").trim();
+      if (!Number.isSafeInteger(amount) || amount <= 0 || !instructions || instructions.length > 1000) throw new Error("INVALID_AMOUNT");
+      const order = await db.from("community_membership_orders").select("order_stage").eq("id", orderId).maybeSingle();
+      if (order.error || !order.data || !["requested","quoted"].includes(order.data.order_stage)) throw new Error("INVALID_ORDER_STAGE");
+      const updated = await db.from("community_membership_orders").update({
+        quote_toman: amount, payment_instructions: instructions, order_stage: "quoted", updated_at: new Date().toISOString()
+      }).eq("id", orderId).select("id").single();
+      if (updated.error) throw new Error("INTERNAL_ERROR");
+      await membershipMessage(db, orderId, user.id, "مبلغ نهایی: " + amount.toLocaleString("fa-IR") + " تومان\nاطلاعات پرداخت:\n" + instructions);
+      return reply({ ok: true });
+    }
+
+    if (action === "membership_admin_confirm_payment") {
+      if (!role) throw new Error("ADMIN_UNAUTHORIZED");
+      const orderId = String(body.orderId || "");
+      const order = await db.from("community_membership_orders").select("order_stage,official_user_id").eq("id", orderId).maybeSingle();
+      if (order.error || !order.data || order.data.order_stage !== "payment_reported") throw new Error("INVALID_ORDER_STAGE");
+      const now = new Date();
+      const due = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+      const updated = await db.from("community_membership_orders").update({
+        order_stage: "delivery_wait", payment_confirmed_at: now.toISOString(),
+        delivery_due_at: due.toISOString(), reminder_sent_at: null, updated_at: now.toISOString()
+      }).eq("id", orderId).eq("order_stage", "payment_reported").select("id").single();
+      if (updated.error) throw new Error("INTERNAL_ERROR");
+      await membershipMessage(db, orderId, user.id, "پرداخت شما تأیید شد. مهلت ارائه سفارش ۴۸ ساعت از زمان تأیید است. اگر تا پایان این مهلت سفارش تکمیل نشود، در همین گفت‌وگوی خصوصی به شما اطلاع می‌دهیم.");
+      return reply({ ok: true, delivery_due_at: due.toISOString() });
+    }
+
+    if (action === "membership_admin_delivered") {
+      if (!role) throw new Error("ADMIN_UNAUTHORIZED");
+      const orderId = String(body.orderId || "");
+      const updated = await db.from("community_membership_orders").update({
+        order_stage: "delivered", delivered_at: new Date().toISOString(), updated_at: new Date().toISOString()
+      }).eq("id", orderId).in("order_stage", ["delivery_wait","overdue"]).select("id").maybeSingle();
+      if (updated.error || !updated.data) throw new Error("INVALID_ORDER_STAGE");
+      await membershipMessage(db, orderId, user.id, "سفارش شما تکمیل و تحویل شد. اگر موردی باقی مانده باشد، لطفاً همین‌جا پیام دهید.");
+      return reply({ ok: true });
+    }
+
+    if (action === "membership_admin_send_message") {
+      if (!role) throw new Error("ADMIN_UNAUTHORIZED");
+      const orderId = String(body.orderId || "");
+      const order = await db.from("community_membership_orders").select("id").eq("id", orderId).maybeSingle();
+      if (order.error || !order.data) throw new Error("ORDER_NOT_FOUND");
+      await membershipMessage(db, orderId, user.id, String(body.message || ""));
+      return reply({ ok: true });
+    }
+
 
     if (action === "catalog") {
       const geo = await requireIranAndNotBlocked(req, db);
