@@ -1,0 +1,8 @@
+
+.membership-thread{display:flex;flex-direction:column;gap:10px;max-height:420px;overflow:auto;padding:12px;background:var(--surface-2,#f4f6f7);border-radius:12px;margin:12px 0}
+.membership-message{max-width:88%;padding:10px 13px;border-radius:12px;background:var(--surface,#fff);border:1px solid var(--border,#d8e0e5);white-space:pre-wrap;overflow-wrap:anywhere}
+.membership-message.mine{align-self:flex-start;background:#e6f3f5}.membership-message.theirs{align-self:flex-end}
+.membership-message p{margin:0 0 6px}.membership-message small{opacity:.7;font-size:.75rem}
+.membership-send{display:grid;gap:8px;margin-top:12px}.membership-send textarea{min-height:90px;padding:12px;border:1px solid var(--border,#ccd5dc);border-radius:10px;font:inherit}
+#membershipPlans .order-plan{display:block;text-align:right;padding:16px;cursor:pointer;border:1px solid var(--border,#ccd5dc);border-radius:12px;background:var(--surface,#fff);color:inherit}
+#membershipPlans .order-plan:hover{border-color:var(--accent,#2b7c85)}
