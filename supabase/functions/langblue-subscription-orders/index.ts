@@ -20,6 +20,12 @@ const sha256 = async (value: string) => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
 };
+const hashIp = async (ip: string) => {
+  const secret = Deno.env.get("LANGBLUE_IP_HASH_KEY") || "";
+  const key = await crypto.subtle.importKey("raw", fromHex(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(ip));
+  return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, "0")).join("");
+};
 const fromHex = (hex: string) => {
   if (!/^[0-9a-f]{64}$/i.test(hex)) throw new Error("CODE_VAULT_KEY_NOT_CONFIGURED");
   return Uint8Array.from(hex.match(/.{2}/g)!, (part) => parseInt(part, 16));
@@ -95,7 +101,7 @@ async function authUser(req: Request, url: string, anon: string) {
 }
 async function requireIranAndNotBlocked(req: Request, db: ReturnType<typeof createClient>) {
   const { country, ip } = trustedIranIp(req);
-  const ipHash = await sha256(ip);
+  const ipHash = await hashIp(ip);
   const denied = await db.from("subscription_ip_denylist").select("ip_hash").eq("ip_hash", ipHash).eq("active", true).maybeSingle();
   if (denied.error) throw new Error("INTERNAL_ERROR");
   if (denied.data) throw new Error("IP_BLOCKED");
@@ -325,6 +331,7 @@ Deno.serve(async (req: Request) => {
         return reply({ ok: true, contact_window_open: true, direct_message_integration: "NOT_CONNECTED_IN_CURRENT_REPOSITORY" });
       }
       if (action === "admin_set_quote") {
+        if (!contactWindowOpen()) throw new Error("CONTACT_WINDOW_CLOSED");
         const amount = Number(body.amountIrt);
         if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("INVALID_AMOUNT");
         const current = await db.from("subscription_requests").select("order_stage,amount_irt").eq("id", requestId).maybeSingle();
@@ -338,6 +345,7 @@ Deno.serve(async (req: Request) => {
         return reply({ ok: true });
       }
       if (action === "admin_confirm_payment") {
+        if (!contactWindowOpen()) throw new Error("CONTACT_WINDOW_CLOSED");
         const result = await db.rpc("subscription_order_confirm_payment", {
           p_request_id: requestId, p_admin_user_id: user.id, p_auto_delivery: body.autoDelivery === true
         });
@@ -345,6 +353,7 @@ Deno.serve(async (req: Request) => {
         return reply(result.data);
       }
       if (action === "admin_toggle_auto_delivery") {
+        if (!contactWindowOpen()) throw new Error("CONTACT_WINDOW_CLOSED");
         const enabled = body.enabled === true;
         const current = await db.from("subscription_requests").select("order_stage,payment_confirmed_at,auto_delivery_enabled")
           .eq("id", requestId).maybeSingle();
@@ -362,10 +371,12 @@ Deno.serve(async (req: Request) => {
         return reply({ ok: true, ...update.data });
       }
       if (action === "admin_manual_deliver") {
+        if (!contactWindowOpen()) throw new Error("CONTACT_WINDOW_CLOSED");
         const delivered = await orderCode(db, requestId, user.id, false);
         return reply({ ok: true, activation_code: delivered.code, activation_code_ref: delivered.activation_code_ref });
       }
       if (action === "admin_draw_lottery") {
+        if (!contactWindowOpen()) throw new Error("CONTACT_WINDOW_CLOSED");
         const weekStart = String(body.weekStart || "");
         if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(weekStart)) throw new Error("WEEK_NOT_FOUND");
         const result = await db.rpc("subscription_order_draw_lottery", { p_week_start: weekStart, p_admin_user_id: user.id });
