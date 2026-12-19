@@ -75,3 +75,4 @@ $('createOrder').addEventListener('click',async()=>{
 });
 $('refreshOrders').addEventListener('click',async()=>{try{await loadOrders();say('وضعیت درخواست‌ها به‌روزرسانی شد.');}catch(e){say(friendly(e),true);}});
 start();
+setInterval(()=>{if(user)loadOrders().catch(()=>{});},30000);
