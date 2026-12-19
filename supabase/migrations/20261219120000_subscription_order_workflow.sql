@@ -266,10 +266,16 @@ as $$
 declare
   v_week public.subscription_order_weeks%rowtype;
   v_selected integer;
+  v_current_week_start date;
 begin
   if not exists(select 1 from public.platform_admins a where a.user_id=p_admin_user_id) then
     raise exception 'ADMIN_UNAUTHORIZED';
   end if;
+  v_current_week_start := (
+    date_trunc('week',(now() at time zone 'Asia/Tehran') + interval '2 days')
+    - interval '2 days'
+  )::date;
+  if p_week_start is distinct from v_current_week_start then raise exception 'WEEK_NOT_CURRENT'; end if;
   perform pg_catalog.pg_advisory_xact_lock(
     pg_catalog.hashtextextended('langblue-subscription-orders:' || p_week_start::text,0)
   );
