@@ -10,6 +10,7 @@ on:
       - "supabase/config.toml"
       - "supabase/functions/langblue-guardian-subscription-consent/**"
       - "supabase/functions/langblue-traffic-guardian/**"
+      - "supabase/functions/langblue-subscription-orders/**"
       - ".github/workflows/langblue-traffic-guardian.yml"
       - "supabase/migrations/**"
 
@@ -53,3 +54,6 @@ jobs:
 
       - name: Type-check LangBlue traffic guardian Edge Function
         run: deno check --node-modules-dir=auto supabase/functions/langblue-traffic-guardian/index.ts
+
+      - name: Type-check subscription orders Edge Function
+        run: deno check --node-modules-dir=auto supabase/functions/langblue-subscription-orders/index.ts

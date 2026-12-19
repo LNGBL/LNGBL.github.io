@@ -29,3 +29,6 @@ verify_jwt = false
 
 [functions.community-media-cleanup]
 verify_jwt = false
+
+[functions.langblue-subscription-orders]
+verify_jwt = false
