@@ -184,7 +184,7 @@ Deno.serve(async (req) => {
     if (phase === "start") {
       const { error } = await client.from("platform_maintenance_state").update({
         mode: "scheduled", starts_at: startedIso,
-        ends_at: new Date(startedAt.getTime() + 15 * 60000).toISOString(),
+        ends_at: new Date(startedAt.getTime() + 16 * 60000).toISOString(),
         reason_fa: "نگهداری شبانه و بررسی سلامت LangBlue در حال انجام است.",
         reason_en: "LangBlue is performing its nightly maintenance and health checks.",
         updated_at: startedIso,
@@ -192,18 +192,24 @@ Deno.serve(async (req) => {
       if (error) throw new Error("Could not enable maintenance mode: " + error.message);
     }
 
-    const [supabaseHealthy, metricsResult, media] = await Promise.all([
+    const [supabaseHealthy, metricsResult, mediaResult] = await Promise.all([
       checkSupabase(url, serviceKey),
       client.rpc("platform_guardian_db_metrics"),
-      phase === "start" ? cleanupMedia(client) : Promise.resolve(null),
+      phase === "start"
+        ? cleanupMedia(client).then((value) => ({ value, error: null })).catch((error) => ({ value: null, error: error instanceof Error ? error.message : String(error) }))
+        : Promise.resolve({ value: null, error: null }),
     ]);
+    const media = mediaResult.value;
     const dbMetrics = metricsResult.data || null;
     const activeConnections = Number(dbMetrics?.active_connections);
     const maxConnections = Number(dbMetrics?.max_connections);
     const dbPressure = !metricsResult.error && Number.isFinite(activeConnections) &&
       Number.isFinite(maxConnections) && maxConnections > 0 && activeConnections >= maxConnections * 0.9;
     const githubHealthy = payload.github_pages_ok === true && payload.github_status_ok === true;
-    const healthy = supabaseHealthy && githubHealthy && !metricsResult.error && !dbPressure;
+    // A single failure in auxiliary telemetry or media cleanup is degraded, not proof
+    // that the public service is unsafe. Core reachability and measured DB pressure
+    // decide whether the site must be placed in emergency mode.
+    const healthy = supabaseHealthy && githubHealthy && !dbPressure;
 
     let mode = "open";
     let endsAt: string | null = null;
@@ -211,7 +217,7 @@ Deno.serve(async (req) => {
     let reasonEn = "LangBlue services are healthy. The site is available again.";
     if (phase === "start" && healthy) {
       mode = "scheduled";
-      endsAt = new Date(startedAt.getTime() + 15 * 60000).toISOString();
+      endsAt = new Date(startedAt.getTime() + 16 * 60000).toISOString();
       reasonFa = "نگهداری برنامه‌ریزی‌شده در حال انجام است؛ زمان بازگشت در شمارش‌گر نمایش داده می‌شود.";
       reasonEn = "Scheduled maintenance is in progress. The countdown shows the expected return time.";
     } else if (!healthy) {
@@ -227,6 +233,7 @@ Deno.serve(async (req) => {
       !payload.github_status_ok ? "GitHub status reports an incident" : null,
       metricsResult.error ? "Supabase database metrics query failed" : null,
       dbPressure ? "Supabase database connection pressure is at least 90%" : null,
+      mediaResult.error ? "Media cleanup failed: " + mediaResult.error : null,
       media?.missingReferenced ? "Referenced media objects are missing from Storage" : null,
     ].filter(Boolean);
     const lastError = issues.length ? issues.join("; ") : null;
