@@ -42,6 +42,8 @@ test('Iran-only checks fail closed and use trusted ingress headers, not browser 
 test('activation code inventory is encrypted and reservation is bound to the redeemer', () => {
   assert.match(edge, /AES-GCM/);
   assert.match(migration, /subscription_code_vault/);
+  assert.match(edge, /admin_vault_existing/);
+  assert.match(edge, /update\(\{ code: null \}\)/);
   assert.match(migration, /order_reserved/);
   assert.match(migration, /CODE_NOT_ASSIGNED_TO_USER/);
   assert.match(migration, /coalesce\(v_plan\.months,0\)>0[\s\S]*make_interval\(months=>v_plan\.months\)/);
