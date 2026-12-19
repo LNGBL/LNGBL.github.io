@@ -261,7 +261,7 @@ Deno.serve(async (req: Request) => {
         .eq("id", requestId).eq("requester_user_id", user.id).maybeSingle();
       if (current.error || !current.data) throw new Error("ORDER_NOT_FOUND");
       if (current.data.order_stage !== "contact_requested") throw new Error("INVALID_ORDER_STAGE");
-      if (!["admitted","lottery_selected"].includes(current.data.capacity_status)) throw new Error("CAPACITY_WAITLISTED");
+      if (!["admitted","random_selected"].includes(current.data.capacity_status)) throw new Error("CAPACITY_WAITLISTED");
       const update = await db.from("subscription_requests").update({
         order_stage: "contact_accepted", contact_accepted_at: new Date().toISOString(), updated_at: new Date().toISOString()
       }).eq("id", requestId).eq("requester_user_id", user.id).eq("order_stage", "contact_requested").select("id").maybeSingle();
@@ -326,7 +326,7 @@ Deno.serve(async (req: Request) => {
         const current = await db.from("subscription_requests").select("id,order_stage,capacity_status")
           .eq("id", requestId).maybeSingle();
         if (current.error || !current.data) throw new Error("ORDER_NOT_FOUND");
-        if (!["admitted","lottery_selected"].includes(current.data.capacity_status)) throw new Error("CAPACITY_WAITLISTED");
+        if (!["admitted","random_selected"].includes(current.data.capacity_status)) throw new Error("CAPACITY_WAITLISTED");
         if (!contactWindowOpen()) {
           await db.from("subscription_requests").update({ order_stage: "contact_window_wait", updated_at: new Date().toISOString() })
             .eq("id", requestId).eq("order_stage", "queued");
