@@ -37,4 +37,14 @@ $('refreshAdmin').addEventListener('click',()=>load().catch(e=>say(e.message,tru
 $('generateAndVault').addEventListener('click',async()=>{try{const planId=$('inventoryPlan').value;const productIds=[...document.querySelectorAll('input[name="invProduct"]:checked')].map(x=>x.value);const r=await call('admin_create_and_inventory',{planId,productIds});$('generatedCode').hidden=false;$('generatedCode').textContent=r.code;try{await navigator.clipboard.writeText(r.code);say('کد جدید ساخته، رمزنگاری و در مخزن ثبت شد؛ نسخه یک‌باره کد نیز کپی شد.');}catch{say('کد ساخته و در مخزن ثبت شد؛ آن را از کادر زیر کپی کن.');}await load();}catch(e){say(e.message,true);}});
 $('importExistingCodes').addEventListener('click',async()=>{try{const r=await call('admin_vault_existing');say('کدهای قابل استفاده رمزنگاری شدند: '+r.imported+' · ردیف‌های متن ساده پاک شدند: '+r.cleared_plaintext_rows+' · موارد نیازمند بررسی: '+r.skipped);await load();}catch(e){say(e.message,true);}});
 $('addInventory').addEventListener('click',async()=>{try{const code=$('inventoryCode').value.trim();const planId=$('inventoryPlan').value;const productIds=[...document.querySelectorAll('input[name="invProduct"]:checked')].map(x=>x.value);const r=await call('admin_inventory_add',{code,planId,productIds});$('inventoryCode').value='';document.querySelectorAll('input[name="invProduct"]').forEach(x=>x.checked=false);say('کد با موفقیت در مخزن رمزنگاری‌شده ثبت شد.');await load();}catch(e){say(e.message,true);}});
-load().catch(e=>say(e.message==='ADMIN_UNAUTHORIZED'?'این حساب دسترسی ادمین ندارد.':e.message,true));
+async function bootAdmin(){
+ try{
+  const {data:{user},error}=await supabase.auth.getUser();
+  if(error||!user||user.id!=='fb4fe27c-1bbd-4b12-b890-fe74abeeaff0') { window.location.replace('/'); return; }
+  const {data,error:gateError}=await supabase.functions.invoke('langblue-subscription-orders',{body:{action:'admin_queue'}});
+  if(gateError||!data?.ok){ window.location.replace('/'); return; }
+  document.body.style.visibility='visible';
+  await load();
+ }catch(e){ window.location.replace('/'); }
+}
+bootAdmin();
