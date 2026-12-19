@@ -86,7 +86,7 @@ function safeError(error: unknown) {
     "PAYMENT_NOT_CONFIRMED","AUTO_DELIVERY_NOT_DUE","NO_MATCHING_CODE_STOCK",
     "CODE_VAULT_KEY_NOT_CONFIGURED","IP_HASH_KEY_NOT_CONFIGURED","IP_RATE_LIMITED","CODE_NOT_FOUND_OR_INACTIVE","CODE_ALREADY_INVENTORIED",
     "CODE_PLAN_MISMATCH","INVALID_AMOUNT","RECEIPT_PATH_INVALID","RECEIPT_FILE_MISSING",
-    "LOTTERY_ALREADY_DRAWN","WEEK_NOT_FOUND","REQUEST_NOT_ALLOWED","METHOD_NOT_ALLOWED"
+    "LOTTERY_ALREADY_DRAWN","WEEK_NOT_FOUND","WEEK_NOT_CURRENT","OPEN_ORDER_EXISTS","REQUEST_NOT_ALLOWED","METHOD_NOT_ALLOWED"
   ]);
   return allowed.has(message) ? message : "INTERNAL_ERROR";
 }
@@ -219,7 +219,7 @@ Deno.serve(async (req: Request) => {
         p_initial_image_path: imagePath, p_country_code: geo.country,
         p_ip_hash: geo.ipHash, p_request_hash: requestHash
       });
-      if (created.error) throw new Error(created.error.message.split(":")[0].trim());
+      if (created.error) throw new Error(created.error.code === "23505" ? "OPEN_ORDER_EXISTS" : created.error.message.split(":")[0].trim());
       return reply(created.data);
     }
 
