@@ -30,7 +30,7 @@ async function load(){
  }
  document.querySelectorAll('[data-lottery]').forEach(b=>b.addEventListener('click',()=>act('admin_draw_lottery',{weekStart:b.dataset.lottery})));
 }
-async function act(action,payload){try{const r=await call(action,payload);say(r.selected!==undefined?'قرعه‌کشی انجام شد؛ '+r.selected+' نفر انتخاب شدند.':'عملیات با موفقیت ثبت شد.');await load();}catch(e){say(e.message==='CONTACT_WINDOW_CLOSED'?'درخواست در صف باقی می‌ماند؛ زمان ارتباط پنج‌شنبه ۲۰ تا ۲۳ و جمعه ۱۸ تا ۲۴ تهران است.':e.message,true);}}
+async function act(action,payload){try{const r=await call(action,payload);say(action==='admin_contact_request'?'وضعیت درخواست ارتباط ثبت شد؛ اما ارسال دایرکت تا اتصال زیرسامانه پیام‌رسانی فعال نیست.':r.selected!==undefined?'قرعه‌کشی انجام شد؛ '+r.selected+' نفر انتخاب شدند.':'عملیات با موفقیت ثبت شد.',action==='admin_contact_request');await load();}catch(e){say(e.message==='CONTACT_WINDOW_CLOSED'?'درخواست در صف باقی می‌ماند؛ زمان ارتباط پنج‌شنبه ۲۰ تا ۲۳ و جمعه ۱۸ تا ۲۴ تهران است.':e.message,true);}}
 $('refreshAdmin').addEventListener('click',()=>load().catch(e=>say(e.message,true)));
 $('addInventory').addEventListener('click',async()=>{try{const code=$('inventoryCode').value.trim();const planId=$('inventoryPlan').value;const productIds=[...document.querySelectorAll('input[name="invProduct"]:checked')].map(x=>x.value);const r=await call('admin_inventory_add',{code,planId,productIds});$('inventoryCode').value='';document.querySelectorAll('input[name="invProduct"]').forEach(x=>x.checked=false);say('کد با موفقیت در مخزن رمزنگاری‌شده ثبت شد.');await load();}catch(e){say(e.message,true);}});
 load().catch(e=>say(e.message==='ADMIN_UNAUTHORIZED'?'این حساب دسترسی ادمین ندارد.':e.message,true));
