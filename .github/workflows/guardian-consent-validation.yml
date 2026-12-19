@@ -13,6 +13,7 @@ on:
       - "supabase/functions/langblue-subscription-orders/**"
       - ".github/workflows/langblue-traffic-guardian.yml"
       - "supabase/migrations/**"
+      - "tests/temporary-service-protection.test.mjs"
 
 permissions:
   contents: read
@@ -32,6 +33,7 @@ jobs:
         run: |
           node --check site/assets/js/community-app.js
           node --check site/assets/js/writing-tools.js
+          node --test tests/temporary-service-protection.test.mjs
       - name: Verify scheduled secret-key request wiring
         run: |
           python3 - <<'PY'

@@ -2,9 +2,11 @@ name: LangBlue traffic and maintenance guardian
 
 on:
   schedule:
-    # 23:59 Asia/Tehran start; then hourly health rechecks at :44 UTC (00:14 is the planned finish).
-    - cron: "29 20 * * *"
-    - cron: "44 * * * *"
+    # Thursday 23:59 Asia/Tehran start; Friday 00:15 finish (Iran is UTC+03:30).
+    - cron: "29 20 * * 4"
+    - cron: "45 20 * * 4"
+    # Separate hourly health checks; they do not initiate scheduled maintenance.
+    - cron: "14 * * * *"
   workflow_dispatch:
     inputs:
       phase:
@@ -38,9 +40,9 @@ jobs:
         run: |
           if [ -n "$MANUAL_PHASE" ]; then
             PHASE="$MANUAL_PHASE"
-          elif [ "$SCHEDULE" = "29 20 * * *" ]; then
+          elif [ "$SCHEDULE" = "29 20 * * 4" ]; then
             PHASE="start"
-          elif [ "$SCHEDULE" = "44 * * * *" ] && [ "$(date -u +%H)" = "20" ]; then
+          elif [ "$SCHEDULE" = "45 20 * * 4" ]; then
             PHASE="finish"
           else
             PHASE="emergency_recheck"
