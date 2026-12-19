@@ -182,6 +182,11 @@ begin
   ) then
     raise exception 'PRODUCT_UNAVAILABLE';
   end if;
+  if (select count(*) from public.subscription_requests r
+      where r.ip_hash=p_ip_hash and r.created_at>now()-interval '10 minutes'
+        and r.order_stage not in ('cancelled','rejected')) >= 3 then
+    raise exception 'IP_RATE_LIMITED';
+  end if;
   if p_initial_image_path is null
     or p_initial_image_path !~ ('^' || p_user_id::text || '/orders/[0-9a-f-]{36}\.(jpg|jpeg|png|webp)$')
   then
@@ -265,6 +270,9 @@ begin
   if not exists(select 1 from public.platform_admins a where a.user_id=p_admin_user_id) then
     raise exception 'ADMIN_UNAUTHORIZED';
   end if;
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('langblue-subscription-orders:' || p_week_start::text,0)
+  );
   select * into v_week from public.subscription_order_weeks
   where week_start=p_week_start for update;
   if not found then raise exception 'WEEK_NOT_FOUND'; end if;
