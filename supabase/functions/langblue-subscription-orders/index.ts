@@ -415,7 +415,7 @@ Deno.serve(async (req: Request) => {
       }
       if (action === "admin_vault_existing") {
         const rows = await db.from("activation_codes")
-          .select("id,code,code_hash,plan_id,product_ids,active,uses,max_uses")
+          .select("id,code,code_hash,plan_id,product_ids,active,uses,max_uses,expires_at")
           .not("code", "is", null);
         if (rows.error) throw new Error("INTERNAL_ERROR");
         let imported = 0, cleared = 0, skipped = 0;
@@ -429,7 +429,19 @@ Deno.serve(async (req: Request) => {
             cleared++;
             continue;
           }
-          if (!PAID_PLANS.has(row.plan_id) || row.active !== true || Number(row.uses) !== 0 || Number(row.max_uses) !== 1) {
+          if (!PAID_PLANS.has(row.plan_id)) {
+            skipped++;
+            continue;
+          }
+          const consumed = Number(row.uses || 0) >= Number(row.max_uses || 1);
+          const expired = row.expires_at && new Date(row.expires_at).getTime() <= Date.now();
+          if (row.active !== true || consumed || expired) {
+            const cleaned = await db.from("activation_codes").update({ code: null }).eq("id", row.id).eq("code", row.code);
+            if (cleaned.error) throw new Error("INTERNAL_ERROR");
+            cleared++;
+            continue;
+          }
+          if (Number(row.uses) !== 0 || Number(row.max_uses) !== 1) {
             skipped++;
             continue;
           }
