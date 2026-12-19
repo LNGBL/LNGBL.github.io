@@ -20,7 +20,7 @@ test('weekly order capacity is 50 plus one owner-approved random draw of at most
   assert.match(migration, /base_capacity integer not null default 50 check \(base_capacity=50\)/);
   assert.match(migration, /extra_capacity integer not null default 0 check \(extra_capacity in \(0,10\)\)/);
   assert.match(migration, /order by random\(\)[\s\S]*limit 10/);
-  assert.match(migration, /LOTTERY_ALREADY_DRAWN/);
+  assert.match(migration, /RANDOM_SELECTION_ALREADY_DONE/);
 });
 
 test('contact windows and payment-anchored 48-hour timer are server-side', () => {
