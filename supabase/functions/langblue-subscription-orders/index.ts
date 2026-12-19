@@ -99,7 +99,7 @@ async function authUser(req: Request, url: string, anon: string) {
   if (result.error || !result.data.user) throw new Error("AUTH_REQUIRED");
   return result.data.user;
 }
-async function requireIranAndNotBlocked(req: Request, db: ReturnType<typeof createClient>) {
+async function requireIranAndNotBlocked(req: Request, db: any) {
   const { country, ip } = trustedIranIp(req);
   const ipHash = await hashIp(ip);
   const denied = await db.from("subscription_ip_denylist").select("ip_hash").eq("ip_hash", ipHash).eq("active", true).maybeSingle();
@@ -107,20 +107,20 @@ async function requireIranAndNotBlocked(req: Request, db: ReturnType<typeof crea
   if (denied.data) throw new Error("IP_BLOCKED");
   return { country, ipHash };
 }
-async function isAdmin(db: ReturnType<typeof createClient>, userId: string) {
+async function isAdmin(db: any, userId: string) {
   const grant = await db.from("platform_admins").select("role").eq("user_id", userId).maybeSingle();
   if (grant.error) throw new Error("INTERNAL_ERROR");
   if (!grant.data) throw new Error("ADMIN_UNAUTHORIZED");
   return grant.data.role as string;
 }
-async function audit(db: ReturnType<typeof createClient>, requestId: string, actorId: string | null, eventType: string, previous: string | null, next: string | null, metadata: Record<string, unknown> = {}) {
+async function audit(db: any, requestId: string, actorId: string | null, eventType: string, previous: string | null, next: string | null, metadata: Record<string, unknown> = {}) {
   const result = await db.from("subscription_order_events").insert({
     request_id: requestId, actor_user_id: actorId, event_type: eventType,
     previous_stage: previous, new_stage: next, metadata
   });
   if (result.error) throw new Error("INTERNAL_ERROR");
 }
-async function orderCode(db: ReturnType<typeof createClient>, requestId: string, adminId: string | null, auto: boolean) {
+async function orderCode(db: any, requestId: string, adminId: string | null, auto: boolean) {
   const result = await db.rpc("subscription_order_claim_code", {
     p_request_id: requestId, p_admin_user_id: adminId, p_auto: auto
   });
@@ -140,7 +140,7 @@ Deno.serve(async (req: Request) => {
   const anon = Deno.env.get("SUPABASE_ANON_KEY");
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !anon || !service) return reply({ ok: false, error: "SERVER_CONFIGURATION_ERROR" }, 500);
-  const db = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  const db: any = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
 
   let body: Record<string, any>;
   try { body = await readJson(req); } catch (error) { return reply({ ok: false, error: safeError(error) }, 400); }
