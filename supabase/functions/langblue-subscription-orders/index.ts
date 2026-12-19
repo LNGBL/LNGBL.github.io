@@ -508,23 +508,39 @@ Deno.serve(async (req: Request) => {
           const plan = await db.from("community_subscription_plans").select("id").eq("id", planId).eq("active", true).maybeSingle();
           if (plan.error || !plan.data) throw new Error("PLAN_UNAVAILABLE");
           const hash = await sha256(normalizedCode);
-          const existing = await db.from("community_plan_codes").select("id").eq("code_hash", hash).maybeSingle();
+          const existing = await db.from("community_plan_codes")
+            .select("id,plan_id,active,redeemed_at,expires_at").eq("code_hash", hash).maybeSingle();
           if (existing.error) throw new Error("INTERNAL_ERROR");
-          if (existing.data) throw new Error("CODE_ALREADY_INVENTORIED");
-          const created = await db.from("community_plan_codes").insert({ plan_id: planId, code_hash: hash, active: true }).select("id").single();
-          if (created.error || !created.data) throw new Error(created.error?.code === "23505" ? "CODE_ALREADY_INVENTORIED" : "INTERNAL_ERROR");
+          let codeRef: string;
+          let createdNew = false;
+          if (existing.data) {
+            if (existing.data.plan_id !== planId) throw new Error("CODE_PLAN_MISMATCH");
+            if (existing.data.active !== true || existing.data.redeemed_at || (existing.data.expires_at && new Date(existing.data.expires_at).getTime() <= Date.now())) {
+              throw new Error("CODE_NOT_FOUND_OR_INACTIVE");
+            }
+            const vaulted = await db.from("community_plan_code_vault").select("community_plan_code_id")
+              .eq("community_plan_code_id", String(existing.data.id)).maybeSingle();
+            if (vaulted.error) throw new Error("INTERNAL_ERROR");
+            if (vaulted.data) throw new Error("CODE_ALREADY_INVENTORIED");
+            codeRef = String(existing.data.id);
+          } else {
+            const created = await db.from("community_plan_codes").insert({ plan_id: planId, code_hash: hash, active: true }).select("id").single();
+            if (created.error || !created.data) throw new Error(created.error?.code === "23505" ? "CODE_ALREADY_INVENTORIED" : "INTERNAL_ERROR");
+            codeRef = String(created.data.id);
+            createdNew = true;
+          }
           try {
             const encrypted = await encryptCode(normalizedCode);
             const saved = await db.from("community_plan_code_vault").insert({
-              community_plan_code_id: String(created.data.id), ciphertext: encrypted.ciphertext,
+              community_plan_code_id: codeRef, ciphertext: encrypted.ciphertext,
               iv: encrypted.iv, created_by: user.id
             });
-            if (saved.error) throw new Error("INTERNAL_ERROR");
+            if (saved.error) throw new Error(saved.error.code === "23505" ? "CODE_ALREADY_INVENTORIED" : "INTERNAL_ERROR");
           } catch (error) {
-            await db.from("community_plan_codes").update({ active: false }).eq("id", created.data.id);
+            if (createdNew) await db.from("community_plan_codes").update({ active: false }).eq("id", codeRef);
             throw error;
           }
-          return reply({ ok: true, plan_id: planId, community_plan_code_ref: String(created.data.id) });
+          return reply({ ok: true, plan_id: planId, community_plan_code_ref: codeRef });
         }
         if (!PAID_PLANS.has(planId) || !code || code.length < 8 || code.length > 100 || !productIds.length) throw new Error("CODE_PLAN_MISMATCH");
         const hash = await sha256(code);
