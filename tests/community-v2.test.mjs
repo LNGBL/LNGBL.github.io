@@ -9,7 +9,7 @@ const migrationDir=new URL('../supabase/migrations/',import.meta.url);
 const safetyMigration=readFileSync(new URL('../supabase/migrations/20261211030000_community_policy_safety_and_rpc_hardening.sql',import.meta.url),'utf8');
 
 test('community v2 exposes social composer, profile media and saved activity controls',()=>{
-  for(const id of ['postLink','postHashtags','postPollToggle','pollQuestion','postMediaFiles','profileMediaFiles','profileMediaManager','publicProfileMedia','publicProfileTimeline','hashtagSearchInput','communityPlanCode','newPostsBubble','commentDialog']) {
+  for(const id of ['postLink','postHashtags','postPollToggle','pollQuestion','postMediaFiles','profileMediaFiles','profileMediaManager','publicProfileMedia','publicProfileTimeline','hashtagSearchInput','communityPlans','newPostsBubble','commentDialog']) {
     assert.ok(html.includes('id="'+id+'"'),id);
   }
   assert.match(html,/data-feed="saved"/);
