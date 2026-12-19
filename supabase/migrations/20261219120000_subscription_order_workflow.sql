@@ -25,12 +25,8 @@ alter table public.subscription_requests
   add constraint subscription_requests_plan_valid
   check (plan_id in ('irt_21d','irt_1m','irt_3m','irt_6m','irt_12m'));
 
-alter table public.activation_codes
-  add constraint activation_codes_current_paid_plans_check
-  check (plan_id not in ('irt_7d','irt_14d')) not valid;
-alter table public.activation_codes
-  validate constraint activation_codes_current_paid_plans_check;
-
+-- Retire legacy 7/14-day activation codes without deleting historical records.
+update public.activation_codes set active=false where plan_id in ('irt_7d','irt_14d');
 alter table public.activation_codes
   add column if not exists order_reserved boolean not null default false;
 
@@ -161,6 +157,7 @@ declare
   v_plan public.plans%rowtype;
   v_week_start date;
   v_used integer;
+  v_capacity_limit integer;
   v_capacity_status text;
   v_request public.subscription_requests%rowtype;
 begin
@@ -221,8 +218,10 @@ begin
   where r.service_week_start=v_week_start
     and r.capacity_status in ('admitted','lottery_selected')
     and r.order_stage not in ('cancelled','rejected','delivered');
+  select 50 + w.extra_capacity into v_capacity_limit
+  from public.subscription_order_weeks w where w.week_start=v_week_start;
 
-  v_capacity_status := case when v_used < 50 then 'admitted' else 'waitlisted' end;
+  v_capacity_status := case when v_used < v_capacity_limit then 'admitted' else 'waitlisted' end;
 
   insert into public.subscription_requests(
     request_hash,requester_user_id,learner_user_id,product_ids,plan_id,
@@ -402,6 +401,7 @@ begin
   where ac.plan_id=v_request.plan_id
     and coalesce(ac.product_ids,'{}'::text[]) @> v_request.product_ids
     and ac.active=true
+    and coalesce(ac.order_reserved,false)=false
     and coalesce(ac.uses,0)=0
     and coalesce(ac.max_uses,1)=1
     and (ac.expires_at is null or ac.expires_at>now())
@@ -415,6 +415,7 @@ begin
 
   if v_code_ref is null then raise exception 'NO_MATCHING_CODE_STOCK'; end if;
 
+  update public.activation_codes set order_reserved=true where id::text=v_code_ref;
   update public.subscription_requests
   set activation_code_ref=v_code_ref,
       code_assigned_at=now(),
@@ -518,6 +519,14 @@ begin
   select * into v_plan from public.plans where id=v_code.plan_id and active=true;
   if not found then return jsonb_build_object('ok',false,'error','PLAN_UNAVAILABLE'); end if;
   if v_plan.days<=0 then return jsonb_build_object('ok',false,'error','INVALID_PLAN'); end if;
+  if coalesce(v_code.order_reserved,false) and not exists (
+    select 1 from public.subscription_requests r
+    where r.activation_code_ref=v_code.id::text
+      and r.learner_user_id=p_user_id
+      and r.order_stage in ('code_ready','delivered')
+  ) then
+    return jsonb_build_object('ok',false,'error','CODE_NOT_ASSIGNED_TO_USER');
+  end if;
 
   v_starts_at:=now();
   v_expires_at:=case
@@ -532,6 +541,9 @@ begin
   update public.activation_codes
   set uses=uses+1,used=(uses+1>=max_uses),used_at=now(),order_reserved=false
   where id=v_code.id;
+  update public.subscription_requests
+  set order_stage='delivered',updated_at=now()
+  where activation_code_ref=v_code.id::text and learner_user_id=p_user_id;
 
   return jsonb_build_object(
     'ok',true,
