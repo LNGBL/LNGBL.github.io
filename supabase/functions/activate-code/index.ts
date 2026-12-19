@@ -109,5 +109,6 @@ Deno.serve(async (req) => {
       months: plan.months,
       price_irt: plan.price_irt,
     },
+    community_membership: redeemed.community_membership || null,
   });
 });
