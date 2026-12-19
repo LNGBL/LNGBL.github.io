@@ -63,7 +63,7 @@ alter table public.subscription_requests
   )),
   add constraint subscription_requests_capacity_status_check
   check (capacity_status is null or capacity_status in (
-    'admitted','waitlisted','lottery_selected','deferred','cancelled'
+    'admitted','waitlisted','random_selected','deferred','cancelled'
   )),
   add constraint subscription_requests_country_code_check
   check (country_code is null or country_code = 'IR');
@@ -221,7 +221,7 @@ begin
   select count(*) into v_used
   from public.subscription_requests r
   where r.service_week_start=v_week_start
-    and r.capacity_status in ('admitted','lottery_selected')
+    and r.capacity_status in ('admitted','random_selected')
     and r.order_stage not in ('cancelled','rejected');
   select 50 + w.extra_capacity into v_capacity_limit
   from public.subscription_order_weeks w where w.week_start=v_week_start;
@@ -299,13 +299,13 @@ begin
     for update skip locked
   ), updated as (
     update public.subscription_requests r
-    set capacity_status='lottery_selected',updated_at=now()
+    set capacity_status='random_selected',updated_at=now()
     from picked p
     where r.id=p.id
     returning r.id
   )
   insert into public.subscription_order_events(request_id,actor_user_id,event_type,previous_stage,new_stage,metadata)
-  select u.id,p_admin_user_id,'lottery_selected','queued','queued',jsonb_build_object('week_start',p_week_start)
+  select u.id,p_admin_user_id,'random_selected','queued','queued',jsonb_build_object('week_start',p_week_start)
   from updated u;
 
   get diagnostics v_selected = row_count;
@@ -477,7 +477,7 @@ begin
       updated_at=now()
   where service_week_start<v_week_start
     and order_stage in ('queued','contact_window_wait')
-    and capacity_status in ('admitted','waitlisted','lottery_selected');
+    and capacity_status in ('admitted','waitlisted','random_selected');
   get diagnostics v_moved = row_count;
 
   if not exists(select 1 from public.subscription_order_weeks w where w.week_start=v_week_start and w.random_selection_at is not null) then
