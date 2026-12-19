@@ -269,11 +269,15 @@ Deno.serve(async (req: Request) => {
       const order = await db.from("community_membership_orders")
         .select("id,requester_user_id,official_user_id,order_stage").eq("id", orderId).maybeSingle();
       if (order.error || !order.data || (order.data.requester_user_id !== user.id && !role)) throw new Error("ORDER_NOT_FOUND");
-      await membershipMessage(db, orderId, user.id, message);
-      if (order.data.requester_user_id === user.id && order.data.order_stage === "requested") {
-        await db.from("community_membership_orders").update({
-          requested_items: message.slice(0, 5000), updated_at: new Date().toISOString()
+      const item = String(body.item || "").trim();
+      const quantity = String(body.quantity || "").trim();
+      const combined = item && quantity ? "محصول یا خدمت: " + item + "\\nمقدار: " + quantity + (message ? "\\nتوضیحات: " + message : "") : message;
+      await membershipMessage(db, orderId, user.id, combined);
+      if (order.data.requester_user_id === user.id && item && quantity) {
+        const updated = await db.from("community_membership_orders").update({
+          requested_items: item.slice(0, 5000), quantity: quantity.slice(0, 300), updated_at: new Date().toISOString()
         }).eq("id", orderId);
+        if (updated.error) throw new Error("INTERNAL_ERROR");
       }
       return reply({ ok: true });
     }
