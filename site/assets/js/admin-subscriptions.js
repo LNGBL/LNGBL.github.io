@@ -40,7 +40,7 @@ $('addInventory').addEventListener('click',async()=>{try{const code=$('inventory
 async function bootAdmin(){
  try{
   const {data:{user},error}=await supabase.auth.getUser();
-  if(error||!user||user.id!=='fb4fe27c-1bbd-4b12-b890-fe74abeeaff0') { window.location.replace('/'); return; }
+  if(error||!user||user.id!=='b4287410-c3da-42e6-b9e4-5cce18ff1995') { window.location.replace('/'); return; }
   const {data,error:gateError}=await supabase.functions.invoke('langblue-subscription-orders',{body:{action:'admin_queue'}});
   if(gateError||!data?.ok){ window.location.replace('/'); return; }
   document.body.style.visibility='visible';
