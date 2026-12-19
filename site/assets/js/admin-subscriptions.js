@@ -13,7 +13,7 @@ async function load(){
  const data=await call('admin_queue');products=(await supabase.from('products').select('id,label').eq('active',true)).data||[];
  const activeWeek=iranWeekStart();
  $('inventoryProducts').innerHTML=products.map(p=>'<label class="order-plan"><input type="checkbox" name="invProduct" value="'+esc(p.id)+'"><span>'+esc(p.label)+'</span></label>').join('');
- $('weekCapacity').innerHTML=(data.weeks||[]).map(w=>{const count=(data.orders||[]).filter(o=>o.service_week_start===w.week_start&&['admitted','lottery_selected'].includes(o.capacity_status)).length;return '<div class="order-card"><strong>هفته '+esc(w.week_start)+'</strong><p>ظرفیت پایه: ۵۰ · اضافه: '+esc(w.extra_capacity)+' · سفارش‌های پذیرفته‌شده: '+count+'</p><p class="order-muted">'+(w.lottery_drawn_at?'قرعه‌کشی انجام شده':'قرعه‌کشی هنوز انجام نشده')+'</p>'+(w.lottery_drawn_at||w.week_start!==activeWeek?'':'<button data-lottery="'+esc(w.week_start)+'">انتخاب تصادفی حداکثر ۱۰ نفر</button>')+'</div>';}).join('')||'<p class="order-muted">هنوز هفته‌ای ثبت نشده است.</p>';
+ $('weekCapacity').innerHTML=(data.weeks||[]).map(w=>{const count=(data.orders||[]).filter(o=>o.service_week_start===w.week_start&&['admitted','lottery_selected'].includes(o.capacity_status)).length;return '<div class="order-card"><strong>هفته '+esc(w.week_start)+'</strong><p>ظرفیت پایه: ۵۰ · اضافه: '+esc(w.extra_capacity)+' · سفارش‌های پذیرفته‌شده: '+count+'</p><p class="order-muted">'+(w.random_selection_at?'قرعه‌کشی انجام شده':'قرعه‌کشی هنوز انجام نشده')+'</p>'+(w.random_selection_at||w.week_start!==activeWeek?'':'<button data-random-select="'+esc(w.week_start)+'">انتخاب تصادفی حداکثر ۱۰ نفر</button>')+'</div>';}).join('')||'<p class="order-muted">هنوز هفته‌ای ثبت نشده است.</p>';
  $('adminOrders').innerHTML='';
  for(const row of data.orders||[]){
   const card=document.createElement('article');card.className='order-card';
@@ -30,7 +30,7 @@ async function load(){
   if(row.last_delivery_error){const p=document.createElement('p');p.className='order-alert';p.textContent='خطای تحویل: '+row.last_delivery_error;card.append(p);}
   if(actions.childElementCount)card.append(actions);$('adminOrders').append(card);
  }
- document.querySelectorAll('[data-lottery]').forEach(b=>b.addEventListener('click',()=>act('admin_draw_lottery',{weekStart:b.dataset.lottery})));
+ document.querySelectorAll('[data-random-select]').forEach(b=>b.addEventListener('click',()=>act('admin_random_select',{weekStart:b.dataset.randomSelect})));
 }
 async function act(action,payload){try{const r=await call(action,payload);say(action==='admin_contact_request'?'وضعیت درخواست ارتباط ثبت شد؛ اما ارسال دایرکت تا اتصال زیرسامانه پیام‌رسانی فعال نیست.':r.selected!==undefined?'قرعه‌کشی انجام شد؛ '+r.selected+' نفر انتخاب شدند.':'عملیات با موفقیت ثبت شد.',action==='admin_contact_request');await load();}catch(e){say(e.message==='CONTACT_WINDOW_CLOSED'?'درخواست در صف باقی می‌ماند؛ زمان ارتباط پنج‌شنبه ۲۰ تا ۲۳ و جمعه ۱۸ تا ۲۴ تهران است.':e.message,true);}}
 $('refreshAdmin').addEventListener('click',()=>load().catch(e=>say(e.message,true)));
