@@ -50,6 +50,10 @@ async function decryptCode(ciphertext: string, iv: string) {
   );
   return new TextDecoder().decode(plain);
 }
+function generateActivationCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(18));
+  return "LB-" + Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+}
 function contactWindowOpen(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "Asia/Tehran",
@@ -388,6 +392,26 @@ Deno.serve(async (req: Request) => {
         const result = await db.rpc("subscription_order_draw_lottery", { p_week_start: weekStart, p_admin_user_id: user.id });
         if (result.error) throw new Error(result.error.message.split(":")[0].trim());
         return reply(result.data);
+      }
+      if (action === "admin_create_and_inventory") {
+        const planId = String(body.planId || "");
+        const productIds = Array.isArray(body.productIds) ? [...new Set(body.productIds.map((x: unknown) => String(x)))] : [];
+        if (!PAID_PLANS.has(planId) || productIds.length < 1 || productIds.length > 7) throw new Error("CODE_PLAN_MISMATCH");
+        const validProducts = await db.from("products").select("id").in("id", productIds).eq("active", true);
+        if (validProducts.error || (validProducts.data || []).length !== productIds.length) throw new Error("PRODUCT_UNAVAILABLE");
+        const code = generateActivationCode();
+        const codeHash = await sha256(code);
+        const created = await db.from("activation_codes").insert({ code_hash: codeHash, plan_id: planId, product_ids: productIds, max_uses: 1, active: true, order_reserved: false }).select("id").single();
+        if (created.error || !created.data) throw new Error("INTERNAL_ERROR");
+        try {
+          const encrypted = await encryptCode(code);
+          const saved = await db.from("subscription_code_vault").insert({ activation_code_ref: String(created.data.id), ciphertext: encrypted.ciphertext, iv: encrypted.iv, created_by: user.id });
+          if (saved.error) throw new Error("INTERNAL_ERROR");
+        } catch (error) {
+          await db.from("activation_codes").update({ active: false }).eq("id", created.data.id);
+          throw error;
+        }
+        return reply({ ok: true, code, plan_id: planId, activation_code_ref: String(created.data.id) });
       }
       if (action === "admin_vault_existing") {
         const rows = await db.from("activation_codes")
