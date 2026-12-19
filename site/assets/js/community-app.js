@@ -76,7 +76,8 @@ async function refreshMaintenanceState() {
   const { data, error } = await supabase.from('platform_maintenance_state')
     .select('mode,ends_at,reason_fa,reason_en').eq('singleton', true).maybeSingle();
   if (error) { console.warn('Maintenance state unavailable:', error.message); return; }
-  const active = Boolean(data && data.mode !== 'open');
+  const hasNotExpired = !data?.ends_at || new Date(data.ends_at).getTime() > Date.now();
+  const active = Boolean(data && data.mode !== 'open' && hasNotExpired);
   overlay.hidden = !active;
   document.body.classList.toggle('maintenance-active', active);
   if (!active) { maintenanceEndsAt = null; return; }
