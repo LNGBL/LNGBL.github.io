@@ -70,13 +70,16 @@ test('Community Membership has a private order-scoped inbox with owner-only RLS'
   assert.match(edge, /LB-C8F5670A/);
 });
 
-test('membership payment requires owner confirmation and sends a private 48-hour overdue reminder', () => {
+test('membership payment starts the 10-hour auto-confirmation and 14-day inactive conversation expiry', () => {
+  const automation = readFileSync(new URL('../supabase/migrations/202612220001_membership_auto_confirm_and_chat_retention.sql', import.meta.url), 'utf8');
   assert.match(edge, /membership_report_payment/);
   assert.match(edge, /membership_admin_confirm_payment/);
-  assert.match(edge, /48 \* 60 \* 60 \* 1000/);
-  assert.match(edge, /membership_reminders_sent/);
-  assert.match(edge, /reminder_sent_at/);
-  assert.match(worker, /cron: "\*\/5 \* \* \* \*"/);
+  assert.match(automation, /delivery_due_at <= now\(\)/);
+  assert.match(automation, /interval '14 days'/);
+  assert.match(automation, /conversation_closed_at=now\(\)/);
+  assert.match(automation, /delete from public\.community_membership_messages/);
+  assert.match(automation, /cron\.alter_job\(11, schedule => '\* \* \* \* \*'\)/);
+  assert.doesNotMatch(automation, /48 hours/);
 });
 
 test('21-day renewal pricing resets after six months and caps at 1.8 million toman', () => {
