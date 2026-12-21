@@ -91,7 +91,7 @@ function safeError(error: unknown) {
     "PAYMENT_NOT_CONFIRMED","AUTO_DELIVERY_NOT_DUE","NO_MATCHING_CODE_STOCK",
     "CODE_VAULT_KEY_NOT_CONFIGURED","IP_HASH_KEY_NOT_CONFIGURED","IP_RATE_LIMITED","CODE_NOT_FOUND_OR_INACTIVE","CODE_ALREADY_INVENTORIED",
     "CODE_PLAN_MISMATCH","INVALID_AMOUNT","RECEIPT_PATH_INVALID","RECEIPT_FILE_MISSING",
-    "RANDOM_SELECTION_ALREADY_DONE","WEEK_NOT_FOUND","WEEK_NOT_CURRENT","OPEN_ORDER_EXISTS","REQUEST_NOT_ALLOWED","METHOD_NOT_ALLOWED"
+    "RANDOM_SELECTION_ALREADY_DONE","WEEK_NOT_FOUND","WEEK_NOT_CURRENT","OPEN_ORDER_EXISTS","CONVERSATION_CLOSED","REQUEST_NOT_ALLOWED","METHOD_NOT_ALLOWED"
   ]);
   return allowed.has(message) ? message : "INTERNAL_ERROR";
 }
@@ -139,6 +139,10 @@ async function orderCode(db: any, requestId: string, adminId: string | null, aut
 async function membershipMessage(db: any, orderId: string, senderId: string, body: string) {
   const clean = String(body || "").trim();
   if (!clean || clean.length > 5000) throw new Error("INVALID_MESSAGE");
+  const state = await db.from("community_membership_orders")
+    .select("conversation_closed_at").eq("id", orderId).maybeSingle();
+  if (state.error || !state.data) throw new Error("INTERNAL_ERROR");
+  if (state.data.conversation_closed_at) throw new Error("CONVERSATION_CLOSED");
   const saved = await db.from("community_membership_messages").insert({
     order_id: orderId, sender_user_id: senderId, body: clean
   });
@@ -202,22 +206,7 @@ Deno.serve(async (req: Request) => {
           }
         }
       }
-      const overdue = await db.from("community_membership_orders")
-        .select("id,official_user_id,requester_user_id,request_ref")
-        .eq("order_stage", "delivery_wait").lte("delivery_due_at", new Date().toISOString())
-        .is("reminder_sent_at", null).limit(100);
-      if (overdue.error) throw new Error("INTERNAL_ERROR");
-      let reminders = 0;
-      for (const order of overdue.data || []) {
-        const updated = await db.from("community_membership_orders").update({
-          order_stage: "overdue", reminder_sent_at: new Date().toISOString(), updated_at: new Date().toISOString()
-        }).eq("id", order.id).eq("order_stage", "delivery_wait").is("reminder_sent_at", null).select("id").maybeSingle();
-        if (updated.error || !updated.data) continue;
-        await membershipMessage(db, order.id, order.official_user_id,
-          "پیگیری خودکار LangBlue: مهلت ۴۸ ساعته سفارش شما به پایان رسیده و هنوز تکمیل آن ثبت نشده است. درخواست شما در حال پیگیری است؛ پاسخ و زمان‌بندی جدید را در همین گفت‌وگوی خصوصی دریافت می‌کنید.");
-        reminders++;
-      }
-      return reply({ ok: true, checked: due.data?.length || 0, assigned, stock_blocked: stockBlocked, membership_overdue_checked: overdue.data?.length || 0, membership_reminders_sent: reminders, rollover: rollover.data });
+      return reply({ ok: true, checked: due.data?.length || 0, assigned, stock_blocked: stockBlocked, membership_auto_confirmation: "handled_by_database_worker", rollover: rollover.data });
     }
 
     const user = await authUser(req, url, anon);
@@ -252,7 +241,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "membership_thread") {
       const orders = await db.from("community_membership_orders")
-        .select("id,request_ref,plan_id,plan_price_toman,renewal_count,requested_items,quantity,order_stage,quote_toman,payment_instructions,payment_reported_at,payment_confirmed_at,delivery_due_at,delivered_at,created_at")
+        .select("id,request_ref,plan_id,plan_price_toman,renewal_count,requested_items,quantity,order_stage,quote_toman,payment_instructions,payment_reported_at,payment_confirmed_at,delivery_due_at,delivered_at,conversation_closed_at,created_at")
         .eq("requester_user_id", user.id).order("created_at", { ascending: false }).limit(20);
       if (orders.error) throw new Error("INTERNAL_ERROR");
       const ids = (orders.data || []).map((o: any) => o.id);
@@ -337,13 +326,13 @@ Deno.serve(async (req: Request) => {
       const order = await db.from("community_membership_orders").select("order_stage,official_user_id").eq("id", orderId).maybeSingle();
       if (order.error || !order.data || order.data.order_stage !== "payment_reported") throw new Error("INVALID_ORDER_STAGE");
       const now = new Date();
-      const due = new Date(now.getTime() + 48 * 60 * 60 * 1000);
+      const due = new Date(now.getTime() + 10 * 60 * 60 * 1000);
       const updated = await db.from("community_membership_orders").update({
         order_stage: "delivery_wait", payment_confirmed_at: now.toISOString(),
         delivery_due_at: due.toISOString(), reminder_sent_at: null, updated_at: now.toISOString()
       }).eq("id", orderId).eq("order_stage", "payment_reported").select("id").single();
       if (updated.error) throw new Error("INTERNAL_ERROR");
-      await membershipMessage(db, orderId, user.id, "پرداخت شما تأیید شد. مهلت ارائه سفارش ۴۸ ساعت از زمان تأیید است. اگر تا پایان این مهلت سفارش تکمیل نشود، در همین گفت‌وگوی خصوصی به شما اطلاع می‌دهیم.");
+      await membershipMessage(db, orderId, user.id, "پرداخت شما تأیید شد و ربات فعال شد. نتیجه این فرایند پس از پایان مهلت ۱۰ ساعته به‌صورت خودکار ثبت می‌شود.");
       return reply({ ok: true, delivery_due_at: due.toISOString() });
     }
 
@@ -539,7 +528,7 @@ Deno.serve(async (req: Request) => {
         if (!current.data.payment_confirmed_at || !["payment_confirmed","delivery_wait","delivery_blocked"].includes(current.data.order_stage)) throw new Error("INVALID_ORDER_STAGE");
         const update = await db.from("subscription_requests").update({
           auto_delivery_enabled: enabled,
-          auto_delivery_due_at: enabled ? new Date(new Date(current.data.payment_confirmed_at).getTime()+48*60*60*1000).toISOString() : null,
+          auto_delivery_due_at: enabled ? new Date(new Date(current.data.payment_confirmed_at).getTime()+10*60*60*1000).toISOString() : null,
           order_stage: enabled ? "delivery_wait" : "payment_confirmed",
           last_delivery_error: null,
           updated_at: new Date().toISOString()
