@@ -62,7 +62,7 @@ function renderMessages(order,messages){const box=document.createElement('div');
 const thread=document.createElement('div');thread.className='membership-thread';for(const m of messages.filter(x=>x.order_id===order.id)){const item=document.createElement('div');item.className='membership-message '+(m.sender_user_id===user.id?'mine':'theirs');const p=document.createElement('p');p.textContent=m.body;const time=document.createElement('small');time.textContent=new Date(m.created_at).toLocaleString('fa-IR');item.append(p,time);thread.append(item);}box.append(thread);
 box.append(renderMembershipRoadmap(order));
 if(order.conversation_closed_at){const closed=document.createElement('p');closed.className='order-muted';closed.textContent='این گفت‌وگو پس از ۱۴ روز عدم فعالیت بسته شده و پیام‌های قبلی آن حذف شده‌اند.';box.append(closed);}
-if(!order.conversation_closed_at&&order.order_stage!=='delivered'&&order.order_stage!=='cancelled'){
+if(!order.conversation_closed_at&&order.order_stage!=='cancelled'){
  if(order.order_stage==='requested'&&order.requested_items==='در انتظار توضیحات کاربر'){box.append(createGuidedRequestForm(order));}
  else{const form=document.createElement('form');form.className='membership-send';const input=document.createElement('textarea');input.maxLength=5000;input.required=true;input.placeholder='پیام خود را در این گفت‌وگوی خصوصی بنویسید…';const send=document.createElement('button');send.type='submit';send.textContent='ارسال پیام';form.append(input,send);form.onsubmit=async e=>{e.preventDefault();try{await call('membership_send_message',{orderId:order.id,message:input.value});input.value='';await loadThreads();}catch(err){notice(err.message,true);}};box.append(form);}
 }
