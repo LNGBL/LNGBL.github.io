@@ -36,9 +36,31 @@ $('refreshAdmin').addEventListener('click',()=>load().catch(e=>say(e.message,tru
 $('generateAndVault').addEventListener('click',async()=>{try{const planId=$('inventoryPlan').value;const r=await call('admin_create_and_inventory',{planId,productIds:[]});$('generatedCode').hidden=false;$('generatedCode').textContent=r.code;try{await navigator.clipboard.writeText(r.code);say('کد جدید ساخته، رمزنگاری و در مخزن ثبت شد؛ نسخه یک‌باره کد نیز کپی شد.');}catch{say('کد ساخته و در مخزن ثبت شد؛ آن را از کادر زیر کپی کن.');}await load();}catch(e){say(e.message,true);}});
 $('addInventory').addEventListener('click',async()=>{try{const code=$('inventoryCode').value.trim();const planId=$('inventoryPlan').value;const r=await call('admin_inventory_add',{code,planId,productIds:[]});$('inventoryCode').value='';say('کد با موفقیت در مخزن رمزنگاری‌شده ثبت شد.');await load();}catch(e){say(e.message,true);}});
 
+function buildMembershipWindow(root,dock,card,order){
+ const panel=document.createElement('section');
+ panel.className='membership-chat-window';
+ panel.dataset.orderId=order.id;
+ const bar=document.createElement('div');bar.className='membership-window-bar';
+ const title=document.createElement('strong');title.textContent=order.request_ref+' · '+(order.account?.display_name||order.account?.username||'عضو');
+ const controls=document.createElement('div');controls.className='membership-window-controls';
+ const minimize=document.createElement('button');minimize.type='button';minimize.className='membership-window-control';minimize.textContent='—';minimize.setAttribute('aria-label','کوچک‌کردن گفت‌وگو');minimize.title='کوچک‌کردن';
+ const close=document.createElement('button');close.type='button';close.className='membership-window-control close';close.textContent='×';close.setAttribute('aria-label','بستن پنجره گفت‌وگو');close.title='بستن پنجره';
+ const tab=document.createElement('button');tab.type='button';tab.className='membership-window-tab';tab.textContent=order.request_ref+' · بازکردن';tab.hidden=true;
+ const reopen=()=>{panel.hidden=false;panel.classList.remove('is-minimized');tab.hidden=true;};
+ minimize.addEventListener('click',()=>{panel.hidden=true;panel.classList.add('is-minimized');tab.hidden=false;});
+ close.addEventListener('click',()=>{
+  const terminal=['delivered','cancelled','completed'].includes(String(order.order_stage||'').toLowerCase());
+  if(!terminal&&!window.confirm('این گفت‌وگو هنوز به مرحله پایانی نرسیده است. آیا می‌خواهید پنجره را ببندید؟ گفت‌وگو حذف نمی‌شود و از نوار پایین قابل بازگشایی است.'))return;
+  panel.hidden=true;panel.classList.add('is-closed');tab.hidden=false;
+ });
+ tab.addEventListener('click',reopen);
+ controls.append(minimize,close);bar.append(title,controls);
+ card.classList.add('membership-window-content');
+ panel.append(bar,card);root.append(panel);dock.append(tab);
+}
 async function loadMembership(){
  const data=await call('membership_admin_queue');
- const root=$('membershipAdminOrders');if(!root)return;root.innerHTML='';
+ const root=$('membershipAdminOrders');if(!root)return;root.innerHTML='';const workspace=document.createElement('div');workspace.className='membership-window-grid';const dock=document.createElement('div');dock.className='membership-window-dock';root.append(workspace,dock);
  if(!(data.orders||[]).length){root.textContent='هنوز درخواست عضویتی ثبت نشده است.';return;}
  for(const order of data.orders){
   const card=document.createElement('article');card.className='order-card';
@@ -57,7 +79,7 @@ async function loadMembership(){
   if(order.order_stage==='payment_reported'){const b=document.createElement('button');b.textContent='تأیید واریز و شروع مهلت ۴۸ ساعته';b.onclick=async()=>{try{const r=await call('membership_admin_confirm_payment',{orderId:order.id});say('پرداخت تأیید شد؛ مهلت تا '+new Date(r.delivery_due_at).toLocaleString('fa-IR')+' ثبت شد.');await loadMembership();}catch(e){say(e.message,true);}};card.append(b);}
   if(order.delivery_due_at){const due=document.createElement('p');due.className='order-muted';due.textContent='مهلت تحویل: '+new Date(order.delivery_due_at).toLocaleString('fa-IR');card.append(due);}
   if(['delivery_wait','overdue'].includes(order.order_stage)){const b=document.createElement('button');b.textContent='ثبت تکمیل و تحویل سفارش';b.onclick=async()=>{try{await call('membership_admin_delivered',{orderId:order.id});say('تکمیل سفارش در دایرکت همان کاربر ثبت شد.');await loadMembership();}catch(e){say(e.message,true);}};card.append(b);}
-  root.append(card);
+  buildMembershipWindow(workspace,dock,card,order);
  }
 }
 $('refreshAdmin').addEventListener('click',()=>loadMembership().catch(e=>say(e.message,true)));
