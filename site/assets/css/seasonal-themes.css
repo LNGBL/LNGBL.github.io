@@ -1,0 +1,15 @@
+/* LangBlue seasonal celebrations — date-driven, local-calendar activation. */
+.seasonal-banner{position:relative;isolation:isolate;display:flex;align-items:center;justify-content:center;gap:.7rem;min-height:42px;padding:.55rem 1rem;text-align:center;font-size:.84rem;font-weight:650;letter-spacing:.015em;border-bottom:1px solid var(--season-border);background:var(--season-banner-bg);color:var(--season-banner-fg);overflow:hidden}
+.seasonal-banner::before,.seasonal-banner::after{content:"";position:absolute;z-index:-1;width:9rem;height:9rem;border:1px solid var(--season-decoration);border-radius:50%;opacity:.32}
+.seasonal-banner::before{left:-5rem;top:-5rem}.seasonal-banner::after{right:-5rem;bottom:-6rem}
+.seasonal-banner-mark{font-size:1.05rem;line-height:1}
+body[data-season="christmas"]{--season-accent:#b98b45;--season-banner-bg:linear-gradient(100deg,#102c29,#173d36 55%,#102c29);--season-banner-fg:#f7f2e8;--season-border:rgba(224,190,126,.35);--season-decoration:#e6c98e}
+body[data-season="valentines"]{--season-accent:#b65d78;--season-banner-bg:linear-gradient(100deg,#351d31,#633348 55%,#351d31);--season-banner-fg:#fff0f3;--season-border:rgba(255,190,205,.35);--season-decoration:#f0a9bd}
+body[data-season="nowruz"]{--season-accent:#188b79;--season-banner-bg:linear-gradient(100deg,#123b39,#176b5d 55%,#123b39);--season-banner-fg:#f2fff8;--season-border:rgba(183,224,157,.38);--season-decoration:#c6e49b}
+body[data-season] .topbar{border-bottom-color:var(--season-accent)}
+body[data-season] .brand-mark{background:var(--season-accent);color:#fff}
+body[data-season] .status-pill{border-color:var(--season-accent)}
+body[data-season] .primary-button,body[data-season] .discover-search-submit{background:var(--season-accent);border-color:var(--season-accent)}
+body[data-season] .rail-link.active{border-left-color:var(--season-accent)}
+@media(prefers-reduced-motion:no-preference){.seasonal-banner{animation:season-arrive .55s ease-out both}@keyframes season-arrive{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}}
+@media(prefers-reduced-motion:reduce){.seasonal-banner{animation:none}}
