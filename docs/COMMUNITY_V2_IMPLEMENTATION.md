@@ -2,7 +2,7 @@
 
 ## Community policy
 
-LangBlue is an independent scientific and research community. Publishing is limited to academic, educational, analytical and research material in Persian or English. Political activity is prohibited for all viewpoints and affiliations, including campaigning, party or movement promotion, recruitment, mobilization and advocacy. Political science, political philosophy, political history and political economy are permitted only as academic/research subjects, not as political promotion or activism. Posts publish immediately without pre-publication review; each author is responsible for their own content. Reports may be reviewed after publication. Agreement version: `2026-12-11-r3`; existing users must accept it before publishing again. Adult-oriented content remains disabled.
+LangBlue is an independent scientific and research community. Publishing is limited to academic, educational, analytical and research material in Persian, English or Uzbek. Political activity is prohibited for all viewpoints and affiliations, including campaigning, party or movement promotion, recruitment, mobilization and advocacy. Political science, political philosophy, political history and political economy are permitted only as academic/research subjects, not as political promotion or activism. Posts publish immediately without pre-publication review; each author is responsible for their own content. Reports may be reviewed after publication. Agreement version: `2026-12-11-r3`; existing users must accept it before publishing again. Adult-oriented content remains disabled.
 
 ## Implemented in this development branch
 
