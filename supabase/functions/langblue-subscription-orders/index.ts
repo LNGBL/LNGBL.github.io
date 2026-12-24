@@ -361,13 +361,14 @@ Deno.serve(async (req: Request) => {
       if (!role) throw new Error("ADMIN_UNAUTHORIZED");
       const orderId = String(body.orderId || "");
       const order = await db.from("community_membership_orders").select("order_stage,official_user_id").eq("id", orderId).maybeSingle();
-      if (order.error || !order.data || order.data.order_stage !== "payment_reported") throw new Error("INVALID_ORDER_STAGE");
+      if (order.error || !order.data || !["quoted","payment_reported"].includes(order.data.order_stage)) throw new Error("INVALID_ORDER_STAGE");
+      const previousStage = order.data.order_stage;
       const now = new Date();
       const due = new Date(now.getTime() + 10 * 60 * 60 * 1000);
       const updated = await db.from("community_membership_orders").update({
         order_stage: "delivery_wait", payment_confirmed_at: now.toISOString(),
         delivery_due_at: due.toISOString(), reminder_sent_at: null, updated_at: now.toISOString()
-      }).eq("id", orderId).eq("order_stage", "payment_reported").select("id").single();
+      }).eq("id", orderId).eq("order_stage", previousStage).select("id").single();
       if (updated.error) throw new Error("INTERNAL_ERROR");
       await membershipMessage(db, orderId, user.id, "پرداخت شما توسط ادمین تأیید شد. مهلت ۱۰ ساعته آغاز شده است؛ اگر کد وریفای تا پایان این مهلت ارسال نشده باشد، ربات آن را از مخزن کدها دریافت و در همین گفت‌وگو برای شما ارسال می‌کند.");
       return reply({ ok: true, delivery_due_at: due.toISOString() });
@@ -375,13 +376,8 @@ Deno.serve(async (req: Request) => {
 
     if (action === "membership_admin_delivered") {
       if (!role) throw new Error("ADMIN_UNAUTHORIZED");
-      const orderId = String(body.orderId || "");
-      const updated = await db.from("community_membership_orders").update({
-        order_stage: "delivered", delivered_at: new Date().toISOString(), updated_at: new Date().toISOString()
-      }).eq("id", orderId).in("order_stage", ["delivery_wait","overdue"]).select("id").maybeSingle();
-      if (updated.error || !updated.data) throw new Error("INVALID_ORDER_STAGE");
-      await membershipMessage(db, orderId, user.id, "سفارش شما تکمیل و تحویل شد. اگر موردی باقی مانده باشد، لطفاً همین‌جا پیام دهید.");
-      return reply({ ok: true });
+      // A membership order may only become delivered after its reserved code is sent by the worker.
+      throw new Error("INVALID_ORDER_STAGE");
     }
 
     if (action === "membership_admin_send_message") {
