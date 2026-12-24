@@ -1,6 +1,6 @@
 # LangBlue Community
 
-LangBlue is a moderated English and Persian community for thoughtful conversation, writing, language, culture, learning and everyday life.
+LangBlue is a moderated English, Persian and Uzbek community for thoughtful conversation, writing, language, culture, learning and everyday life.
 
 ## Stack
 - Static semantic HTML and responsive CSS served by GitHub Pages.
