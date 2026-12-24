@@ -88,7 +88,7 @@ function safeError(error: unknown) {
     "PLAN_UNAVAILABLE","PRODUCT_UNAVAILABLE","INVALID_PRODUCTS","IRAN_ONLY","CODE_VAULT_ENTRY_MISSING","INVALID_INITIAL_IMAGE",
     "INITIAL_IMAGE_MISSING","INVALID_REQUEST_HASH","ORDER_NOT_FOUND","INVALID_ORDER_STAGE",
     "CONTACT_WINDOW_CLOSED","CAPACITY_WAITLISTED","QUOTE_REQUIRED","PAYMENT_RECEIPT_REQUIRED",
-    "PAYMENT_NOT_CONFIRMED","AUTO_DELIVERY_NOT_DUE","NO_MATCHING_CODE_STOCK",
+    "PAYMENT_NOT_CONFIRMED","AUTO_DELIVERY_NOT_DUE","NO_MATCHING_CODE_STOCK","NO_MATCHING_COMMUNITY_CODE",
     "CODE_VAULT_KEY_NOT_CONFIGURED","IP_HASH_KEY_NOT_CONFIGURED","IP_RATE_LIMITED","CODE_NOT_FOUND_OR_INACTIVE","CODE_ALREADY_INVENTORIED",
     "CODE_PLAN_MISMATCH","INVALID_AMOUNT","RECEIPT_PATH_INVALID","RECEIPT_FILE_MISSING",
     "RANDOM_SELECTION_ALREADY_DONE","WEEK_NOT_FOUND","WEEK_NOT_CURRENT","OPEN_ORDER_EXISTS","CONVERSATION_CLOSED","REQUEST_NOT_ALLOWED","METHOD_NOT_ALLOWED"
@@ -167,9 +167,9 @@ Deno.serve(async (req: Request) => {
 
   try {
     if (action === "process_due") {
-      const expected = Deno.env.get("LANGBLUE_SUBSCRIPTION_WORKER_SECRET") || "";
       const supplied = req.headers.get("x-langblue-worker-secret") || "";
-      if (!expected || supplied.length !== expected.length || supplied !== expected) {
+      const workerAuth = await db.rpc("langblue_validate_subscription_worker_secret", { p_secret: supplied });
+      if (!supplied || workerAuth.error || workerAuth.data !== true) {
         return reply({ ok: false, error: "WORKER_UNAUTHORIZED" }, 403);
       }
       const rollover = await db.rpc("subscription_order_rollover_waitlist");
@@ -206,7 +206,44 @@ Deno.serve(async (req: Request) => {
           }
         }
       }
-      return reply({ ok: true, checked: due.data?.length || 0, assigned, stock_blocked: stockBlocked, membership_auto_confirmation: "handled_by_database_worker", rollover: rollover.data });
+      const membershipDue = await db.from("community_membership_orders")
+        .select("id,requester_user_id,plan_id,order_stage,delivery_due_at")
+        .lte("delivery_due_at", new Date().toISOString())
+        .in("order_stage", ["delivery_wait","delivery_blocked"])
+        .order("delivery_due_at", { ascending: true })
+        .limit(30);
+      if (membershipDue.error) throw new Error("INTERNAL_ERROR");
+      let membershipChecked = 0, membershipDelivered = 0, membershipBlocked = 0;
+      for (const order of membershipDue.data || []) {
+        membershipChecked++;
+        try {
+          const claimed = await db.rpc("community_membership_claim_code", { p_order_id: order.id });
+          if (claimed.error) {
+            if (claimed.error.message.includes("NO_MATCHING_COMMUNITY_CODE")) {
+              membershipBlocked++;
+              await db.from("community_membership_orders").update({
+                order_stage: "delivery_blocked", updated_at: new Date().toISOString()
+              }).eq("id", order.id).in("order_stage", ["delivery_wait","delivery_blocked"]);
+              continue;
+            }
+            throw new Error("INTERNAL_ERROR");
+          }
+          if (!claimed.data?.ciphertext || !claimed.data?.iv) throw new Error("INTERNAL_ERROR");
+          const code = await decryptCode(claimed.data.ciphertext, claimed.data.iv);
+          const delivered = await db.rpc("community_membership_mark_code_delivered", {
+            p_order_id: order.id, p_code: code
+          });
+          if (delivered.error) throw new Error("INTERNAL_ERROR");
+          membershipDelivered++;
+        } catch (error) {
+          console.error("Automatic community membership code delivery failed", order.id, safeError(error));
+        }
+      }
+      return reply({
+        ok: true, checked: due.data?.length || 0, assigned, stock_blocked: stockBlocked,
+        membership_checked: membershipChecked, membership_codes_delivered: membershipDelivered,
+        membership_stock_blocked: membershipBlocked, rollover: rollover.data
+      });
     }
 
     const user = await authUser(req, url, anon);
@@ -288,7 +325,7 @@ Deno.serve(async (req: Request) => {
     if (action === "membership_admin_queue") {
       if (!role) throw new Error("ADMIN_UNAUTHORIZED");
       const orders = await db.from("community_membership_orders")
-        .select("id,request_ref,requester_user_id,plan_id,plan_price_toman,renewal_count,requested_items,quantity,order_stage,quote_toman,payment_instructions,payment_reported_at,payment_confirmed_at,delivery_due_at,delivered_at,created_at")
+        .select("id,request_ref,requester_user_id,plan_id,plan_price_toman,renewal_count,requested_items,quantity,order_stage,quote_toman,payment_instructions,payment_reported_at,payment_confirmed_at,delivery_due_at,delivered_at,conversation_closed_at,created_at")
         .order("created_at", { ascending: false }).limit(100);
       if (orders.error) throw new Error("INTERNAL_ERROR");
       const ids = (orders.data || []).map((o: any) => o.id);
@@ -324,27 +361,23 @@ Deno.serve(async (req: Request) => {
       if (!role) throw new Error("ADMIN_UNAUTHORIZED");
       const orderId = String(body.orderId || "");
       const order = await db.from("community_membership_orders").select("order_stage,official_user_id").eq("id", orderId).maybeSingle();
-      if (order.error || !order.data || order.data.order_stage !== "payment_reported") throw new Error("INVALID_ORDER_STAGE");
+      if (order.error || !order.data || !["quoted","payment_reported"].includes(order.data.order_stage)) throw new Error("INVALID_ORDER_STAGE");
+      const previousStage = order.data.order_stage;
       const now = new Date();
       const due = new Date(now.getTime() + 10 * 60 * 60 * 1000);
       const updated = await db.from("community_membership_orders").update({
         order_stage: "delivery_wait", payment_confirmed_at: now.toISOString(),
         delivery_due_at: due.toISOString(), reminder_sent_at: null, updated_at: now.toISOString()
-      }).eq("id", orderId).eq("order_stage", "payment_reported").select("id").single();
+      }).eq("id", orderId).eq("order_stage", previousStage).select("id").single();
       if (updated.error) throw new Error("INTERNAL_ERROR");
-      await membershipMessage(db, orderId, user.id, "پرداخت شما تأیید شد و ربات فعال شد. نتیجه این فرایند پس از پایان مهلت ۱۰ ساعته به‌صورت خودکار ثبت می‌شود.");
+      await membershipMessage(db, orderId, user.id, "پرداخت شما توسط ادمین تأیید شد. مهلت ۱۰ ساعته آغاز شده است؛ اگر کد وریفای تا پایان این مهلت ارسال نشده باشد، ربات آن را از مخزن کدها دریافت و در همین گفت‌وگو برای شما ارسال می‌کند.");
       return reply({ ok: true, delivery_due_at: due.toISOString() });
     }
 
     if (action === "membership_admin_delivered") {
       if (!role) throw new Error("ADMIN_UNAUTHORIZED");
-      const orderId = String(body.orderId || "");
-      const updated = await db.from("community_membership_orders").update({
-        order_stage: "delivered", delivered_at: new Date().toISOString(), updated_at: new Date().toISOString()
-      }).eq("id", orderId).in("order_stage", ["delivery_wait","overdue"]).select("id").maybeSingle();
-      if (updated.error || !updated.data) throw new Error("INVALID_ORDER_STAGE");
-      await membershipMessage(db, orderId, user.id, "سفارش شما تکمیل و تحویل شد. اگر موردی باقی مانده باشد، لطفاً همین‌جا پیام دهید.");
-      return reply({ ok: true });
+      // A membership order may only become delivered after its reserved code is sent by the worker.
+      throw new Error("INVALID_ORDER_STAGE");
     }
 
     if (action === "membership_admin_send_message") {
