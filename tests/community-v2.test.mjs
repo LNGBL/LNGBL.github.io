@@ -28,12 +28,15 @@ test('community v2 connects social actions and server-side entitlements',()=>{
   assert.match(app,/uploadProfileMedia/);
 });
 
-test('research-only agreement prohibits political activity and limits publication to Persian and English',()=>{
+test('research-only agreement prohibits political activity and allows Persian, English and Uzbek publication',()=>{
   assert.match(html,/independent scientific and research community/i);
   assert.match(html,/Political activity is not permitted/i);
-  assert.match(html,/فقط فارسی یا انگلیسی/);
+  assert.match(html,/Persian, English and Uzbek/);
+  assert.match(html,/option value="uz">Oʻzbekcha/);
   assert.match(html,/researchAttestation/);
   assert.match(app,/POLICY_VERSION = '2026-12-11-r3'/);
+  assert.match(app,/!\['en','fa','uz'\]\.includes\(language\)/);
+  assert.match(app,/uz:'Oʻzbekcha'/);
   assert.match(app,/status:'published'/);
   assert.match(app,/Your post is now published/);
   assert.match(app,/community_post_comments'\)\.insert/);
@@ -42,6 +45,13 @@ test('research-only agreement prohibits political activity and limits publicatio
   assert.match(app,/replyResearchAttestation/);
   assert.match(app,/quoteResearchAttestation/);
   assert.match(app,/postPollToggle'\)\.disabled=true/);
+});
+
+test('Uzbek publishing migration expands the server-side allowlist without changing policy acceptance',()=>{
+  const uzbek=readFileSync(new URL('../supabase/migrations/20261224100000_allow_uzbek_community_posts.sql',import.meta.url),'utf8');
+  assert.match(uzbek,/language in \('en','fa','uz'\)/);
+  assert.match(uzbek,/policy_version = '2026-12-11-r3'/);
+  assert.match(uzbek,/accepted members publish research posts directly/);
 });
 
 test('direct-publication migration removes pre-review and requires the updated agreement',()=>{
