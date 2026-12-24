@@ -8,7 +8,7 @@
 
 - Supabase email/password sign-up and sign-in using the public publishable key only.
 - Public profiles with unique case-insensitive usernames and non-sequential public IDs.
-- English and Persian text posts, maximum 1,200 characters.
+- English, Persian and Uzbek text posts, maximum 1,200 characters.
 - New posts are created as `pending`; only a moderator can set `published`.
 - Private user reports; duplicate reports from one account for one post are rejected.
 - Member blocking; blocked authors are filtered from the blocker's feed by RLS.

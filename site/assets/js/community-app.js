@@ -343,7 +343,7 @@ async function loadFeed() {
     name.textContent = (profile?.display_name || 'LangBlue member') + (profile?.gold_verified ? ' ★' : profile?.blue_verified ? ' ✓' : '');
     const handle = document.createElement('span');
     const date = new Date(post.created_at);
-    handle.textContent = '@' + (profile?.username || 'member') + ' · ' + (post.language === 'fa' ? 'فارسی' : 'English') + ' · ' + date.toLocaleString();
+    handle.textContent = '@' + (profile?.username || 'member') + ' · ' + ({fa:'فارسی',en:'English',uz:'Oʻzbekcha'}[post.language] || 'English') + ' · ' + date.toLocaleString();
     identity.append(name, handle);
     head.append(avatar, identity);
     if (own && post.status === 'pending') {
@@ -360,7 +360,7 @@ async function loadFeed() {
     const body = document.createElement('p');
     body.className = 'post-copy';
     body.textContent = post.body;
-    if (post.language === 'fa') body.dir = 'rtl';
+    body.dir = post.language === 'fa' ? 'rtl' : 'ltr';
     article.append(head);
     if(post.content_warning){const warning=document.createElement('p');warning.className='content-warning';warning.textContent='Content note: '+post.content_warning;article.append(warning);}
     article.append(body);
@@ -1123,7 +1123,7 @@ $('composer').addEventListener('submit', async (event) => {
   if (($('postMediaFiles').files||[]).length > 6) { notify('Choose no more than six images for one post.'); return; }
   if (!$('researchAttestation')?.checked) { notify('Please confirm that this is academic or research content, not political activity.'); return; }
   const language = $('postLanguage').value;
-  if (!['en','fa'].includes(language)) { notify('Only Persian and English posts are accepted.'); return; }
+  if (!['en','fa','uz'].includes(language)) { notify('Choose Persian, English or Uzbek for your post.'); return; }
   $('composerSubmit').disabled = true;
   const wordCount=body.split(/\s+/).filter(Boolean).length;
   const wordLimit=currentCommunityPaid?5000:1200;

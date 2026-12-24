@@ -1,7 +1,7 @@
 # LangBlue Community Agreement — v1.0 draft
 
 **Primary interface language:** English  
-**Permitted conversation languages:** English and Persian (فارسی)
+**Permitted conversation languages:** English, Persian (فارسی) and Uzbek (Oʻzbekcha)
 
 ## Purpose
 
