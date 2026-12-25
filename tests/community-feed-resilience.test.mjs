@@ -14,7 +14,8 @@ test('core community posts render before optional feed enrichment', () => {
 });
 
 test('feed enrichment runs independent reads in parallel and tolerates optional failures', () => {
-  assert.match(frontend, /const \[quotedResult, profileResult, mediaResult[\s\S]*?await Promise\.all\(/);
+  assert.match(frontend, /const feedResults = await Promise\.allSettled\(/);
+  assert.match(frontend, /result\.status === 'fulfilled' \? result\.value : \{data:\[\],error:result\.reason\}/);
   assert.match(frontend, /Optional feed data unavailable/);
   assert.match(frontend, /Community media signing request failed/);
   assert.match(frontend, /if \(loadSequence !== feedLoadSequence\) return;/);
