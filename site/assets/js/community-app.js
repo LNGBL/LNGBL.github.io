@@ -193,7 +193,12 @@ async function ensureProfile(user) {
 }
 async function refreshSession(session) {
   const sessionSequence = ++sessionLoadSequence;
+  const previousUserId = currentUser?.id || null;
   currentUser = session?.user || null;
+  if (previousUserId !== (currentUser?.id || null)) {
+    currentFollowIds = new Set();
+    currentCommunityPaid = false;
+  }
   currentProfile = null;
   if (!currentUser) {
     currentFollowIds = new Set();
@@ -336,7 +341,7 @@ async function loadFeed() {
   const quotedIds = [...new Set((posts || []).map(post => post.repost_of_id).filter(Boolean))];
   const authorIds = [...new Set((posts || []).map(post => post.author_id))];
   const postIds = (posts || []).map(post => post.id);
-  const [quotedResult, profileResult, mediaResult, engagement, pollRowsResult, reactionResult, socialResult, savedResult, repostResult, rankingResult] = await Promise.all([
+  const feedResults = await Promise.allSettled([
     quotedIds.length ? supabase.from('community_posts').select('id,author_id,body,language').in('id', quotedIds) : Promise.resolve({data:[],error:null}),
     authorIds.length ? supabase.from('community_profiles').select('id,username,display_name,public_id,bio,interests,spotify_track_url,account_type,learning_language,learning_level,blue_verified,gold_verified,avatar_path,profile_media_count,profile_visibility').in('id', authorIds) : Promise.resolve({data:[],error:null}),
     postIds.length ? supabase.from('community_post_media').select('id,post_id,storage_path,expires_at').in('post_id', postIds).gt('expires_at', new Date().toISOString()).order('created_at',{ascending:true}) : Promise.resolve({data:[],error:null}),
@@ -348,6 +353,9 @@ async function loadFeed() {
     currentUser && postIds.length ? supabase.from('community_post_reposts').select('post_id').eq('user_id',currentUser.id).in('post_id',postIds) : Promise.resolve({data:[],error:null}),
     currentFeed === 'explore' && currentUser ? supabase.rpc('community_personalized_feed',{p_limit:40}) : Promise.resolve({data:[],error:null})
   ]);
+  const [quotedResult, profileResult, mediaResult, engagement, pollRowsResult, reactionResult, socialResult, savedResult, repostResult, rankingResult] = feedResults.map(result =>
+    result.status === 'fulfilled' ? result.value : {data:[],error:result.reason}
+  );
   for (const [label, result] of [['quoted posts',quotedResult],['profiles',profileResult],['media',mediaResult],['engagement',engagement],['polls',pollRowsResult],['reactions',reactionResult],['social stats',socialResult],['bookmarks',savedResult],['reposts',repostResult],['ranking',rankingResult]]) {
     if (result && result.error) console.warn('Optional feed data unavailable (' + label + '):', result.error.message);
   }
@@ -369,10 +377,13 @@ async function loadFeed() {
   const engagementMap = new Map((engagement.data || []).map(row => [row.post_id,row]));
   const pollRows = pollRowsResult.data || [];
   const pollIds = pollRows.map(row => row.id);
-  const [pollOptionsResult,pollResults] = await Promise.all([
+  const pollResultsSettled = await Promise.allSettled([
     pollIds.length ? supabase.from('community_poll_options').select('id,poll_id,option_text,sort_order').in('poll_id',pollIds) : Promise.resolve({data:[],error:null}),
     currentUser && pollIds.length ? supabase.rpc('community_poll_results',{p_poll_ids:pollIds}) : Promise.resolve({data:[],error:null})
   ]);
+  const [pollOptionsResult,pollResults] = pollResultsSettled.map(result =>
+    result.status === 'fulfilled' ? result.value : {data:[],error:result.reason}
+  );
   if (pollOptionsResult.error) console.warn('Poll options unavailable:',pollOptionsResult.error.message);
   if (pollResults.error) console.warn('Poll results unavailable:',pollResults.error.message);
   const pollOptions = pollOptionsResult.data || [];
