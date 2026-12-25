@@ -22,6 +22,7 @@ let activeReportPost = null;
 let authMode = 'signup';
 let currentFeed = 'latest';
 let feedLoadSequence = 0;
+let sessionLoadSequence = 0;
 let currentFollowIds = new Set();
 let activePublicProfile = null;
 let activeNetwork = 'following';
@@ -191,6 +192,7 @@ async function ensureProfile(user) {
   return false;
 }
 async function refreshSession(session) {
+  const sessionSequence = ++sessionLoadSequence;
   currentUser = session?.user || null;
   currentProfile = null;
   if (!currentUser) {
@@ -205,11 +207,13 @@ async function refreshSession(session) {
     setComposerAccess();
     // The public feed should not wait for secondary panels to finish.
     const feedTask = loadFeed().catch(showError);
-    await Promise.allSettled([
+    const panelResults = await Promise.allSettled([
       loadNetwork(activeNetwork),
       loadPeopleSuggestions(),
       loadDatingPanel()
     ]);
+    if (sessionSequence !== sessionLoadSequence) return;
+    panelResults.forEach(result => { if (result.status === 'rejected') showError(result.reason); });
     await feedTask;
     return;
   }
@@ -221,6 +225,7 @@ async function refreshSession(session) {
     .eq('policy_version', POLICY_VERSION)
     .maybeSingle();
   if (error) throw error;
+  if (sessionSequence !== sessionLoadSequence) return;
   if (!acceptance) {
     setComposerAccess();
     if (!rulesDialog.open) rulesDialog.showModal();
@@ -229,6 +234,7 @@ async function refreshSession(session) {
   }
 
   await ensureProfile(currentUser);
+  if (sessionSequence !== sessionLoadSequence) return;
   // Start the primary feed before discovery, subscription and dashboard reads.
   const feedTask = loadFeed().catch(showError);
   const [discoveryTask, subscriptionTask, birthdayTask, followTask] = await Promise.allSettled([
@@ -267,7 +273,7 @@ async function refreshSession(session) {
     button.textContent = currentFollowIds.has(button.dataset.userId) ? '✓ Following' : '+ Follow';
   });
 
-  await Promise.allSettled([
+  const backgroundResults = await Promise.allSettled([
     feedTask,
     loadNetwork(activeNetwork),
     loadPeopleSuggestions(),
@@ -275,6 +281,8 @@ async function refreshSession(session) {
     loadModerationQueue(),
     refreshFocusState()
   ]);
+  if (sessionSequence !== sessionLoadSequence) return;
+  backgroundResults.forEach(result => { if (result.status === 'rejected') showError(result.reason); });
 }
 
 async function loadFeed() {
