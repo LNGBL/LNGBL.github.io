@@ -236,6 +236,7 @@ async function refreshSession(session) {
   await refreshFocusState();
 }
 async function loadFeed() {
+  const loadSequence = ++feedLoadSequence;
   let query = supabase.from('community_posts')
     .select('id,author_id,body,language,status,created_at,link_url,content_warning,is_adult_content,repost_of_id,hashtags')
     .in('status', ['published', 'pending'])
@@ -251,7 +252,37 @@ async function loadFeed() {
   }
   const { data: posts, error } = await query;
   if (error) { showError(error); return; }
-  const loadSequence = ++feedLoadSequence;
+  if (loadSequence !== feedLoadSequence) return;
+
+  // Paint the essential post content immediately. Profile, media, poll and
+  // engagement details are progressively enriched below.
+  postList.replaceChildren();
+  postList.setAttribute('aria-busy', 'true');
+  lastSeenFeedAt = Date.now();
+  if (!posts?.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty-state';
+    empty.textContent = currentFeed === 'mine' ? 'You have not published any posts yet.' : currentFeed === 'explore' ? 'No posts have been suggested for Explore yet.' : 'No public posts yet. Start the conversation.';
+    postList.append(empty);
+    postList.setAttribute('aria-busy', 'false');
+    return;
+  }
+  const initialFeed = document.createDocumentFragment();
+  for (const post of posts) {
+    const article = document.createElement('article');
+    article.className = 'post card post-loading';
+    article.id = 'post-' + post.id;
+    const body = document.createElement('p');
+    body.className = 'post-copy';
+    body.textContent = post.body;
+    body.dir = post.language === 'fa' ? 'rtl' : 'ltr';
+    const meta = document.createElement('span');
+    meta.className = 'post-loading-meta';
+    meta.textContent = 'LangBlue member · ' + new Date(post.created_at).toLocaleString();
+    article.append(meta, body);
+    initialFeed.append(article);
+  }
+  postList.append(initialFeed);
   const quotedIds = [...new Set((posts || []).map(post => post.repost_of_id).filter(Boolean))];
   const authorIds = [...new Set((posts || []).map(post => post.author_id))];
   const postIds = (posts || []).map(post => post.id);
@@ -306,12 +337,12 @@ async function loadFeed() {
   }
   if (loadSequence !== feedLoadSequence) return;
   postList.replaceChildren();
-  lastSeenFeedAt=Date.now();
   if (!posts?.length) {
     const empty = document.createElement('p');
     empty.className = 'empty-state';
     empty.textContent = currentFeed === 'mine' ? 'You have not published any posts yet.' : currentFeed === 'explore' ? 'No posts have been suggested for Explore yet.' : 'No public posts yet. Start the conversation.';
     postList.append(empty);
+    postList.setAttribute('aria-busy', 'false');
     return;
   }
   // Track views after the feed is visible; small batches avoid a burst of 40 RPCs.
@@ -454,6 +485,7 @@ async function loadFeed() {
     }
     postList.append(article);
   }
+  postList.setAttribute('aria-busy', 'false');
 }
 
 
