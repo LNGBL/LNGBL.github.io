@@ -8,6 +8,13 @@ const css=readFileSync(new URL('../site/assets/css/community.css',import.meta.ur
 const migrationDir=new URL('../supabase/migrations/',import.meta.url);
 const safetyMigration=readFileSync(new URL('../supabase/migrations/20261211030000_community_policy_safety_and_rpc_hardening.sql',import.meta.url),'utf8');
 
+
+test('community auth handles token renewal without reloading the full session and avoids duplicate startup refresh',()=>{
+  assert.match(app,/event === 'TOKEN_REFRESHED'[\\s\\S]*?currentUser = session\?\.user \|\| null;[\\s\\S]*?return;/);
+  assert.match(app,/INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT', 'USER_UPDATED', 'PASSWORD_RECOVERY/);
+  assert.doesNotMatch(app,/supabase\.auth\.getSession\(\)/);
+});
+
 test('community v2 exposes social composer, profile media and saved activity controls',()=>{
   for(const id of ['postLink','postHashtags','postPollToggle','pollQuestion','postMediaFiles','profileMediaFiles','profileMediaManager','publicProfileMedia','publicProfileTimeline','hashtagSearchInput','communityPlans','newPostsBubble','commentDialog']) {
     assert.ok(html.includes('id="'+id+'"'),id);
