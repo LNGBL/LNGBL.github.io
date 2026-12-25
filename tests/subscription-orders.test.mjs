@@ -96,11 +96,11 @@ test('Community Membership has a private order-scoped inbox with owner-only RLS'
 
 test('membership payment confirmation requires a user payment report', () => {
   const adminUi = readFileSync(new URL('../site/assets/js/admin-subscriptions.js', import.meta.url), 'utf8');
-  assert.match(edge, /order\\.data\\.order_stage !== "payment_reported"/);
-  assert.match(edge, /\\.eq\\("order_stage", previousStage\\)/);
-  assert.match(adminUi, /if\\(order\\.order_stage==='payment_reported'\\)/);
-  assert.match(adminUi, /if\\(order\\.order_stage==='quoted'\\)/);
-  assert.doesNotMatch(adminUi, /\\['quoted','payment_reported'\\]\\.includes\\(order\\.order_stage\\)/);
+  assert.ok(edge.includes('order.data.order_stage !== "payment_reported"'));
+  assert.ok(edge.includes('.eq("order_stage", previousStage)'));
+  assert.ok(adminUi.includes("if(order.order_stage==='payment_reported')"));
+  assert.ok(adminUi.includes("if(order.order_stage==='quoted')"));
+  assert.ok(!adminUi.includes("if(['quoted','payment_reported'].includes(order.order_stage))"));
 });
 
 test('membership payment starts the 10-hour auto-confirmation and 14-day inactive conversation expiry', () => {
