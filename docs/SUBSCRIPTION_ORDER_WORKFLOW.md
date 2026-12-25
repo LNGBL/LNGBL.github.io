@@ -23,7 +23,7 @@ Set these Supabase Edge Function secrets before deploying the function:
 - `LANGBLUE_SUBSCRIPTION_WORKER_SECRET`: a long random secret used by the scheduled worker.
 - `LANGBLUE_IP_HASH_KEY`: exactly 64 hexadecimal characters (32 random bytes), used as an HMAC key so raw customer IP addresses are never stored.
 
-Add the same `LANGBLUE_SUBSCRIPTION_WORKER_SECRET` as a GitHub Actions repository secret. The worker workflow runs every five minutes and calls `process_due`. The Edge Function uses `verify_jwt=false` only because the worker has its own secret; every browser action still validates the user's Supabase access token and admin role where required.
+Add the same `LANGBLUE_SUBSCRIPTION_WORKER_SECRET` as a GitHub Actions repository secret. The production scheduler is the Supabase Vault-backed cron job (job 11), which calls `process_due` once per minute after the membership-delivery migration and matching Edge Function are deployed. GitHub Actions is manual-dispatch only, so it cannot race the production scheduler during normal operation. The Edge Function uses `verify_jwt=false` only because the worker has its own secret; every browser action still validates the user's Supabase access token and admin role where required. Do not remove the existing database scheduler until the replacement worker has been verified.
 
 Do not deploy the migration or function until the trusted ingress has been verified to overwrite `cf-ipcountry` and `cf-connecting-ip`. If those headers are absent or not trustworthy on the Supabase function endpoint, customer actions intentionally fail closed. Do not replace them with a country code or IP supplied by browser JavaScript.
 
@@ -34,3 +34,18 @@ The current `LNGBL/LNGBL.github.io` repository and connected Supabase project do
 ## Frontend status
 
 This PR includes a customer order page at `/subscription-orders.html` and an admin panel at `/admin-subscriptions.html`. The customer page supports plan selection, initial image upload, status checks, contact acceptance, payment receipt upload, and viewing an assigned code. The customer page polls the order endpoint so a code assigned by the worker appears automatically after the due time; this is account-portal delivery, not a DM. The admin panel supports queue review, one-time weekly random selection, contact-request state, quoting, payment confirmation, manual code assignment, secure import of existing codes, new code generation, and IP blocking. The contact-request state is not a real DM until the existing messaging system is identified and connected. No production migration or Edge Function deployment is performed by this PR.
+
+
+## Membership code delivery release gate
+
+The migration `202612240001_membership_code_auto_delivery.sql` is required before automatic membership-code delivery is live. It adds an order-bound, row-locked code reservation, verifies the decrypted code against the reserved inventory row, and writes the code to the order owner's private inbox before the order can become `delivered`. The Edge Function must be deployed from the matching repository source so `process_due` claims, decrypts and marks each membership code delivered. The database worker must never mark a membership order delivered by elapsed time alone.
+
+Deployment order:
+1. Verify the trusted ingress headers and the required Edge Function secrets listed above.
+2. Apply the migration to a preview/staging database and run the membership-delivery tests.
+3. Deploy the matching `langblue-subscription-orders` Edge Function with worker authentication enabled.
+4. Apply the production migration so the Vault-backed cron points to that Edge Function.
+5. Verify a test order end-to-end: inventory reservation, private inbox message, delivered timestamp, and idempotent retry.
+6. Only then enable customer-facing automatic delivery. If stock is unavailable, the order must remain `delivery_blocked` and be visible to an administrator; it must never be reported as delivered.
+
+The repository migration being present does not prove that production has applied it. Confirm the applied migration version and deployed Edge Function version independently before announcing the feature as active.
