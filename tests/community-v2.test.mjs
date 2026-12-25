@@ -34,6 +34,8 @@ test('research-only agreement prohibits political activity and allows Persian, E
   assert.match(html,/Persian, English and Uzbek/);
   assert.match(html,/option value="uz">Oʻzbekcha/);
   assert.match(html,/researchAttestation/);
+  assert.match(html,/مسئولیت محتوای این پست بر عهده دارنده حساب کاربری است/);
+  assert.match(app,/Please accept responsibility for the content of this post before publishing/);
   assert.match(app,/POLICY_VERSION = '2026-12-11-r3'/);
   assert.match(app,/!\['en','fa','uz'\]\.includes\(language\)/);
   assert.match(app,/uz:'Oʻzbekcha'/);
