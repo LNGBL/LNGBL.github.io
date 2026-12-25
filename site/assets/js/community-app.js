@@ -305,10 +305,15 @@ async function loadFeed() {
   const profileMap = new Map((profileResult.data || []).map(profile => [profile.id,profile]));
   const postMediaMap = new Map();
   const signedMedia = await Promise.all((mediaResult.data || []).map(async media => {
-    const seconds = Math.max(1,Math.min(3600,Math.floor((new Date(media.expires_at).getTime()-Date.now())/1000)));
-    const signed = await supabase.storage.from('community-media').createSignedUrl(media.storage_path,seconds);
-    if (signed.error) { console.warn('Could not sign community media URL:',signed.error.message); return null; }
-    return {postId:media.post_id,url:signed.data.signedUrl};
+    try {
+      const seconds = Math.max(1,Math.min(3600,Math.floor((new Date(media.expires_at).getTime()-Date.now())/1000)));
+      const signed = await supabase.storage.from('community-media').createSignedUrl(media.storage_path,seconds);
+      if (signed.error) { console.warn('Could not sign community media URL:',signed.error.message); return null; }
+      return {postId:media.post_id,url:signed.data.signedUrl};
+    } catch (error) {
+      console.warn('Community media signing request failed:',error);
+      return null;
+    }
   }));
   for (const item of signedMedia) { if (!item) continue; if (!postMediaMap.has(item.postId)) postMediaMap.set(item.postId,[]); postMediaMap.get(item.postId).push(item.url); }
   const engagementMap = new Map((engagement.data || []).map(row => [row.post_id,row]));
