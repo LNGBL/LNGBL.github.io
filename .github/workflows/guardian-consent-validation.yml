@@ -33,7 +33,7 @@ jobs:
         run: |
           node --check site/assets/js/community-app.js
           node --check site/assets/js/writing-tools.js
-          node --test tests/temporary-service-protection.test.mjs
+          node --test tests/temporary-service-protection.test.mjs tests/community-feed-resilience.test.mjs tests/subscription-orders.test.mjs
       - name: Verify scheduled secret-key request wiring
         run: |
           python3 - <<'PY'
