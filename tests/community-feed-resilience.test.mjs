@@ -25,3 +25,9 @@ test('view tracking does not block feed rendering and uses bounded batches', () 
   assert.match(frontend, /i \+= 5/);
   assert.doesNotMatch(frontend, /await Promise\.all\(postIds\.map\(id => supabase\.rpc\('community_record_post_view'/);
 });
+
+test('session hydration starts the primary feed before secondary dashboard panels', () => {
+  const session = frontend.slice(frontend.indexOf('async function refreshSession(session)'), frontend.indexOf('async function loadFeed()'));
+  assert.ok(session.indexOf('const feedTask = loadFeed()') < session.indexOf('Promise.allSettled(['));
+  assert.match(session, /sessionSequence !== sessionLoadSequence/);
+});
