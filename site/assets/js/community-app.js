@@ -1121,7 +1121,7 @@ $('composer').addEventListener('submit', async (event) => {
   const body = postText.value.trim();
   if (!body) return;
   if (($('postMediaFiles').files||[]).length > 6) { notify('Choose no more than six images for one post.'); return; }
-  if (!$('researchAttestation')?.checked) { notify('Please confirm that this is academic or research content, not political activity.'); return; }
+  if (!$('researchAttestation')?.checked) { notify('Please accept responsibility for the content of this post before publishing.'); return; }
   const language = $('postLanguage').value;
   if (!['en','fa','uz'].includes(language)) { notify('Choose Persian, English or Uzbek for your post.'); return; }
   $('composerSubmit').disabled = true;
