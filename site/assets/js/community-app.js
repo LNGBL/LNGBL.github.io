@@ -197,14 +197,23 @@ async function refreshSession(session) {
     currentFollowIds = new Set();
     discoveryAccess = { verified_age_band: null, can_discover_friends: false, can_date: false, verification_status: 'unverified' };
     currentFeed = 'latest';
-    document.querySelectorAll('.tab').forEach(tab => { const active = tab.dataset.feed === 'latest'; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)); });
+    document.querySelectorAll('.tab').forEach(tab => {
+      const active = tab.dataset.feed === 'latest';
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', String(active));
+    });
     setComposerAccess();
-    await loadFeed();
-    await loadNetwork(activeNetwork);
-    await loadPeopleSuggestions();
-    await loadDatingPanel();
+    // The public feed should not wait for secondary panels to finish.
+    const feedTask = loadFeed().catch(showError);
+    await Promise.allSettled([
+      loadNetwork(activeNetwork),
+      loadPeopleSuggestions(),
+      loadDatingPanel()
+    ]);
+    await feedTask;
     return;
   }
+
   const { data: acceptance, error } = await supabase
     .from('community_policy_acceptances')
     .select('policy_version')
@@ -218,23 +227,56 @@ async function refreshSession(session) {
     await loadFeed();
     return;
   }
+
   await ensureProfile(currentUser);
-  await refreshDiscoveryAccess();
-  const [subResult,birthdayResult]=await Promise.all([
-    supabase.from('community_subscriptions').select('id').eq('user_id',currentUser.id).eq('status','active').gt('expires_at',new Date().toISOString()).limit(1),
-    supabase.rpc('community_is_birthday_today')
+  // Start the primary feed before discovery, subscription and dashboard reads.
+  const feedTask = loadFeed().catch(showError);
+  const [discoveryTask, subscriptionTask, birthdayTask, followTask] = await Promise.allSettled([
+    refreshDiscoveryAccess(),
+    supabase.from('community_subscriptions')
+      .select('id').eq('user_id', currentUser.id).eq('status', 'active')
+      .gt('expires_at', new Date().toISOString()).limit(1),
+    supabase.rpc('community_is_birthday_today'),
+    loadFollowState()
   ]);
-  if(subResult.error)showError(subResult.error);else currentCommunityPaid=Boolean(subResult.data?.length);
-  if(birthdayResult.error)showError(birthdayResult.error);
-  else if(birthdayResult.data===true){const dayKey='langblue-birthday-'+new Date().toISOString().slice(0,10);try{if(localStorage.getItem(dayKey)!=='1'){notify('Happy birthday from LangBlue!');localStorage.setItem(dayKey,'1');}}catch{notify('Happy birthday from LangBlue!');}}
-  await loadFollowState();
-  await loadFeed();
-  await loadNetwork(activeNetwork);
-  await loadPeopleSuggestions();
-  await loadDatingPanel();
-  await loadModerationQueue();
-  await refreshFocusState();
+  if (discoveryTask.status === 'rejected') showError(discoveryTask.reason);
+  if (followTask.status === 'rejected') showError(followTask.reason);
+
+  if (subscriptionTask.status === 'fulfilled') {
+    const subResult = subscriptionTask.value;
+    if (subResult.error) showError(subResult.error);
+    else currentCommunityPaid = Boolean(subResult.data?.length);
+  } else showError(subscriptionTask.reason);
+
+  if (birthdayTask.status === 'fulfilled') {
+    const birthdayResult = birthdayTask.value;
+    if (birthdayResult.error) showError(birthdayResult.error);
+    else if (birthdayResult.data === true) {
+      const dayKey = 'langblue-birthday-' + new Date().toISOString().slice(0, 10);
+      try {
+        if (localStorage.getItem(dayKey) !== '1') {
+          notify('Happy birthday from LangBlue!');
+          localStorage.setItem(dayKey, '1');
+        }
+      } catch { notify('Happy birthday from LangBlue!'); }
+    }
+  } else showError(birthdayTask.reason);
+
+  // The feed may have painted while follow state was loading; reconcile labels.
+  postList.querySelectorAll('[data-action="follow"]').forEach(button => {
+    button.textContent = currentFollowIds.has(button.dataset.userId) ? '✓ Following' : '+ Follow';
+  });
+
+  await Promise.allSettled([
+    feedTask,
+    loadNetwork(activeNetwork),
+    loadPeopleSuggestions(),
+    loadDatingPanel(),
+    loadModerationQueue(),
+    refreshFocusState()
+  ]);
 }
+
 async function loadFeed() {
   const loadSequence = ++feedLoadSequence;
   let query = supabase.from('community_posts')
