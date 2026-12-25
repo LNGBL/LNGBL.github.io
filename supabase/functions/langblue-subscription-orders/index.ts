@@ -361,7 +361,7 @@ Deno.serve(async (req: Request) => {
       if (!role) throw new Error("ADMIN_UNAUTHORIZED");
       const orderId = String(body.orderId || "");
       const order = await db.from("community_membership_orders").select("order_stage,official_user_id").eq("id", orderId).maybeSingle();
-      if (order.error || !order.data || !["quoted","payment_reported"].includes(order.data.order_stage)) throw new Error("INVALID_ORDER_STAGE");
+      if (order.error || !order.data || order.data.order_stage !== "payment_reported") throw new Error("INVALID_ORDER_STAGE");
       const previousStage = order.data.order_stage;
       const now = new Date();
       const due = new Date(now.getTime() + 10 * 60 * 60 * 1000);
