@@ -21,6 +21,8 @@ let currentProfile = null;
 let activeReportPost = null;
 let authMode = 'signup';
 let currentFeed = 'latest';
+let feedLoadSequence = 0;
+let sessionLoadSequence = 0;
 let currentFollowIds = new Set();
 let activePublicProfile = null;
 let activeNetwork = 'following';
@@ -190,20 +192,37 @@ async function ensureProfile(user) {
   return false;
 }
 async function refreshSession(session) {
+  const sessionSequence = ++sessionLoadSequence;
+  const previousUserId = currentUser?.id || null;
   currentUser = session?.user || null;
+  if (previousUserId !== (currentUser?.id || null)) {
+    currentFollowIds = new Set();
+    currentCommunityPaid = false;
+  }
   currentProfile = null;
   if (!currentUser) {
     currentFollowIds = new Set();
     discoveryAccess = { verified_age_band: null, can_discover_friends: false, can_date: false, verification_status: 'unverified' };
     currentFeed = 'latest';
-    document.querySelectorAll('.tab').forEach(tab => { const active = tab.dataset.feed === 'latest'; tab.classList.toggle('active', active); tab.setAttribute('aria-selected', String(active)); });
+    document.querySelectorAll('.tab').forEach(tab => {
+      const active = tab.dataset.feed === 'latest';
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', String(active));
+    });
     setComposerAccess();
-    await loadFeed();
-    await loadNetwork(activeNetwork);
-    await loadPeopleSuggestions();
-    await loadDatingPanel();
+    // The public feed should not wait for secondary panels to finish.
+    const feedTask = loadFeed().catch(showError);
+    const panelResults = await Promise.allSettled([
+      loadNetwork(activeNetwork),
+      loadPeopleSuggestions(),
+      loadDatingPanel()
+    ]);
+    if (sessionSequence !== sessionLoadSequence) return;
+    panelResults.forEach(result => { if (result.status === 'rejected') showError(result.reason); });
+    await feedTask;
     return;
   }
+
   const { data: acceptance, error } = await supabase
     .from('community_policy_acceptances')
     .select('policy_version')
@@ -211,30 +230,68 @@ async function refreshSession(session) {
     .eq('policy_version', POLICY_VERSION)
     .maybeSingle();
   if (error) throw error;
+  if (sessionSequence !== sessionLoadSequence) return;
   if (!acceptance) {
     setComposerAccess();
     if (!rulesDialog.open) rulesDialog.showModal();
     await loadFeed();
     return;
   }
+
   await ensureProfile(currentUser);
-  await refreshDiscoveryAccess();
-  const [subResult,birthdayResult]=await Promise.all([
-    supabase.from('community_subscriptions').select('id').eq('user_id',currentUser.id).eq('status','active').gt('expires_at',new Date().toISOString()).limit(1),
-    supabase.rpc('community_is_birthday_today')
+  if (sessionSequence !== sessionLoadSequence) return;
+  // Start the primary feed before discovery, subscription and dashboard reads.
+  const feedTask = loadFeed().catch(showError);
+  const [discoveryTask, subscriptionTask, birthdayTask, followTask] = await Promise.allSettled([
+    refreshDiscoveryAccess(),
+    supabase.from('community_subscriptions')
+      .select('id').eq('user_id', currentUser.id).eq('status', 'active')
+      .gt('expires_at', new Date().toISOString()).limit(1),
+    supabase.rpc('community_is_birthday_today'),
+    loadFollowState()
   ]);
-  if(subResult.error)showError(subResult.error);else currentCommunityPaid=Boolean(subResult.data?.length);
-  if(birthdayResult.error)showError(birthdayResult.error);
-  else if(birthdayResult.data===true){const dayKey='langblue-birthday-'+new Date().toISOString().slice(0,10);try{if(localStorage.getItem(dayKey)!=='1'){notify('Happy birthday from LangBlue!');localStorage.setItem(dayKey,'1');}}catch{notify('Happy birthday from LangBlue!');}}
-  await loadFollowState();
-  await loadFeed();
-  await loadNetwork(activeNetwork);
-  await loadPeopleSuggestions();
-  await loadDatingPanel();
-  await loadModerationQueue();
-  await refreshFocusState();
+  if (discoveryTask.status === 'rejected') showError(discoveryTask.reason);
+  if (followTask.status === 'rejected') showError(followTask.reason);
+
+  if (subscriptionTask.status === 'fulfilled') {
+    const subResult = subscriptionTask.value;
+    if (subResult.error) showError(subResult.error);
+    else currentCommunityPaid = Boolean(subResult.data?.length);
+  } else showError(subscriptionTask.reason);
+
+  if (birthdayTask.status === 'fulfilled') {
+    const birthdayResult = birthdayTask.value;
+    if (birthdayResult.error) showError(birthdayResult.error);
+    else if (birthdayResult.data === true) {
+      const dayKey = 'langblue-birthday-' + new Date().toISOString().slice(0, 10);
+      try {
+        if (localStorage.getItem(dayKey) !== '1') {
+          notify('Happy birthday from LangBlue!');
+          localStorage.setItem(dayKey, '1');
+        }
+      } catch { notify('Happy birthday from LangBlue!'); }
+    }
+  } else showError(birthdayTask.reason);
+
+  // The feed may have painted while follow state was loading; reconcile labels.
+  postList.querySelectorAll('[data-action="follow"]').forEach(button => {
+    button.textContent = currentFollowIds.has(button.dataset.userId) ? '✓ Following' : '+ Follow';
+  });
+
+  const backgroundResults = await Promise.allSettled([
+    feedTask,
+    loadNetwork(activeNetwork),
+    loadPeopleSuggestions(),
+    loadDatingPanel(),
+    loadModerationQueue(),
+    refreshFocusState()
+  ]);
+  if (sessionSequence !== sessionLoadSequence) return;
+  backgroundResults.forEach(result => { if (result.status === 'rejected') showError(result.reason); });
 }
+
 async function loadFeed() {
+  const loadSequence = ++feedLoadSequence;
   let query = supabase.from('community_posts')
     .select('id,author_id,body,language,status,created_at,link_url,content_warning,is_adult_content,repost_of_id,hashtags')
     .in('status', ['published', 'pending'])
@@ -250,81 +307,123 @@ async function loadFeed() {
   }
   const { data: posts, error } = await query;
   if (error) { showError(error); return; }
-  const quotedIds = [...new Set((posts || []).map(post => post.repost_of_id).filter(Boolean))];
-  const quotedResult = quotedIds.length
-    ? await supabase.from('community_posts').select('id,author_id,body,language').in('id', quotedIds)
-    : { data: [], error: null };
-  if (quotedResult.error) { showError(quotedResult.error); return; }
-  const quotedPostMap = new Map((quotedResult.data || []).map(post => [post.id, post]));
-  const authorIds = [...new Set((posts || []).map(post => post.author_id))];
-  let profiles = [];
-  if (authorIds.length) {
-    const result = await supabase.from('community_profiles')
-      .select('id,username,display_name,public_id,bio,interests,spotify_track_url,account_type,learning_language,learning_level,blue_verified,gold_verified,avatar_path,profile_media_count,profile_visibility')
-      .in('id', authorIds);
-    if (result.error) { showError(result.error); return; }
-    profiles = result.data || [];
-  }
-  const profileMap = new Map(profiles.map(profile => [profile.id, profile]));
-  const postIds = (posts || []).map(post => post.id);
-  const mediaResult=postIds.length?await supabase.from('community_post_media').select('id,post_id,storage_path,expires_at').in('post_id',postIds).gt('expires_at',new Date().toISOString()).order('created_at',{ascending:true}):{data:[],error:null};
-  if(mediaResult.error){showError(mediaResult.error);return;}
-  const postMediaMap=new Map();
-  for(const media of (mediaResult.data||[])){
-    const seconds=Math.max(1,Math.min(3600,Math.floor((new Date(media.expires_at).getTime()-Date.now())/1000)));
-    const signed=await supabase.storage.from('community-media').createSignedUrl(media.storage_path,seconds);
-    if(signed.error){console.warn('Could not sign community media URL',signed.error);continue;}
-    if(!postMediaMap.has(media.post_id))postMediaMap.set(media.post_id,[]);
-    postMediaMap.get(media.post_id).push(signed.data.signedUrl);
-  }
-  const engagement = currentUser && postIds.length
-    ? await supabase.rpc('community_post_engagement', { p_post_ids: postIds })
-    : { data: [], error: null };
-  if (engagement.error) { showError(engagement.error); return; }
-  const engagementMap = new Map((engagement.data || []).map(row => [row.post_id, row]));
-  const {data:pollRows,error:pollError}=postIds.length?await supabase.from('community_polls').select('id,post_id,question,expires_at').in('post_id',postIds):{data:[],error:null};
-  if(pollError){showError(pollError);return;}
-  const pollIds=(pollRows||[]).map(row=>row.id);
-  const {data:pollOptions,error:pollOptionsError}=pollIds.length?await supabase.from('community_poll_options').select('id,poll_id,option_text,sort_order').in('poll_id',pollIds):{data:[],error:null};
-  if(pollOptionsError){showError(pollOptionsError);return;}
-  const pollResults=currentUser&&pollIds.length?await supabase.rpc('community_poll_results',{p_poll_ids:pollIds}):{data:[],error:null};
-  if(pollResults.error){showError(pollResults.error);return;}
-  const pollMap=new Map((pollRows||[]).map(row=>[row.post_id,{...row,options:(pollOptions||[]).filter(option=>option.poll_id===row.id),results:(pollResults.data||[]).filter(result=>result.poll_id===row.id)}]));
-  const reactionResult=currentUser&&postIds.length?await supabase.rpc('community_post_reaction_stats',{p_post_ids:postIds}):{data:[],error:null};
-  if(reactionResult.error){showError(reactionResult.error);return;}
-  const reactionMap=new Map();
-  for(const item of (reactionResult.data||[])){if(!reactionMap.has(item.post_id))reactionMap.set(item.post_id,[]);reactionMap.get(item.post_id).push(item);}
-  if (currentUser && postIds.length) await Promise.all(postIds.map(id => supabase.rpc('community_record_post_view', { p_post_id: id })));
-  const socialResult = currentUser && postIds.length ? await supabase.rpc('community_post_social_stats',{p_post_ids:postIds}) : {data:[],error:null};
-  if(socialResult.error){showError(socialResult.error);return;}
-  const socialMap=new Map((socialResult.data||[]).map(row=>[row.post_id,row]));
-  const [savedResult,repostResult]=currentUser&&postIds.length?await Promise.all([
-    supabase.from('community_post_bookmarks').select('post_id').eq('user_id',currentUser.id).in('post_id',postIds),
-    supabase.from('community_post_reposts').select('post_id').eq('user_id',currentUser.id).in('post_id',postIds)
-  ]):[{data:[],error:null},{data:[],error:null}];
-  if(savedResult.error||repostResult.error){showError(savedResult.error||repostResult.error);return;}
-  const savedIds=new Set((savedResult.data||[]).map(row=>row.post_id));
-  const repostedIds=new Set((repostResult.data||[]).map(row=>row.post_id));
-  const orderedPosts = [...(posts || [])];
-  if(currentFeed==='explore'&&currentUser){
-    const ranking=await supabase.rpc('community_personalized_feed',{p_limit:40});
-    if(ranking.error){showError(ranking.error);return;}
-    const scoreMap=new Map((ranking.data||[]).map(row=>[row.post_id,Number(row.ranking_score)]));
-    orderedPosts.sort((a,b)=>(scoreMap.get(b.id)??-1)-(scoreMap.get(a.id)??-1));
-  }else if(currentFeed==='saved'&&currentUser){
-    const {data:savedRows,error:savedError}=await supabase.from('community_post_bookmarks').select('post_id').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(40);
-    if(savedError){showError(savedError);return;}
-    const ids=new Set((savedRows||[]).map(row=>row.post_id));
-    orderedPosts.splice(0,orderedPosts.length,...orderedPosts.filter(post=>ids.has(post.id)));
-  }
+  if (loadSequence !== feedLoadSequence) return;
+
+  // Paint the essential post content immediately. Profile, media, poll and
+  // engagement details are progressively enriched below.
   postList.replaceChildren();
-  lastSeenFeedAt=Date.now();
+  postList.setAttribute('aria-busy', 'true');
+  lastSeenFeedAt = Date.now();
   if (!posts?.length) {
     const empty = document.createElement('p');
     empty.className = 'empty-state';
     empty.textContent = currentFeed === 'mine' ? 'You have not published any posts yet.' : currentFeed === 'explore' ? 'No posts have been suggested for Explore yet.' : 'No public posts yet. Start the conversation.';
     postList.append(empty);
+    postList.setAttribute('aria-busy', 'false');
     return;
+  }
+  const initialFeed = document.createDocumentFragment();
+  for (const post of posts) {
+    const article = document.createElement('article');
+    article.className = 'post card post-loading';
+    article.id = 'post-' + post.id;
+    const body = document.createElement('p');
+    body.className = 'post-copy';
+    body.textContent = post.body;
+    body.dir = post.language === 'fa' ? 'rtl' : 'ltr';
+    const meta = document.createElement('span');
+    meta.className = 'post-loading-meta';
+    meta.textContent = 'LangBlue member · ' + new Date(post.created_at).toLocaleString();
+    article.append(meta, body);
+    initialFeed.append(article);
+  }
+  postList.append(initialFeed);
+  const quotedIds = [...new Set((posts || []).map(post => post.repost_of_id).filter(Boolean))];
+  const authorIds = [...new Set((posts || []).map(post => post.author_id))];
+  const postIds = (posts || []).map(post => post.id);
+  const feedResults = await Promise.allSettled([
+    quotedIds.length ? supabase.from('community_posts').select('id,author_id,body,language').in('id', quotedIds) : Promise.resolve({data:[],error:null}),
+    authorIds.length ? supabase.from('community_profiles').select('id,username,display_name,public_id,bio,interests,spotify_track_url,account_type,learning_language,learning_level,blue_verified,gold_verified,avatar_path,profile_media_count,profile_visibility').in('id', authorIds) : Promise.resolve({data:[],error:null}),
+    postIds.length ? supabase.from('community_post_media').select('id,post_id,storage_path,expires_at').in('post_id', postIds).gt('expires_at', new Date().toISOString()).order('created_at',{ascending:true}) : Promise.resolve({data:[],error:null}),
+    currentUser && postIds.length ? supabase.rpc('community_post_engagement',{p_post_ids:postIds}) : Promise.resolve({data:[],error:null}),
+    postIds.length ? supabase.from('community_polls').select('id,post_id,question,expires_at').in('post_id', postIds) : Promise.resolve({data:[],error:null}),
+    currentUser && postIds.length ? supabase.rpc('community_post_reaction_stats',{p_post_ids:postIds}) : Promise.resolve({data:[],error:null}),
+    currentUser && postIds.length ? supabase.rpc('community_post_social_stats',{p_post_ids:postIds}) : Promise.resolve({data:[],error:null}),
+    currentUser && postIds.length ? supabase.from('community_post_bookmarks').select('post_id').eq('user_id',currentUser.id).in('post_id',postIds) : Promise.resolve({data:[],error:null}),
+    currentUser && postIds.length ? supabase.from('community_post_reposts').select('post_id').eq('user_id',currentUser.id).in('post_id',postIds) : Promise.resolve({data:[],error:null}),
+    currentFeed === 'explore' && currentUser ? supabase.rpc('community_personalized_feed',{p_limit:40}) : Promise.resolve({data:[],error:null})
+  ]);
+  const [quotedResult, profileResult, mediaResult, engagement, pollRowsResult, reactionResult, socialResult, savedResult, repostResult, rankingResult] = feedResults.map(result =>
+    result.status === 'fulfilled' ? result.value : {data:[],error:result.reason}
+  );
+  for (const [label, result] of [['quoted posts',quotedResult],['profiles',profileResult],['media',mediaResult],['engagement',engagement],['polls',pollRowsResult],['reactions',reactionResult],['social stats',socialResult],['bookmarks',savedResult],['reposts',repostResult],['ranking',rankingResult]]) {
+    if (result && result.error) console.warn('Optional feed data unavailable (' + label + '):', result.error.message);
+  }
+  const quotedPostMap = new Map((quotedResult.data || []).map(post => [post.id,post]));
+  const profileMap = new Map((profileResult.data || []).map(profile => [profile.id,profile]));
+  const postMediaMap = new Map();
+  const signedMedia = await Promise.all((mediaResult.data || []).map(async media => {
+    try {
+      const seconds = Math.max(1,Math.min(3600,Math.floor((new Date(media.expires_at).getTime()-Date.now())/1000)));
+      const signed = await supabase.storage.from('community-media').createSignedUrl(media.storage_path,seconds);
+      if (signed.error) { console.warn('Could not sign community media URL:',signed.error.message); return null; }
+      return {postId:media.post_id,url:signed.data.signedUrl};
+    } catch (error) {
+      console.warn('Community media signing request failed:',error);
+      return null;
+    }
+  }));
+  for (const item of signedMedia) { if (!item) continue; if (!postMediaMap.has(item.postId)) postMediaMap.set(item.postId,[]); postMediaMap.get(item.postId).push(item.url); }
+  const engagementMap = new Map((engagement.data || []).map(row => [row.post_id,row]));
+  const pollRows = pollRowsResult.data || [];
+  const pollIds = pollRows.map(row => row.id);
+  const pollResultsSettled = await Promise.allSettled([
+    pollIds.length ? supabase.from('community_poll_options').select('id,poll_id,option_text,sort_order').in('poll_id',pollIds) : Promise.resolve({data:[],error:null}),
+    currentUser && pollIds.length ? supabase.rpc('community_poll_results',{p_poll_ids:pollIds}) : Promise.resolve({data:[],error:null})
+  ]);
+  const [pollOptionsResult,pollResults] = pollResultsSettled.map(result =>
+    result.status === 'fulfilled' ? result.value : {data:[],error:result.reason}
+  );
+  if (pollOptionsResult.error) console.warn('Poll options unavailable:',pollOptionsResult.error.message);
+  if (pollResults.error) console.warn('Poll results unavailable:',pollResults.error.message);
+  const pollOptions = pollOptionsResult.data || [];
+  const pollResultRows = pollResults.data || [];
+  const pollMap = new Map(pollRows.map(row => [row.post_id,{...row,options:pollOptions.filter(option => option.poll_id===row.id),results:pollResultRows.filter(item => item.poll_id===row.id)}]));
+  const reactionMap = new Map();
+  for (const item of (reactionResult.data || [])) { if (!reactionMap.has(item.post_id)) reactionMap.set(item.post_id,[]); reactionMap.get(item.post_id).push(item); }
+  const socialMap = new Map((socialResult.data || []).map(row => [row.post_id,row]));
+  const savedIds = new Set((savedResult.data || []).map(row => row.post_id));
+  const repostedIds = new Set((repostResult.data || []).map(row => row.post_id));
+  const orderedPosts = [...(posts || [])];
+  if (currentFeed === 'explore' && currentUser && rankingResult.data && rankingResult.data.length) {
+    const scoreMap = new Map(rankingResult.data.map(row => [row.post_id,Number(row.ranking_score)]));
+    orderedPosts.sort((a,b) => (scoreMap.get(b.id) ?? -1) - (scoreMap.get(a.id) ?? -1));
+  } else if (currentFeed === 'saved' && currentUser) {
+    orderedPosts.splice(0,orderedPosts.length,...orderedPosts.filter(post => savedIds.has(post.id)));
+  }
+  if (loadSequence !== feedLoadSequence) return;
+  postList.replaceChildren();
+  if (!posts?.length) {
+    const empty = document.createElement('p');
+    empty.className = 'empty-state';
+    empty.textContent = currentFeed === 'mine' ? 'You have not published any posts yet.' : currentFeed === 'explore' ? 'No posts have been suggested for Explore yet.' : 'No public posts yet. Start the conversation.';
+    postList.append(empty);
+    postList.setAttribute('aria-busy', 'false');
+    return;
+  }
+  // Track views after the feed is visible; small batches avoid a burst of 40 RPCs.
+  if (currentUser && postIds.length) {
+    const idsToTrack = [...postIds];
+    window.setTimeout(() => {
+      (async () => {
+        for (let i = 0; i < idsToTrack.length; i += 5) {
+          await Promise.all(idsToTrack.slice(i,i+5).map(async id => {
+            const {error:viewError} = await supabase.rpc('community_record_post_view',{p_post_id:id});
+            if (viewError) console.warn('Post view tracking failed:',viewError.message);
+          }));
+        }
+      })().catch(error => console.warn('Post view tracking failed:',error));
+    },0);
   }
   for (const post of orderedPosts) {
     const profile = profileMap.get(post.author_id);
@@ -452,6 +551,7 @@ async function loadFeed() {
     }
     postList.append(article);
   }
+  postList.setAttribute('aria-busy', 'false');
 }
 
 
