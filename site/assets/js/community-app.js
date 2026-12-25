@@ -1372,6 +1372,17 @@ document.querySelectorAll('.tab').forEach(tab => tab.addEventListener('click', a
 }));
 supabase.auth.onAuthStateChange((event, session) => {
   if (event === 'PASSWORD_RECOVERY' && !$('passwordRecoveryDialog').open) $('passwordRecoveryDialog').showModal();
+
+  // Token refresh is handled internally by supabase-js. Do not reload the
+  // entire community when only the access token changes.
+  if (event === 'TOKEN_REFRESHED') {
+    currentUser = session?.user || null;
+    return;
+  }
+
+  // INITIAL_SESSION is the single source of truth for startup session state.
+  // Avoid a parallel getSession() call, which can trigger a second refresh.
+  if (!['INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT', 'USER_UPDATED', 'PASSWORD_RECOVERY'].includes(event)) return;
   window.setTimeout(() => { void refreshSession(session).catch(showError); }, 0);
 });
 applyTheme((()=>{try{return localStorage.getItem('langblue-theme')||'light';}catch{return 'light';}})());
@@ -1384,9 +1395,5 @@ window.addEventListener('focus',async()=>{
  const {count,error}=await supabase.from('community_posts').select('id',{count:'exact',head:true}).eq('status','published').gt('created_at',new Date(lastSeenFeedAt).toISOString());
  if(!error&&count>0){$('showNewPosts').textContent=count+' new posts · Go to top';$('newPostsBubble').hidden=false;}
 });
-(async () => {
-  const { data, error } = await supabase.auth.getSession();
-  if (error) showError(error);
-  else await refreshSession(data.session);
-  setComposerAccess();
-})();
+// The INITIAL_SESSION auth event initializes the page without a competing getSession() call.
+setComposerAccess();
