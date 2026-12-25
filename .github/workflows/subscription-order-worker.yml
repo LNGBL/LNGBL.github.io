@@ -1,8 +1,8 @@
 name: LangBlue subscription order worker
 
+# The Supabase Vault-backed cron is the single scheduled worker.
+# Keep manual dispatch for controlled diagnostics and recovery only.
 on:
-  schedule:
-    - cron: "*/5 * * * *"
   workflow_dispatch:
 
 permissions:
