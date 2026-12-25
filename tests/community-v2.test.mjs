@@ -10,7 +10,7 @@ const safetyMigration=readFileSync(new URL('../supabase/migrations/2026121103000
 
 
 test('community auth handles token renewal without reloading the full session and avoids duplicate startup refresh',()=>{
-  assert.match(app,/event === 'TOKEN_REFRESHED'[\\s\\S]*?currentUser = session\?\.user \|\| null;[\\s\\S]*?return;/);
+  assert.match(app,/event === 'TOKEN_REFRESHED'[\s\S]*?currentUser = session\?\.user \|\| null;[\s\S]*?return;/);
   assert.match(app,/INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT', 'USER_UPDATED', 'PASSWORD_RECOVERY/);
   assert.doesNotMatch(app,/supabase\.auth\.getSession\(\)/);
 });
