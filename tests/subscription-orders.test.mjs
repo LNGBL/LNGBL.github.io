@@ -9,6 +9,7 @@ const membership = readFileSync(new URL('../supabase/migrations/20261219143744_c
 const membershipRls = readFileSync(new URL('../supabase/migrations/20261219143820_restrict_membership_inbox_reads_to_order_owner.sql', import.meta.url), 'utf8');
 const membershipPricing = readFileSync(new URL('../supabase/migrations/20261219180000_community_membership_independent_catalog_and_renewal_pricing.sql', import.meta.url), 'utf8');
 const config = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
+const membershipDelivery = readFileSync(new URL('../supabase/migrations/202612240001_membership_code_auto_delivery.sql', import.meta.url), 'utf8');
 
 test('paid plan catalogue is restricted to the five current plans', () => {
   for (const id of ['irt_21d','irt_1m','irt_3m','irt_6m','irt_12m']) {
@@ -52,11 +53,34 @@ test('activation code inventory is encrypted and reservation is bound to the red
   assert.match(migration, /coalesce\(v_plan\.months,0\)>0[\s\S]*make_interval\(months=>v_plan\.months\)/);
 });
 
-test('scheduled worker uses a dedicated secret and five-minute cadence', () => {
-  assert.match(worker, /cron: "\*\/5 \* \* \* \*"/);
+test('database cron is the only scheduled purchase worker; GitHub dispatch is manual', () => {
+  assert.match(worker, /workflow_dispatch:/);
+  assert.doesNotMatch(worker, /schedule:/);
   assert.match(worker, /LANGBLUE_SUBSCRIPTION_WORKER_SECRET/);
+  assert.match(membershipDelivery, /cron\.alter_job\([\s\S]*command\s*=>/);
+  assert.match(membershipDelivery, /langblue_subscription_worker_secret/);
   assert.match(config, /\[functions\.langblue-subscription-orders\][\s\S]*verify_jwt = false/);
   assert.ok(existsSync(new URL('../docs/SUBSCRIPTION_ORDER_WORKFLOW.md', import.meta.url)));
+});
+
+test('membership delivery reserves a code atomically and never marks delivery by timer alone', () => {
+  const claimStart = membershipDelivery.indexOf('create or replace function public.community_membership_claim_code');
+  const markStart = membershipDelivery.indexOf('create or replace function public.community_membership_mark_code_delivered');
+  const workerStart = membershipDelivery.indexOf('create or replace function public.langblue_subscription_due_worker');
+  const schedulerStart = membershipDelivery.indexOf('-- Run the Edge Function every minute');
+  assert.ok(claimStart >= 0 && markStart > claimStart && workerStart > markStart && schedulerStart > workerStart);
+  const claim = membershipDelivery.slice(claimStart, markStart);
+  const mark = membershipDelivery.slice(markStart, workerStart);
+  const dbWorker = membershipDelivery.slice(workerStart, schedulerStart);
+  assert.match(claim, /for update of c skip locked/i);
+  assert.match(claim, /assigned_to_order/);
+  assert.match(mark, /CODE_NOT_ASSIGNED_TO_ORDER/);
+  assert.match(mark, /insert into public\.community_membership_messages/);
+  assert.match(mark, /order_stage='delivered'/);
+  assert.doesNotMatch(dbWorker, /community_membership_orders/);
+  assert.match(edge, /community_membership_claim_code/);
+  assert.match(edge, /community_membership_mark_code_delivered/);
+  assert.match(edge, /decryptCode\(claimed\.data\.ciphertext, claimed\.data\.iv\)/);
 });
 
 test('Community Membership has a private order-scoped inbox with owner-only RLS', () => {
