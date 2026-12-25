@@ -49,3 +49,12 @@ Deployment order:
 6. Only then enable customer-facing automatic delivery. If stock is unavailable, the order must remain `delivery_blocked` and be visible to an administrator; it must never be reported as delivered.
 
 The repository migration being present does not prove that production has applied it. Confirm the applied migration version and deployed Edge Function version independently before announcing the feature as active.
+
+
+## Live production audit (2026-12-25)
+
+The connected production project was inspected read-only. The migration `202612240001_membership_code_auto_delivery` is absent from the applied migration history, the deployed `langblue-subscription-orders` Edge Function is version 16 and does not contain the membership claim/delivery RPC calls, and cron job 11 still invokes `public.langblue_subscription_due_worker()` every minute. The live function currently advances due `community_membership_orders` to `delivered` based on the timer and writes an automatic-confirmation message, without verifying that a code was reserved or sent.
+
+A read-only aggregate audit found one historical membership order in `delivered` state with no activation-code message in its private order thread; two other orders were `quoted` at audit time. This does not establish whether an administrator sent a code through an external channel, so the historical order must be reconciled with the administrator and customer before its state is changed. Do not silently rewrite old order records.
+
+The Supabase security advisor also reports leaked-password protection disabled, 18 authenticated-callable `SECURITY DEFINER` RPCs, and `pg_net` installed in `public`. These require a separate security review: enable leaked-password protection in Auth settings, inspect each RPC's caller checks and intended grants before changing permissions, and do not relocate/drop `pg_net` blindly because the existing scheduler depends on it.
