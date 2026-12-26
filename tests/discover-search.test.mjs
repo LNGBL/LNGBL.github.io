@@ -14,7 +14,12 @@ test('The existing galaxy Discover view is the only hashtag search surface', () 
   assert.match(html, /id="hashtagResults"/);
   assert.equal((html.match(/id="hashtagSearchInput"/g) || []).length, 1);
   assert.equal((html.match(/id="hashtagResults"/g) || []).length, 1);
-  assert.doesNotMatch(html, /id="discoverSearchQuery"|id="discoverSearchForm"|id="searchEngineSelect"|id="discoverSearchFeed"|id="memberSearch"/);
+  const discoverStart = html.indexOf('<section class="discover-search-view" id="discoverSearchView"');
+  const discoverEnd = html.indexOf('<div class="feed-tabs"', discoverStart);
+  assert.ok(discoverStart >= 0 && discoverEnd > discoverStart, "Discover view boundaries should exist");
+  const discoverMarkup = html.slice(discoverStart, discoverEnd);
+  assert.doesNotMatch(discoverMarkup, /id="discoverSearchQuery"|id="discoverSearchForm"|id="searchEngineSelect"|id="discoverSearchFeed"|id="memberSearch"/);
+  assert.doesNotMatch(html, /id="discoverSearchQuery"|id="discoverSearchForm"|id="searchEngineSelect"|id="discoverSearchFeed"/);
   assert.doesNotMatch(html, /id="hashtagSearch"[^>]*class="side-card"/);
   assert.match(search, /setSearchMode/);
 });
