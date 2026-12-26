@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
+import { buildRoomSearchFilter, scoreRoomSearchMatch } from './room-search.js';
 
 const SUPABASE_URL = 'https://ocxeyponzzcvlrvwndji.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Ciwi3i81I-1_h-rtFF5Djw_ZPthKnRg';
@@ -307,23 +308,45 @@ async function loadFeed() {
     .limit(40);
   if (currentFeed === 'mine' && currentUser) query = query.eq('author_id', currentUser.id);
   if(activeHashtag) query=query.contains('hashtags',[activeHashtag]);
+  let roomSearchOrder = null;
   if(activeRoomSearch){
-    const pattern='%'+activeRoomSearch+'%';
-    const [postMatches,replyMatches]=await Promise.all([
-      supabase.from('community_posts').select('id').eq('status','published').ilike('body',pattern).limit(80),
-      currentUser
-        ? supabase.from('community_post_comments').select('post_id').ilike('body',pattern).limit(120)
-        : Promise.resolve({data:[],error:null})
-    ]);
-    if(postMatches.error){showError(postMatches.error);return;}
-    if(replyMatches.error){showError(replyMatches.error);return;}
-    const matchedIds=[...new Set([
-      ...(postMatches.data||[]).map(row=>row.id),
-      ...(replyMatches.data||[]).map(row=>row.post_id)
-    ])];
-    query=matchedIds.length
-      ? query.in('id',matchedIds)
-      : query.eq('id','00000000-0000-0000-0000-000000000000');
+    const searchFilter = buildRoomSearchFilter(activeRoomSearch);
+    if(!searchFilter){
+      query=query.eq('id','00000000-0000-0000-0000-000000000000');
+    }else{
+      const [postMatches,replyMatches]=await Promise.all([
+        supabase.from('community_posts').select('id,body,created_at').eq('status','published').or(searchFilter).limit(160),
+        currentUser
+          ? supabase.from('community_post_comments').select('post_id,body,created_at').or(searchFilter).limit(240)
+          : Promise.resolve({data:[],error:null})
+      ]);
+      if(loadSequence!==feedLoadSequence)return;
+      if(postMatches.error){showError(postMatches.error);return;}
+      if(replyMatches.error){showError(replyMatches.error);return;}
+      const matchScores=new Map();
+      const addMatch=(postId,score,createdAt)=>{
+        if(!postId||score<=0)return;
+        const previous=matchScores.get(postId);
+        const timestamp=createdAt?new Date(createdAt).getTime():0;
+        if(!previous||score>previous.score||(score===previous.score&&timestamp>previous.timestamp)){
+          matchScores.set(postId,{score,timestamp});
+        }
+      };
+      for(const row of postMatches.data||[]){
+        addMatch(row.id,scoreRoomSearchMatch(row.body,activeRoomSearch)+5,row.created_at);
+      }
+      for(const row of replyMatches.data||[]){
+        addMatch(row.post_id,scoreRoomSearchMatch(row.body,activeRoomSearch),row.created_at);
+      }
+      const rankedIds=[...matchScores.entries()]
+        .sort((a,b)=>b[1].score-a[1].score||b[1].timestamp-a[1].timestamp)
+        .slice(0,40)
+        .map(([postId])=>postId);
+      roomSearchOrder=new Map(rankedIds.map((postId,index)=>[postId,index]));
+      query=rankedIds.length
+        ? query.in('id',rankedIds)
+        : query.eq('id','00000000-0000-0000-0000-000000000000');
+    }
   }
   if(currentFeed==='saved'&&currentUser){
     const {data:bookmarks,error:bookmarkError}=await supabase.from('community_post_bookmarks').select('post_id').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(40);
@@ -334,6 +357,9 @@ async function loadFeed() {
   const { data: posts, error } = await query;
   if (error) { showError(error); return; }
   if (loadSequence !== feedLoadSequence) return;
+  if(activeRoomSearch&&roomSearchOrder&&posts){
+    posts.sort((a,b)=>(roomSearchOrder.get(a.id)??999)-(roomSearchOrder.get(b.id)??999));
+  }
 
   // Paint the essential post content immediately. Profile, media, poll and
   // engagement details are progressively enriched below.
@@ -1378,9 +1404,9 @@ $('reportForm').addEventListener('submit', async (event) => {
   activeReportPost = null;
   $('reportDetails').value = '';
 });
-$('roomSearchForm').addEventListener('submit',async event=>{
-  event.preventDefault();
-  activeRoomSearch=$('roomSearchInput').value.trim();
+let roomSearchTimer=null;
+function prepareRoomSearch(value){
+  activeRoomSearch=String(value||'').trim().replace(/\s+/g,' ').slice(0,120);
   if(activeRoomSearch){
     currentFeed='latest';
     document.querySelectorAll('.tab').forEach(tab=>{
@@ -1391,12 +1417,34 @@ $('roomSearchForm').addEventListener('submit',async event=>{
   }
   activeHashtag=null;
   $('clearRoomSearch').hidden=!activeRoomSearch;
-  $('roomSearchStatus').textContent=activeRoomSearch?'Searching posts and replies in LangBlue…':'Showing the latest room conversations.';
+  $('roomSearchStatus').textContent=activeRoomSearch
+    ? 'Searching posts and replies by phrase and keyword relevance…'
+    : 'Search the existing room, including replies, without sending your text to an external search service.';
+}
+$('roomSearchForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  if(roomSearchTimer){clearTimeout(roomSearchTimer);roomSearchTimer=null;}
+  prepareRoomSearch($('roomSearchInput').value);
   await loadFeed();
 });
+$('roomSearchInput').addEventListener('input',()=>{
+  if(roomSearchTimer){clearTimeout(roomSearchTimer);roomSearchTimer=null;}
+  const value=$('roomSearchInput').value.trim();
+  if(value.length===1){
+    $('roomSearchStatus').textContent='Type at least two characters to search posts and replies.';
+    return;
+  }
+  roomSearchTimer=setTimeout(async()=>{
+    roomSearchTimer=null;
+    if(value===activeRoomSearch)return;
+    prepareRoomSearch(value);
+    await loadFeed();
+  },320);
+});
 $('clearRoomSearch').addEventListener('click',async()=>{
-  activeRoomSearch='';$('roomSearchInput').value='';$('clearRoomSearch').hidden=true;
-  $('roomSearchStatus').textContent='Search the existing room, including replies, without sending your text to an external search service.';
+  if(roomSearchTimer){clearTimeout(roomSearchTimer);roomSearchTimer=null;}
+  $('roomSearchInput').value='';
+  prepareRoomSearch('');
   await loadFeed();
 });
 $('analyzePostText').addEventListener('click',()=>{
