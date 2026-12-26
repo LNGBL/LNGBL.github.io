@@ -30,6 +30,7 @@ BOT_USERNAME = os.getenv("TELEGRAM_BOT_USERNAME", "LangBlueintelP_bot")
 IPINFO_TOKEN = os.getenv("IPINFO_TOKEN", "")
 IPQS_KEY = os.getenv("IPQS_API_KEY", "")
 PUBLIC_BASE_URL = os.environ["PUBLIC_BASE_URL"].rstrip("/")
+PAYMENTS_ENABLED = os.getenv("ENABLE_LIVE_STARS_PAYMENTS", "false").strip().lower() == "true"
 
 PLANS = {"21d": (21, 6), "3m": (90, 10), "6m": (180, 17), "12m": (365, 67)}
 TIER_1 = {"GB", "US", "CA", "UA", "HU", "UZ", "TJ", "FR", "BE", "SE", "FI", "IS"}
@@ -134,6 +135,8 @@ async def health():
 
 @APP.post("/api/checkout")
 async def create_checkout(payload: CheckoutRequest, request: Request, authorization: str | None = Header(default=None)):
+    if not PAYMENTS_ENABLED:
+        raise HTTPException(503, "International checkout is not enabled yet")
     user = await current_user(authorization)
     ip = client_ip(request)
     now_iso = datetime.now(timezone.utc).isoformat()
@@ -176,6 +179,9 @@ async def telegram_webhook(request: Request, x_telegram_bot_api_secret_token: st
     text = message.get("text", "")
     contact = message.get("contact") or {}
     if contact:
+        if not PAYMENTS_ENABLED:
+            await telegram("sendMessage", {"chat_id": chat_id, "text": "LangBlue International checkout is not enabled yet. Please check back later."})
+            return {"ok": True}
         # Only accept a contact explicitly shared for the sender's own Telegram account.
         if contact.get("user_id") != sender.get("id"):
             await telegram("sendMessage", {"chat_id": chat_id, "text": "Please share your own Telegram contact to continue."})
@@ -267,23 +273,6 @@ async def telegram_webhook(request: Request, x_telegram_bot_api_secret_token: st
     if text == "/help":
         await telegram("sendMessage", {"chat_id": chat_id, "text": "Start checkout from your signed-in LangBlue website account."})
     return {"ok": True}
-
-@APP.post("/internal/verify-activation")
-async def verify_activation(request: Request, x_langblue_admin_secret: str | None = Header(default=None)):
-    if not x_langblue_admin_secret or not hmac.compare_digest(x_langblue_admin_secret, ADMIN_SECRET):
-        raise HTTPException(401, "Unauthorized")
-    body = await request.json()
-    code = str(body.get("code", ""))
-    account_id = str(body.get("account_id", ""))
-    if not code or not account_id:
-        raise HTTPException(400, "code and account_id are required")
-    result = await sb("POST", "rpc/langblue_redeem_international_order", body={
-        "p_account_id": account_id,
-        "p_code_hash": token_hash(code)
-    })
-    if not result or not result.get("ok"):
-        raise HTTPException(404, "Invalid, expired, or already-used activation code")
-    return result
 
 @APP.post("/internal/register-webhook")
 async def register_webhook(x_langblue_admin_secret: str | None = Header(default=None)):
