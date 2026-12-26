@@ -9,18 +9,18 @@ const sql=readFileSync(new URL('../supabase/migrations/20261226090000_independen
 const home=readFileSync(new URL('../site/index.html',import.meta.url),'utf8');
 
 test('messaging is a separate first-party LangBlue workspace',()=>{
-  assert.match(home,/href="\/messages\.html"/);
-  assert.match(html,/assets\/js\/messages\.js/);
-  assert.match(html,/assets\/css\/messages\.css/);
-  assert.match(js,/createClient\(SUPABASE_URL/);
-  assert.doesNotMatch(js,/api\.telegram|api\.slack|api\.line|openai\.com/);
+  assert.match(home,/href="\\/messages\\.html"/);
+  assert.match(html,/assets\\/js\\/messages\\.js/);
+  assert.match(html,/assets\\/css\\/messages\\.css/);
+  assert.match(js,/createClient\\(SUPABASE_URL/);
+  assert.doesNotMatch(js,/api\\.telegram|api\\.slack|api\\.line|openai\\.com/);
 });
 
 test('messaging interface supports English, Persian and Uzbek',()=>{
   assert.match(js,/fa:/);
   assert.match(js,/uz:/);
   assert.match(js,/en:/);
-  assert.match(js,/document\.documentElement\.dir/);
+  assert.match(js,/document\\.documentElement\\.dir/);
   assert.match(html,/data-i18n="title"/);
 });
 
@@ -43,9 +43,10 @@ test('blocking, reporting and server-side rate limits are enforced',()=>{
   assert.match(js,/reportMessage/);
 });
 
-test('messages are rendered as text and not injected as HTML',()=>{
-  assert.match(js,/textContent=message\.body/);
-  assert.doesNotMatch(js,/innerHTML\s*=\s*message\.body/);
-  assert.match(css,/\.message-bubble/);
+test('message content is rendered as text rather than HTML',()=>{
+  assert.match(js,/node\\.textContent=text/);
+  assert.match(js,/element\\('div','message-bubble',message\\.body\\)/);
+  assert.doesNotMatch(js,/innerHTML\\s*=\\s*message\\.body/);
+  assert.match(css,/\\.message-bubble/);
   assert.ok(existsSync(new URL('../site/assets/js/messages.js',import.meta.url)));
 });
