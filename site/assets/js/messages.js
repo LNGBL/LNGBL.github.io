@@ -133,6 +133,7 @@ let conversationStates = new Map();
 let activeFilter = 'all';
 let refreshTimer = null;
 let loadingMessages = false;
+let activeUserId = null;
 
 function applyLanguage() {
   document.documentElement.lang = locale;
@@ -384,7 +385,11 @@ async function startConversation(profile) {
   const [low,high]=[currentUser.id,profile.id].sort();
   let conversation=conversations.find(row=>row.user_low_id===low&&row.user_high_id===high&&row.status!=='declined');
   let createdNew=false;
+  let introText='';
   if (!conversation) {
+    introText=window.prompt(locale==='fa'?'یک پیام معرفی کوتاه (حداکثر ۵۰۰ نویسه) بنویسید:':locale==='uz'?'Qisqa tanishtiruv xabarini yozing (500 belgigacha):':'Write a short introduction (up to 500 characters):');
+    if (!introText?.trim()) return;
+    introText=introText.trim().slice(0,500);
     const {data,error}=await supabase.from('community_direct_conversations')
       .insert({user_low_id:low,user_high_id:high,requested_by:currentUser.id})
       .select('id,user_low_id,user_high_id,requested_by,status,created_at,updated_at,accepted_at,last_message_at')
@@ -407,10 +412,8 @@ async function startConversation(profile) {
   }
   memberCache.set(profile.id,profile);
   selectedConversation=conversation;
-  const intro=window.prompt(locale==='fa'?'یک پیام معرفی کوتاه (حداکثر ۵۰۰ نویسه) بنویسید:':locale==='uz'?'Qisqa tanishtiruv xabarini yozing (500 belgigacha):':'Write a short introduction (up to 500 characters):');
-  if (!intro?.trim()) {await loadConversations();return;}
   const {error}=await supabase.from('community_direct_messages')
-    .insert({conversation_id:conversation.id,sender_id:currentUser.id,body:intro.trim().slice(0,500)});
+    .insert({conversation_id:conversation.id,sender_id:currentUser.id,body:introText});
   if (error) {setStatus(error.message,true);return;}
   await loadConversations();await openConversation(conversation.id);
   $('memberSearchResults').replaceChildren();
@@ -493,6 +496,14 @@ function bindEvents() {
   $('messageComposer').addEventListener('submit',sendMessage);
 }
 async function initialize(session) {
+  const nextUserId=session?.user?.id||null;
+  if (activeUserId!==nextUserId) {
+    activeUserId=nextUserId;
+    selectedConversation=null;selectedMessages=[];conversations=[];
+    memberCache=new Map();conversationStates=new Map();
+    $('conversationView').hidden=true;$('conversationEmpty').hidden=false;
+    if (refreshTimer) {window.clearInterval(refreshTimer);refreshTimer=null;}
+  }
   currentUser=session?.user||null;
   if (!currentUser) {showPanel('signedOutPanel');return;}
   $('accountLabel').textContent=currentUser.email||'';
