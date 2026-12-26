@@ -61,6 +61,7 @@ create table if not exists public.community_direct_message_reports (
   reason text not null
     check (reason in ('harassment','spam','threats','privacy','other')),
   details text not null default '' check (char_length(details) <= 500),
+  status text not null default 'pending' check (status in ('pending','reviewed','actioned')),
   created_at timestamptz not null default now(),
   unique(message_id,reporter_id)
 );
@@ -88,6 +89,7 @@ grant select,insert on public.community_direct_conversation_state to authenticat
 grant update on public.community_direct_conversation_state to authenticated;
 
 grant select,insert on public.community_direct_message_reports to authenticated;
+grant update(status) on public.community_direct_message_reports to authenticated;
 
 drop policy if exists "direct conversation participants read their conversations"
   on public.community_direct_conversations;
@@ -200,6 +202,13 @@ drop policy if exists "members read their own message reports and moderators rev
 create policy "members read their own message reports and moderators review"
 on public.community_direct_message_reports for select to authenticated
 using (reporter_id=(select auth.uid()) or (select public.is_community_moderator()));
+
+drop policy if exists "moderators update direct message reports"
+  on public.community_direct_message_reports;
+create policy "moderators update direct message reports"
+on public.community_direct_message_reports for update to authenticated
+using ((select public.is_community_moderator()))
+with check ((select public.is_community_moderator()));
 
 drop policy if exists "members report messages in their conversations"
   on public.community_direct_message_reports;
