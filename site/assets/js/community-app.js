@@ -1511,8 +1511,8 @@ function renderCommentRows(){
     item.append(author,body,time);box.append(item);
   }
 }
-$('cancelComment').addEventListener('click',async()=>{$('commentDialog').close();$('replyResearchAttestation').checked=false;activeCommentPost=null;await leaveCommentRoom();});
-$('commentDialog').addEventListener('close',async()=>{activeCommentPost=null;await leaveCommentRoom();});
+$('cancelComment').addEventListener('click',()=>{$('commentDialog').close();$('replyResearchAttestation').checked=false;});
+$('commentDialog').addEventListener('close',async()=>{activeCommentPost=null;await leaveCommentRoom();if($('threadLiveStatus'))$('threadLiveStatus').textContent='Room closed';});
 $('threadSearchInput').addEventListener('input',()=>{
   activeThreadSearch=$('threadSearchInput').value.trim();renderCommentRows();
 });
