@@ -22,13 +22,19 @@ For production, use a trusted reverse proxy and set TRUST_PROXY=true only if it 
 
 ## Deploy
 Python 3.11+, then `pip install -r requirements.txt`, run `uvicorn app:APP --host 0.0.0.0 --port 8000`.
-Set Telegram webhook to `PUBLIC_BASE_URL/telegram/webhook` with TELEGRAM_WEBHOOK_SECRET as the webhook secret token.
+After deploying the Python service, call `POST /internal/register-webhook` once with the `X-LangBlue-Admin-Secret` header. Never put secrets in the webhook URL.
+
+## Atomic database integration
+
+Apply `supabase/migrations/202612260002_langblue_international_atomic.sql` after the initial orders migration. It adds service-role-only RPCs for idempotent XTR payment recording and atomic subscription activation.
+
+The plans map to the existing catalog: `21d → irt_21d`, `3m → irt_3m`, `6m → irt_6m`, `12m → irt_12m`. Activation writes to the existing `public.subscriptions` table and grants the currently active LangBlue product IDs.
 
 ## Important integration notes
 - Apply `supabase/migrations/202612260001_langblue_international.sql` before running.
 - The website must call POST /api/checkout with the signed-in Supabase access token.
 - The website activation endpoint must call POST /internal/verify-activation using LANGBLUE_ADMIN_SECRET from a server-side environment only. Never expose this secret in browser JavaScript.
-- Before production, replace the direct activation response with an atomic Postgres RPC that both redeems the code and activates the existing LangBlue entitlement in one transaction. This starter deliberately does not guess the existing entitlement schema.
+- The atomic redemption RPC uses the existing `public.subscriptions` entitlement table and `public.plans` catalog. The website should call an authenticated activation Edge Function; never expose the internal admin secret in browser code.
 - The Telegram contact check requires the user to share their own contact. Telegram does not expose a user's phone number automatically.
 - VPN and proxy detection is probabilistic. Use provider results as risk signals, not proof of identity. High-risk networks are held for manual review.
 - Country blocks are applied server-side. The three pricing groups and 10% default tier are configured in app.py.
