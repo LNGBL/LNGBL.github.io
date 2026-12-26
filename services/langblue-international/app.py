@@ -268,11 +268,7 @@ async def verify_activation(request: Request, x_langblue_admin_secret: str | Non
     account_id = str(body.get("account_id", ""))
     if not code or not account_id:
         raise HTTPException(400, "code and account_id are required")
-    order_id = str(body.get("order_id", ""))
-    if not order_id:
-        raise HTTPException(400, "order_id is required")
     result = await sb("POST", "rpc/langblue_redeem_international_order", body={
-        "p_order_id": order_id,
         "p_account_id": account_id,
         "p_code_hash": token_hash(code)
     })
