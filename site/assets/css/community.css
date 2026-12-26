@@ -284,11 +284,6 @@ body.maintenance-active{overflow:hidden}
 
 
 /* Integrated public-room conversation tools */
-.room-search{display:grid;gap:7px;padding:13px 15px;margin:12px 0 15px}
-.room-search>label{font-size:11px;font-weight:800;color:var(--ink)}
-.room-search-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.room-search-row input{flex:1 1 220px;min-width:0;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--ink);font-size:12px}
-.room-search .muted-copy{margin:0;font-size:10px}
 .text-insights{display:grid;gap:4px;padding:9px 11px;margin:8px 0;border:1px solid var(--line);border-radius:9px;background:var(--surface-soft,#f7fafb);color:var(--muted);font-size:10px;overflow-wrap:anywhere}
 .text-insights p{margin:0}
 .text-insights strong{color:var(--ink)}
@@ -304,4 +299,3 @@ body.maintenance-active{overflow:hidden}
 .comment-thread{max-height:min(42vh,420px);overflow:auto;overscroll-behavior:contain}
 .comment-thread-item{padding:10px 11px;border:1px solid var(--line);border-radius:10px;margin:7px 0;background:var(--surface)}
 .comment-thread-item p{white-space:pre-wrap;overflow-wrap:anywhere}
-@media(max-width:600px){.room-search-row{align-items:stretch}.room-search-row .secondary-button,.room-search-row .quiet-button{flex:0 0 auto}.thread-helper-row{align-items:flex-start}}
