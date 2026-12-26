@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
   if (!url || !anon || !service) return json({ ok: false, error: "SERVER_CONFIGURATION_ERROR" }, 500);
 
   const userClient = createClient(url, anon, { global: { headers: { Authorization: authorization } } });
-  const { data: { user }, error: authError } = await userClient.auth.getUser();
+  const { data: { user }, error: authError } = await userClient.auth.getUser(authorization.slice(7));
   if (authError || !user) return json({ ok: false, error: "AUTH_REQUIRED" }, 401);
 
   const body = await req.json().catch(() => ({}));
