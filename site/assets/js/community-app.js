@@ -307,8 +307,7 @@ async function loadFeed() {
   if (currentFeed === 'mine' && currentUser) query = query.eq('author_id', currentUser.id);
   if(activeHashtag) query=query.contains('hashtags',[activeHashtag]);
   if(activeRoomSearch){
-    const pattern='%'+activeRoomSearch.replace(/[\\%_]/g,'\\  if(activeHashtag) query=query.contains('hashtags',[activeHashtag]);
-  if(currentFeed==='saved'&&currentUser){')+'%';
+    const pattern='%'+activeRoomSearch+'%';
     const [postMatches,replyMatches]=await Promise.all([
       supabase.from('community_posts').select('id').eq('status','published').ilike('body',pattern).limit(80),
       currentUser
@@ -1463,15 +1462,16 @@ async function joinCommentRoom(postId){
 }
 function analyzeConversationText(text){
   const source=String(text||'');
-  const words=source.toLocaleLowerCase().match(/[\\p{L}\\p{N}]{3,}/gu)||[];
+  const words=source.toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[];
   const stop=new Set(['the','and','for','that','with','this','from','have','your','you','are','was','were','but','not','what','when','where','which','will','would','about','into','their','they','them','then','there','here','من','برای','این','آن','است','های','که','با','به','را','از','در','می','شود','کرد','اما','اگر','بود']);
   const counts=new Map();
   for(const word of words){if(!stop.has(word))counts.set(word,(counts.get(word)||0)+1);}
-  const topics=[...new Set(source.match(/#[\\p{L}\\p{N}_-]{2,40}/gu)||[])].slice(0,8);
-  const links=[...new Set(source.match(/https?:\\/\\/[^\\s<>()]+/g)||[])].slice(0,4);
+  const topics=[...new Set(source.match(/#[\p{L}\p{N}_-]{2,40}/gu)||[])].slice(0,8);
+  const links=[...new Set(source.match(/https?:\/\/[^\s<>()]+/g)||[])].slice(0,4);
   const keywords=[...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([word])=>word);
-  const language=/[\\u0600-\\u06FF]/.test(source)?'Persian-script content':'Latin-script content';
-  return {words:source.trim()?source.trim().split(/\\s+/).length:0,minutes:Math.max(1,Math.ceil(source.trim().split(/\\s+/).filter(Boolean).length/180)),language,topics,links,keywords};
+  const language=/[\u0600-\u06FF]/.test(source)?'Persian-script content':'Latin-script content';
+  const wordCount=source.trim()?source.trim().split(/\s+/).length:0;
+  return {words:wordCount,minutes:Math.max(1,Math.ceil(wordCount/180)),language,topics,links,keywords};
 }
 function renderTextInsights(targetId,analysis){
   const panel=$(targetId);if(!panel)return;
@@ -1515,7 +1515,7 @@ $('commentBody').addEventListener('input',()=>{
 });
 $('structureReply').addEventListener('click',()=>{
   const area=$('commentBody');
-  const scaffold='Point:\\nEvidence or example:\\nQuestion for the room:';
+  const scaffold='Point:\nEvidence or example:\nQuestion for the room:';
   if(!area.value.trim())area.value=scaffold;
   else if(!area.value.includes('Evidence or example:'))area.value+='\\n\\n'+scaffold;
   area.focus();
