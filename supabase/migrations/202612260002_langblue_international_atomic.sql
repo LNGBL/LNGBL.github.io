@@ -72,7 +72,7 @@ begin
     else now()+(v_plan.days*interval '1 day') end)
   returning * into v_subscription;
   update public.langblue_international_orders set status='redeemed',redeemed_at=now()
-  where id=p_order_id and status='paid';
+  where id=v_order.id and status='paid';
   return jsonb_build_object('ok',true,'order_id',v_order.id,'account_id',p_account_id,
     'plan_id',v_order.plan_id,'subscription',jsonb_build_object(
       'id',v_subscription.id,'plan_id',v_subscription.plan_id,
@@ -84,4 +84,4 @@ $$;
 revoke all on function public.langblue_record_international_payment(text,bigint,text,integer,text,text) from public, anon, authenticated;
 revoke all on function public.langblue_redeem_international_order(uuid,text) from public, anon, authenticated;
 grant execute on function public.langblue_record_international_payment(text,bigint,text,integer,text,text) to service_role;
-grant execute on function public.langblue_redeem_international_order(text,uuid,text) to service_role;
+grant execute on function public.langblue_redeem_international_order(uuid,text) to service_role;
