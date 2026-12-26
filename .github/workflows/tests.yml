@@ -24,5 +24,11 @@ jobs:
           python-version: "3.12"
       - name: Run Python search-feed tests
         run: python -m unittest discover -s tests -p 'test_search_feed.py' -v
+      - name: Install international service dependencies
+        run: python -m pip install -r services/langblue-international/requirements.txt
+      - name: Compile international Python service
+        run: python -m py_compile services/langblue-international/app.py
+      - name: Run international pricing tests
+        run: python -m unittest discover -s services/langblue-international/tests -v
       - name: Run JavaScript tests and syntax checks
         run: npm test
