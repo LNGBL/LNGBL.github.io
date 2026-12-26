@@ -2,6 +2,10 @@
 
 Independent Python API for website-originated Telegram Stars checkout. It does not modify the Iranian subscription workflow.
 
+## Website connection
+
+After deploying this service on an HTTPS host, set `window.LANGBLUE_INTERNATIONAL_API_BASE` in `site/international.html` to the service origin (no trailing slash). Set `SITE_ORIGIN=https://lngbl.github.io` on the Python service. The static page uses the existing Supabase session and calls the authenticated `langblue-international-activate` Edge Function; no service-role or admin secret is sent to the browser.
+
 ## Environment
 Copy .env.example to your host's secret environment. Never commit real values.
 
@@ -38,3 +42,7 @@ The plans map to the existing catalog: `21d → irt_21d`, `3m → irt_3m`, `6m �
 - The Telegram contact check requires the user to share their own contact. Telegram does not expose a user's phone number automatically.
 - VPN and proxy detection is probabilistic. Use provider results as risk signals, not proof of identity. High-risk networks are held for manual review.
 - Country blocks are applied server-side. The three pricing groups and 10% default tier are configured in app.py.
+
+
+## Tests
+Run `python -m unittest discover -s tests -v` from this directory. The tests cover the country-tier mapping and Stars rounding rules.
