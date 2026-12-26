@@ -106,6 +106,12 @@ with check (
   and (user_low_id=(select auth.uid()) or user_high_id=(select auth.uid()))
   and exists(select 1 from public.community_profiles p
     where p.id=case when user_low_id=(select auth.uid()) then user_high_id else user_low_id end)
+  and exists(select 1 from public.community_follows f
+    where f.follower_id=(select auth.uid())
+      and f.followed_id=case when user_low_id=(select auth.uid()) then user_high_id else user_low_id end)
+  and exists(select 1 from public.community_follows f
+    where f.follower_id=case when user_low_id=(select auth.uid()) then user_high_id else user_low_id end
+      and f.followed_id=(select auth.uid()))
   and not exists(select 1 from public.community_blocks b
     where (b.blocker_id=user_low_id and b.blocked_id=user_high_id)
        or (b.blocker_id=user_high_id and b.blocked_id=user_low_id))
@@ -245,6 +251,15 @@ begin
       where (b.blocker_id=new.user_low_id and b.blocked_id=new.user_high_id)
          or (b.blocker_id=new.user_high_id and b.blocked_id=new.user_low_id)) then
       raise exception 'This member is not available for messaging.'
+        using errcode='P0001';
+    end if;
+    if not exists(select 1 from public.community_follows f
+      where f.follower_id=new.requested_by
+        and f.followed_id=case when new.user_low_id=new.requested_by then new.user_high_id else new.user_low_id end)
+       or not exists(select 1 from public.community_follows f
+      where f.follower_id=case when new.user_low_id=new.requested_by then new.user_high_id else new.user_low_id end
+        and f.followed_id=new.requested_by) then
+      raise exception 'Direct messaging is available only between mutual followers.'
         using errcode='P0001';
     end if;
     select count(*) into request_count
