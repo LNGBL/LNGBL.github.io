@@ -6,6 +6,10 @@ Independent Python API for website-originated Telegram Stars checkout. It does n
 
 After deploying this service on an HTTPS host, set `window.LANGBLUE_INTERNATIONAL_API_BASE` in `site/international.html` to the service origin (no trailing slash). Set `SITE_ORIGIN=https://lngbl.github.io` on the Python service. The static page uses the existing Supabase session and calls the authenticated `langblue-international-activate` Edge Function; no service-role or admin secret is sent to the browser.
 
+## Payment safety
+
+Live Stars checkout is disabled by default. Keep `ENABLE_LIVE_STARS_PAYMENTS=false` during development and testing. Enabling live payments requires the responsible account owner/operator to complete Telegram, legal, tax, platform and payment compliance checks and configure service secrets outside the repository.
+
 ## Environment
 Copy .env.example to your host's secret environment. Never commit real values.
 
@@ -37,7 +41,7 @@ The plans map to the existing catalog: `21d → irt_21d`, `3m → irt_3m`, `6m �
 ## Important integration notes
 - Apply `supabase/migrations/202612260001_langblue_international.sql` before running.
 - The website must call POST /api/checkout with the signed-in Supabase access token.
-- The atomic redemption RPC uses the existing `public.subscriptions` entitlement table and `public.plans` catalog. The website calls the authenticated `langblue-international-activate` Edge Function; never expose the internal admin secret in browser code.
+- The atomic redemption RPC uses the existing `public.subscriptions` entitlement table and `public.plans` catalog. The website calls LangBlue's existing authenticated `activate-code` Edge Function, which uses the central `redeem_activation_code` transaction. Never expose the internal admin secret in browser code.
 - The Telegram contact check requires the user to share their own contact. Telegram does not expose a user's phone number automatically.
 - VPN and proxy detection is probabilistic. Use provider results as risk signals, not proof of identity. Requests scoring 80 or higher are rejected; there is no manual-review queue in this version. Without IPINFO_TOKEN or IPQS_API_KEY, only country lookup is performed, so do not enable live checkout until a risk provider is configured.
 - Country blocks are applied server-side. The three pricing groups and 10% default tier are configured in app.py.
