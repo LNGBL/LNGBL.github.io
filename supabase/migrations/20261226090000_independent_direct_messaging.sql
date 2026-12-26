@@ -85,8 +85,7 @@ grant insert(conversation_id,sender_id,body)
   on public.community_direct_messages to authenticated;
 
 grant select,insert on public.community_direct_conversation_state to authenticated;
-grant update(last_read_at,archived_at,muted_until,updated_at)
-  on public.community_direct_conversation_state to authenticated;
+grant update on public.community_direct_conversation_state to authenticated;
 
 grant select,insert on public.community_direct_message_reports to authenticated;
 
@@ -183,8 +182,18 @@ drop policy if exists "members update their own conversation state"
   on public.community_direct_conversation_state;
 create policy "members update their own conversation state"
 on public.community_direct_conversation_state for update to authenticated
-using (user_id=(select auth.uid()))
-with check (user_id=(select auth.uid()));
+using (
+  user_id=(select auth.uid())
+  and exists(select 1 from public.community_direct_conversations c
+    where c.id=conversation_id
+      and (c.user_low_id=(select auth.uid()) or c.user_high_id=(select auth.uid())))
+)
+with check (
+  user_id=(select auth.uid())
+  and exists(select 1 from public.community_direct_conversations c
+    where c.id=conversation_id
+      and (c.user_low_id=(select auth.uid()) or c.user_high_id=(select auth.uid())))
+);
 
 drop policy if exists "members read their own message reports and moderators review"
   on public.community_direct_message_reports;
