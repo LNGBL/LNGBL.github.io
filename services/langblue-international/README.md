@@ -4,7 +4,7 @@ Independent Python API for website-originated Telegram Stars checkout. It does n
 
 ## Website connection
 
-After deploying this service on an HTTPS host, set `window.LANGBLUE_INTERNATIONAL_API_BASE` in `site/international.html` to the service origin (no trailing slash). Set `SITE_ORIGIN=https://lngbl.github.io` on the Python service. The static page uses the existing Supabase session and calls the authenticated `langblue-international-activate` Edge Function; no service-role or admin secret is sent to the browser.
+After deploying this service on an HTTPS host, set `window.LANGBLUE_INTERNATIONAL_API_BASE` in `site/international.html` to the service origin (no trailing slash). Set `SITE_ORIGIN=https://lngbl.github.io` on the Python service. The static page uses the existing Supabase session and calls the already-deployed `activate-code` Edge Function for code redemption; no service-role or admin secret is sent to the browser.
 
 ## Payment safety
 
@@ -34,14 +34,14 @@ After deploying the Python service, call `POST /internal/register-webhook` once 
 
 ## Atomic database integration
 
-Apply `supabase/migrations/202612260002_langblue_international_atomic.sql` after the initial orders migration. It adds service-role-only RPCs for idempotent XTR payment recording and atomic subscription activation.
+Apply migrations `202612260001`, `202612260002`, and `202612260003` in order. The third migration adds service-role-only idempotent XTR payment recording and creates a one-time row in LangBlue's existing activation-code inventory.
 
-The plans map to the existing catalog: `21d → irt_21d`, `3m → irt_3m`, `6m → irt_6m`, `12m → irt_12m`. Activation writes to the existing `public.subscriptions` table and grants the currently active LangBlue product IDs.
+The plans map to the existing catalog: `21d → irt_21d`, `3m → irt_3m`, `6m → irt_6m`, `12m → irt_12m`. After payment, the existing `activate-code` Edge Function redeems the code through `redeem_activation_code` and creates the central subscription.
 
 ## Important integration notes
 - Apply `supabase/migrations/202612260001_langblue_international.sql` before running.
 - The website must call POST /api/checkout with the signed-in Supabase access token.
-- The atomic redemption RPC uses the existing `public.subscriptions` entitlement table and `public.plans` catalog. The website calls LangBlue's existing authenticated `activate-code` Edge Function, which uses the central `redeem_activation_code` transaction. Never expose the internal admin secret in browser code.
+- The website calls LangBlue's existing authenticated `activate-code` Edge Function, which uses the central `redeem_activation_code` transaction. Never expose the internal admin secret in browser code.
 - The Telegram contact check requires the user to share their own contact. Telegram does not expose a user's phone number automatically.
 - VPN and proxy detection is probabilistic. Use provider results as risk signals, not proof of identity. Requests scoring 80 or higher are rejected; there is no manual-review queue in this version. Without IPINFO_TOKEN or IPQS_API_KEY, only country lookup is performed, so do not enable live checkout until a risk provider is configured.
 - Country blocks are applied server-side. The three pricing groups and 10% default tier are configured in app.py.
