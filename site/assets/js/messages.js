@@ -34,6 +34,7 @@ const translations = {
     acceptedToast:'Request accepted. You can now exchange messages.',
     declinedToast:'Request declined.',sent:'Message sent.',archivedToast:'Conversation archived.',
     blockedToast:'Member blocked. New messages are now prevented.',
+    report:'Report',newLabel:'New',
     reportPrompt:'Why are you reporting this message? (harassment, spam, threats, privacy, other)',
     reportDetails:'Optional details (max 500 characters)',reported:'Report submitted for review.',
     confirmBlock:'Block this member? They will not be able to send you new messages.',
@@ -71,6 +72,7 @@ const translations = {
     acceptedToast:'درخواست پذیرفته شد. اکنون می‌توانید گفتگو کنید.',
     declinedToast:'درخواست رد شد.',sent:'پیام ارسال شد.',archivedToast:'گفتگو بایگانی شد.',
     blockedToast:'کاربر مسدود شد؛ ارسال پیام جدید متوقف شد.',
+    report:'گزارش',newLabel:'جدید',
     reportPrompt:'دلیل گزارش پیام چیست؟ (آزار، هرزنامه، تهدید، حریم خصوصی، سایر)',
     reportDetails:'توضیحات اختیاری (حداکثر ۵۰۰ نویسه)',reported:'گزارش برای بررسی ثبت شد.',
     confirmBlock:'این کاربر مسدود شود؟ دیگر نمی‌تواند پیام جدیدی برای شما بفرستد.',
@@ -108,6 +110,7 @@ const translations = {
     acceptedToast:'So‘rov qabul qilindi. Endi yozishishingiz mumkin.',
     declinedToast:'So‘rov rad etildi.',sent:'Xabar yuborildi.',archivedToast:'Suhbat arxivlandi.',
     blockedToast:'A’zo bloklandi. Yangi xabarlar to‘xtatildi.',
+    report:'Xabar qilish',newLabel:'Yangi',
     reportPrompt:'Xabarni nima sababdan xabar qilmoqchisiz? (bezorilik, spam, tahdid, maxfiylik, boshqa)',
     reportDetails:'Ixtiyoriy izoh (500 belgigacha)',reported:'Xabar tekshiruv uchun yuborildi.',
     confirmBlock:'Bu a’zoni bloklaysizmi? U sizga yangi xabar yubora olmaydi.',
@@ -275,7 +278,7 @@ function renderConversationList() {
     const state=conversationStates.get(row.id);
     const unread=Boolean(row._lastMessage&&row._lastMessage.sender_id!==currentUser.id
       &&(!state?.last_read_at||new Date(row._lastMessage.created_at)>new Date(state.last_read_at)));
-    if (unread) copy.append(element('span','conversation-badge','● New'));
+    if (unread) copy.append(element('span','conversation-badge','● '+t('newLabel')));
     button.append(avatar,copy);box.append(button);
   }
 }
@@ -311,7 +314,7 @@ function renderMessages() {
     const meta=element('div','message-meta');
     meta.append(element('time','',formatTime(message.created_at)));
     if (!mine) {
-      const report=element('button','message-report','Report');
+      const report=element('button','message-report',t('report'));
       report.type='button';
       report.addEventListener('click',()=>void reportMessage(message));
       meta.append(report);
@@ -470,7 +473,13 @@ async function reportMessage(message) {
   const reason=window.prompt(t('reportPrompt'),'other');
   if (!reason) return;
   const allowed=['harassment','spam','threats','privacy','other'];
-  const normalized=reason.trim().toLowerCase();
+  const rawReason=reason.trim().toLowerCase();
+  const aliases={
+    'آزار':'harassment','آزار و اذیت':'harassment','هرزنامه':'spam','تهدید':'threats',
+    'حریم خصوصی':'privacy','سایر':'other',
+    'bezorilik':'harassment','spam':'spam','tahdid':'threats','maxfiylik':'privacy','boshqa':'other'
+  };
+  const normalized=aliases[rawReason]||rawReason;
   if (!allowed.includes(normalized)) {setStatus('Choose one of: '+allowed.join(', '),true);return;}
   const details=window.prompt(t('reportDetails'))||'';
   const {error}=await supabase.from('community_direct_message_reports')
@@ -506,12 +515,12 @@ async function initialize(session) {
   }
   currentUser=session?.user||null;
   if (!currentUser) {currentProfile=null;$('accountLabel').textContent='';showPanel('signedOutPanel');return;}
-  $('accountLabel').textContent=currentProfile?.username?'@'+currentProfile.username:'';
   const {data:profile,error}=await supabase.from('community_profiles')
     .select('id,username,display_name').eq('id',currentUser.id).maybeSingle();
   if (error) {setStatus(error.message,true);return;}
   currentProfile=profile;
   if (!currentProfile) {showPanel('profileMissingPanel');return;}
+  $('accountLabel').textContent=currentProfile.username?'@'+currentProfile.username:'';
   showPanel('messengerApp');
   try {
     await loadConversations();
