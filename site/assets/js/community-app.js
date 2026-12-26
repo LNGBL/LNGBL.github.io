@@ -370,7 +370,6 @@ async function loadFeed() {
     const empty = document.createElement('p');
     empty.className = 'empty-state';
     empty.textContent = activeRoomSearch ? 'No conversations matched your search.' : currentFeed === 'mine' ? 'You have not published any posts yet.' : currentFeed === 'explore' ? 'No posts have been suggested for Explore yet.' : 'No public posts yet. Start the conversation.';
-    if($('roomSearchStatus')&&activeRoomSearch)$('roomSearchStatus').textContent='No matches for “'+activeRoomSearch+'”.';
     postList.append(empty);
     postList.setAttribute('aria-busy', 'false');
     return;
@@ -391,7 +390,6 @@ async function loadFeed() {
     initialFeed.append(article);
   }
   postList.append(initialFeed);
-  if($('roomSearchStatus')&&activeRoomSearch)$('roomSearchStatus').textContent='Showing '+posts.length+' matching conversation'+(posts.length===1?'':'s')+' from the existing room.';
   const quotedIds = [...new Set((posts || []).map(post => post.repost_of_id).filter(Boolean))];
   const authorIds = [...new Set((posts || []).map(post => post.author_id))];
   const postIds = (posts || []).map(post => post.id);
