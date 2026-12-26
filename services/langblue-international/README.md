@@ -34,7 +34,7 @@ The plans map to the existing catalog: `21d → irt_21d`, `3m → irt_3m`, `6m �
 - Apply `supabase/migrations/202612260001_langblue_international.sql` before running.
 - The website must call POST /api/checkout with the signed-in Supabase access token.
 - The website activation endpoint must call POST /internal/verify-activation using LANGBLUE_ADMIN_SECRET from a server-side environment only. Never expose this secret in browser JavaScript.
-- The atomic redemption RPC uses the existing `public.subscriptions` entitlement table and `public.plans` catalog. The website should call an authenticated activation Edge Function; never expose the internal admin secret in browser code.
+- The atomic redemption RPC uses the existing `public.subscriptions` entitlement table and `public.plans` catalog. The website calls the authenticated `langblue-international-activate` Edge Function; never expose the internal admin secret in browser code.
 - The Telegram contact check requires the user to share their own contact. Telegram does not expose a user's phone number automatically.
 - VPN and proxy detection is probabilistic. Use provider results as risk signals, not proof of identity. High-risk networks are held for manual review.
 - Country blocks are applied server-side. The three pricing groups and 10% default tier are configured in app.py.
