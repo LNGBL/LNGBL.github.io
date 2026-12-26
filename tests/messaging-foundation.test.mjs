@@ -44,7 +44,7 @@ test('blocking, reporting and server-side rate limits are enforced',()=>{
 });
 
 test('message content is rendered as text rather than HTML',()=>{
-  assert.ok(js.includes('node.textContent=text'));
+  assert.ok(js.includes('node.textContent = text'));
   assert.ok(js.includes("element('div','message-bubble',message.body)"));
   assert.doesNotMatch(js,/innerHTML\\s*=\\s*message\\.body/);
   assert.ok(css.includes('.message-bubble'));
