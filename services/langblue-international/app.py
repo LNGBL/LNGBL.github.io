@@ -169,7 +169,20 @@ async def telegram_webhook(request: Request, x_telegram_bot_api_secret_token: st
             await telegram("sendMessage", {"chat_id": chat_id, "text": "This international service is unavailable for +98 phone numbers."})
             return {"ok": True}
         await sb("PATCH", "langblue_international_orders", params={"telegram_user_id": f"eq.{sender.get('id')}", "status": "eq.pending"}, body={"phone_verified": True})
-        await telegram("sendMessage", {"chat_id": chat_id, "text": "Contact check received. Return to your LangBlue website checkout to continue."})
+        orders = await sb("GET", "langblue_international_orders", params={"select": "*", "telegram_user_id": f"eq.{sender.get('id')}", "status": "eq.pending", "phone_verified": "eq.true", "limit": "1"})
+        if not orders:
+            await telegram("sendMessage", {"chat_id": chat_id, "text": "No active website checkout was found. Please start again from LangBlue."})
+            return {"ok": True}
+        order = orders[0]
+        await telegram("sendInvoice", {
+            "chat_id": chat_id,
+            "title": f"LangBlue {order['plan_id']} subscription",
+            "description": f"{order['duration_days']} days of LangBlue access",
+            "payload": f"lbi:{order['id']}",
+            "provider_token": "",
+            "currency": "XTR",
+            "prices": [{"label": f"LangBlue {order['plan_id']}", "amount": order["final_stars"]}]
+        })
         return {"ok": True}
     if text.startswith("/start "):
         start_token = text.split(maxsplit=1)[1].strip()
