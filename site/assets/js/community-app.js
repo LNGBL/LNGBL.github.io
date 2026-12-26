@@ -29,6 +29,7 @@ let activeNetwork = 'following';
 let activeCommentPost = null;
 let activeCommentChannel = null;
 let activeCommentRows = [];
+let activeCommentNames = new Map();
 let activeRoomSearch = '';
 let activeThreadSearch = '';
 let commentTypingTimer = null;
@@ -1380,6 +1381,14 @@ $('reportForm').addEventListener('submit', async (event) => {
 $('roomSearchForm').addEventListener('submit',async event=>{
   event.preventDefault();
   activeRoomSearch=$('roomSearchInput').value.trim();
+  if(activeRoomSearch){
+    currentFeed='latest';
+    document.querySelectorAll('.tab').forEach(tab=>{
+      const active=tab.dataset.feed==='latest';
+      tab.classList.toggle('active',active);
+      tab.setAttribute('aria-selected',String(active));
+    });
+  }
   activeHashtag=null;
   $('clearRoomSearch').hidden=!activeRoomSearch;
   $('roomSearchStatus').textContent=activeRoomSearch?'Searching posts and replies in LangBlue…':'Showing the latest room conversations.';
@@ -1493,7 +1502,7 @@ function renderCommentRows(){
   const needle=activeThreadSearch.trim().toLocaleLowerCase();
   const rows=activeCommentRows.filter(row=>!needle||row.body.toLocaleLowerCase().includes(needle));
   if(!rows.length){box.textContent=needle?'No replies match this search.':'No replies yet. Start the discussion.';return;}
-  const names=window.langBlueCommentNames||new Map();
+  const names=activeCommentNames;
   for(const row of rows){
     const item=document.createElement('div');item.className='comment-thread-item';
     const author=document.createElement('strong');author.textContent=names.get(row.author_id)||'Member';
@@ -1530,7 +1539,7 @@ async function loadCommentThread(postId) {
   const ids=[...new Set(activeCommentRows.map(row=>row.author_id))];
   const profiles=ids.length?await supabase.from('community_profiles').select('id,username,display_name').in('id',ids):{data:[],error:null};
   if(profiles.error){showError(profiles.error);return;}
-  window.langBlueCommentNames=new Map((profiles.data||[]).map(row=>[row.id,row.display_name||row.username||'Member']));
+  activeCommentNames=new Map((profiles.data||[]).map(row=>[row.id,row.display_name||row.username||'Member']));
   renderCommentRows();
   const analysis=analyzeConversationText(activeCommentRows.map(row=>row.body).join('\\n'));
   renderTextInsights('threadInsights',analysis);
