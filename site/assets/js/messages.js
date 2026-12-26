@@ -363,8 +363,8 @@ async function searchMembers(event) {
   const box=$('memberSearchResults');box.replaceChildren();
   if (query.length<2) {box.append(element('p','messages-muted',t('emptySearch')));return;}
   const {data,error}=await supabase.from('community_profiles')
-    .select('id,username,display_name').ilike('username','%'+query+'%')
-    .neq('id',currentUser.id).order('username').limit(12);
+    .select('id,username,display_name,profile_visibility').eq('profile_visibility','public')
+    .ilike('username','%'+query+'%').neq('id',currentUser.id).order('username').limit(12);
   if (error) {setStatus(error.message,true);return;}
   const blocked=await loadBlockedIds();
   const rows=(data||[]).filter(row=>!blocked.has(row.id));
@@ -505,8 +505,8 @@ async function initialize(session) {
     if (refreshTimer) {window.clearInterval(refreshTimer);refreshTimer=null;}
   }
   currentUser=session?.user||null;
-  if (!currentUser) {showPanel('signedOutPanel');return;}
-  $('accountLabel').textContent=currentUser.email||'';
+  if (!currentUser) {currentProfile=null;$('accountLabel').textContent='';showPanel('signedOutPanel');return;}
+  $('accountLabel').textContent=currentProfile?.username?'@'+currentProfile.username:'';
   const {data:profile,error}=await supabase.from('community_profiles')
     .select('id,username,display_name').eq('id',currentUser.id).maybeSingle();
   if (error) {setStatus(error.message,true);return;}
