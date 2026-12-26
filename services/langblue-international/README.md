@@ -39,7 +39,7 @@ The plans map to the existing catalog: `21d → irt_21d`, `3m → irt_3m`, `6m �
 - The website must call POST /api/checkout with the signed-in Supabase access token.
 - The atomic redemption RPC uses the existing `public.subscriptions` entitlement table and `public.plans` catalog. The website calls the authenticated `langblue-international-activate` Edge Function; never expose the internal admin secret in browser code.
 - The Telegram contact check requires the user to share their own contact. Telegram does not expose a user's phone number automatically.
-- VPN and proxy detection is probabilistic. Use provider results as risk signals, not proof of identity. High-risk networks are held for manual review.
+- VPN and proxy detection is probabilistic. Use provider results as risk signals, not proof of identity. Requests scoring 80 or higher are rejected; there is no manual-review queue in this version. Without IPINFO_TOKEN or IPQS_API_KEY, only country lookup is performed, so do not enable live checkout until a risk provider is configured.
 - Country blocks are applied server-side. The three pricing groups and 10% default tier are configured in app.py.
 
 
