@@ -238,7 +238,7 @@ async def telegram_webhook(request: Request, x_telegram_bot_api_secret_token: st
         parts = (q.get("invoice_payload") or "").split(":")
         valid = False
         if len(parts) == 2 and parts[0] == "lbi":
-            rows = await sb("GET", "langblue_international_orders", params={"select": "*", "id": f"eq.{parts[1]}", "status": "eq.pending", "telegram_user_id": f"eq.{q['from']['id']}", "limit": "1"})
+            rows = await sb("GET", "langblue_international_orders", params={"select": "*", "id": f"eq.{parts[1]}", "status": "eq.pending", "telegram_user_id": f"eq.{q['from']['id']}", "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}", "limit": "1"})
             valid = bool(rows and rows[0]["final_stars"] == q["total_amount"] and q["currency"] == "XTR" and rows[0].get("phone_verified"))
         await telegram("answerPreCheckoutQuery", {"pre_checkout_query_id": q["id"], "ok": valid, "error_message": None if valid else "Order validation failed. Return to the website and try again."})
         return {"ok": True}
