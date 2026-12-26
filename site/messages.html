@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102a43">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Messages | LangBlue</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="stylesheet" href="/assets/css/community.css?v=20261225-feed-resilience">
+  <link rel="stylesheet" href="/assets/css/messages.css?v=20261226-independent-messaging">
+</head>
+<body class="messages-page">
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="LangBlue home"><span class="brand-mark">L</span><span>LangBlue</span></a>
+    <div class="topbar-note" data-i18n="subtitle">Private conversations, built around respect.</div>
+    <div class="messages-top-actions">
+      <span id="accountLabel" class="messages-account-label" aria-live="polite"></span>
+      <a class="messages-home-link" href="/" data-i18n="backHome">Back to community</a>
+    </div>
+  </header>
+
+  <main class="messages-shell">
+    <section class="messages-intro">
+      <div>
+        <p class="eyebrow">LANGBLUE / PRIVATE SPACE</p>
+        <h1 data-i18n="title">Messages</h1>
+        <p data-i18n="intro">A quieter place for direct conversations. You decide which requests become conversations.</p>
+      </div>
+      <span class="messages-security-note"><span aria-hidden="true">●</span><span data-i18n="privateByDefault">Private by default</span></span>
+    </section>
+
+    <section id="signedOutPanel" class="messages-state-card" hidden>
+      <h2 data-i18n="signInTitle">Sign in to open your messages</h2>
+      <p data-i18n="signInCopy">Your conversations are available only to your LangBlue account.</p>
+      <a class="primary-button" href="/" data-i18n="signInLink">Go to sign in</a>
+    </section>
+
+    <section id="profileMissingPanel" class="messages-state-card" hidden>
+      <h2 data-i18n="profileTitle">Finish setting up your profile</h2>
+      <p data-i18n="profileCopy">Create your LangBlue community profile before starting a conversation.</p>
+      <a class="primary-button" href="/" data-i18n="profileLink">Open your profile</a>
+    </section>
+
+    <section id="messengerApp" class="messenger-grid" hidden aria-label="LangBlue messages">
+      <aside class="conversation-sidebar">
+        <div class="messenger-sidebar-head">
+          <div><p class="eyebrow" data-i18n="inboxLabel">YOUR INBOX</p><h2 data-i18n="inbox">Inbox</h2></div>
+          <span id="requestCount" class="request-count" hidden>0</span>
+        </div>
+
+        <form id="memberSearchForm" class="member-search-form">
+          <label for="memberSearch" data-i18n="findMember">Find a member</label>
+          <div class="member-search-row">
+            <input id="memberSearch" type="search" maxlength="40" autocomplete="off" placeholder="Search username…" data-i18n-placeholder="searchPlaceholder">
+            <button type="submit" class="secondary-button" data-i18n="search">Search</button>
+          </div>
+        </form>
+        <div id="memberSearchResults" class="member-search-results" aria-live="polite"></div>
+
+        <div class="conversation-tools">
+          <label class="sr-only" for="conversationFilter" data-i18n="filterConversations">Filter conversations</label>
+          <input id="conversationFilter" type="search" maxlength="80" placeholder="Filter conversations…" data-i18n-placeholder="filterPlaceholder">
+          <div class="conversation-tabs" role="group" aria-label="Conversation view">
+            <button type="button" class="active" data-conversation-filter="all" data-i18n="all">All</button>
+            <button type="button" data-conversation-filter="requests" data-i18n="requests">Requests</button>
+            <button type="button" data-conversation-filter="archived" data-i18n="archived">Archived</button>
+          </div>
+        </div>
+        <div id="conversationList" class="conversation-list" aria-live="polite">
+          <p class="messages-muted" data-i18n="loading">Loading conversations…</p>
+        </div>
+      </aside>
+
+      <section class="conversation-panel" aria-label="Selected conversation">
+        <div id="conversationEmpty" class="conversation-empty">
+          <div class="empty-message-mark" aria-hidden="true">L</div>
+          <h2 data-i18n="chooseConversation">Choose a conversation</h2>
+          <p data-i18n="chooseConversationCopy">Select a conversation or find a member to send a message request.</p>
+        </div>
+        <div id="conversationView" class="conversation-view" hidden>
+          <header class="conversation-header">
+            <div class="conversation-person">
+              <div id="conversationAvatar" class="conversation-avatar">L</div>
+              <div><h2 id="conversationName">Member</h2><p id="conversationHandle">@member</p></div>
+            </div>
+            <div class="conversation-header-actions">
+              <span id="conversationStatus" class="conversation-status"></span>
+              <button id="archiveConversation" type="button" class="icon-text-button" data-i18n="archive">Archive</button>
+              <button id="blockMember" type="button" class="icon-text-button danger-text" data-i18n="block">Block</button>
+            </div>
+          </header>
+          <div id="requestNotice" class="request-notice" hidden>
+            <div><strong data-i18n="requestTitle">Message request</strong><p id="requestDescription"></p></div>
+            <div class="request-actions">
+              <button id="acceptRequest" type="button" class="primary-button" data-i18n="accept">Accept</button>
+              <button id="declineRequest" type="button" class="secondary-button" data-i18n="decline">Decline</button>
+            </div>
+          </div>
+          <div id="messageSearchBar" class="message-search-bar">
+            <label class="sr-only" for="messageSearch" data-i18n="searchInConversation">Search in this conversation</label>
+            <input id="messageSearch" type="search" maxlength="100" placeholder="Search in this conversation…" data-i18n-placeholder="searchMessagesPlaceholder">
+            <button id="clearMessageSearch" type="button" class="text-button" data-i18n="clear">Clear</button>
+          </div>
+          <div id="messageTimeline" class="message-timeline" aria-live="polite">
+            <p class="messages-muted" data-i18n="selectConversation">Select a conversation to view messages.</p>
+          </div>
+          <form id="messageComposer" class="message-composer">
+            <label class="sr-only" for="messageBody" data-i18n="writeMessage">Write a message</label>
+            <textarea id="messageBody" rows="2" maxlength="3000" placeholder="Write a thoughtful message…" data-i18n-placeholder="messagePlaceholder" required></textarea>
+            <div class="composer-footer"><span id="composerHint" class="messages-muted" data-i18n="messageHint">Be respectful. You can report or block unwanted contact.</span><button id="sendMessage" type="submit" class="primary-button" data-i18n="send">Send</button></div>
+          </form>
+        </div>
+      </section>
+    </section>
+    <p id="messagesStatus" class="messages-status" role="status" aria-live="polite"></p>
+  </main>
+
+  <script type="module" src="/assets/js/messages.js?v=20261226-independent-messaging"></script>
+</body>
+</html>
