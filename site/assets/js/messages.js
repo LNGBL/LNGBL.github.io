@@ -248,7 +248,7 @@ function renderConversationList() {
     const profile = memberCache.get(getOtherId(conversation)) || {};
     return {...conversation,_profile:profile};
   });
-  if (activeFilter === 'requests') rows=rows.filter(isIncomingRequest);
+  if (activeFilter === 'requests') rows=rows.filter(row=>row.status==='pending');
   if (activeFilter === 'archived') rows=rows.filter(isArchived);
   else rows=rows.filter(row=>!isArchived(row));
   const query=$('conversationFilter').value.trim().toLowerCase();
