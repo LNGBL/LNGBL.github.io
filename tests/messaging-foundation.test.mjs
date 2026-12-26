@@ -27,6 +27,9 @@ test('messaging interface supports English, Persian and Uzbek',()=>{
 test('first-contact requests require recipient acceptance',()=>{
   assert.ok(sql.includes("status text not null default 'pending'"));
   assert.ok(sql.includes('requested_by'));
+  assert.ok(sql.includes('community_follows'));
+  assert.ok(sql.includes('mutual followers'));
+  assert.ok(js.includes('mutualFollowRequired'));
   assert.ok(sql.includes('recipient responds to a pending direct request'));
   assert.ok(sql.includes("status='pending'"));
   assert.ok(sql.includes('Only one short introductory message is allowed'));
