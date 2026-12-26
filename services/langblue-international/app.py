@@ -9,9 +9,18 @@ from typing import Any
 
 import httpx
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 APP = FastAPI(title="LangBlue International")
+SITE_ORIGIN = os.getenv("SITE_ORIGIN", "https://lngbl.github.io")
+APP.add_middleware(
+    CORSMiddleware,
+    allow_origins=[SITE_ORIGIN],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-Telegram-Bot-Api-Secret-Token", "X-LangBlue-Admin-Secret"],
+)
 SUPABASE_URL = os.environ["SUPABASE_URL"].rstrip("/")
 SUPABASE_KEY = os.environ["SUPABASE_SERVICE_ROLE_KEY"]
 BOT_TOKEN = os.environ["langBlueIntelP_token"]
