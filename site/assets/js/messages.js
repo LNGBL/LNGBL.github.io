@@ -24,7 +24,7 @@ const translations = {
     clear:'Clear',selectConversation:'Select a conversation to view messages.',writeMessage:'Write a message',
     messagePlaceholder:'Write a thoughtful message…',messageHint:'Be respectful. You can report or block unwanted contact.',
     send:'Send',noConversations:'No conversations yet.',noRequests:'No message requests.',
-    noMembers:'No matching members found.',searchMembersHint:'Search by username to start a request.',
+    noMembers:'No matching members found.',searchMembersHint:'Search by username to start a request.',mutualFollowRequired:'You can start a message request after you follow each other.',
     requestIncoming:'This member would like to start a conversation. Accept only if you are comfortable.',
     requestOutgoing:'Your request has been sent. You can send one short introduction while it is pending.',
     accepted:'Conversation open',pending:'Request pending',declined:'Request declined',
@@ -62,7 +62,7 @@ const translations = {
     clear:'پاک‌کردن',selectConversation:'برای دیدن پیام‌ها یک گفتگو انتخاب کنید.',writeMessage:'نوشتن پیام',
     messagePlaceholder:'پیام خود را بنویسید…',messageHint:'با احترام گفتگو کنید؛ می‌توانید تماس ناخواسته را گزارش یا مسدود کنید.',
     send:'ارسال',noConversations:'هنوز گفتگویی ندارید.',noRequests:'درخواست پیامی وجود ندارد.',
-    noMembers:'کاربری با این مشخصات پیدا نشد.',searchMembersHint:'برای شروع درخواست، نام کاربری را جست‌وجو کنید.',
+    noMembers:'کاربری با این مشخصات پیدا نشد.',searchMembersHint:'برای شروع درخواست، نام کاربری را جست‌وجو کنید.',mutualFollowRequired:'پس از دنبال‌کردن متقابل یکدیگر می‌توانید درخواست گفتگو بفرستید.',
     requestIncoming:'این کاربر می‌خواهد گفتگو را آغاز کند. فقط در صورت تمایل درخواست را بپذیرید.',
     requestOutgoing:'درخواست شما ارسال شد. تا زمان پذیرش، فقط یک پیام معرفی کوتاه می‌توانید بفرستید.',
     accepted:'گفتگو فعال است',pending:'در انتظار پاسخ',declined:'درخواست رد شده',
@@ -100,7 +100,7 @@ const translations = {
     clear:'Tozalash',selectConversation:'Xabarlarni ko‘rish uchun suhbatni tanlang.',writeMessage:'Xabar yozish',
     messagePlaceholder:'Xabaringizni yozing…',messageHint:'Hurmat bilan yozing. Keraksiz aloqani xabar qilishingiz yoki bloklashingiz mumkin.',
     send:'Yuborish',noConversations:'Hozircha suhbatlar yo‘q.',noRequests:'Xabar so‘rovlari yo‘q.',
-    noMembers:'Mos a’zo topilmadi.',searchMembersHint:'So‘rov boshlash uchun foydalanuvchi nomini qidiring.',
+    noMembers:'Mos a’zo topilmadi.',searchMembersHint:'So‘rov boshlash uchun foydalanuvchi nomini qidiring.',mutualFollowRequired:'Bir-biringizni kuzatganingizdan keyin suhbat so‘rovi yuborishingiz mumkin.',
     requestIncoming:'Bu a’zo suhbat boshlamoqchi. Faqat xohlasangiz qabul qiling.',
     requestOutgoing:'So‘rovingiz yuborildi. Qabul qilinmaguncha bitta qisqa tanishtiruv yuborishingiz mumkin.',
     accepted:'Suhbat ochiq',pending:'Javob kutilmoqda',declined:'So‘rov rad etildi',
@@ -390,6 +390,12 @@ async function startConversation(profile) {
   let createdNew=false;
   let introText='';
   if (!conversation) {
+    const [following,followedBy]=await Promise.all([
+      supabase.from('community_follows').select('follower_id').eq('follower_id',currentUser.id).eq('followed_id',profile.id).maybeSingle(),
+      supabase.from('community_follows').select('follower_id').eq('follower_id',profile.id).eq('followed_id',currentUser.id).maybeSingle()
+    ]);
+    if (following.error||followedBy.error) {setStatus(following.error?.message||followedBy.error?.message,true);return;}
+    if (!following.data||!followedBy.data) {setStatus(t('mutualFollowRequired'),true);return;}
     introText=window.prompt(locale==='fa'?'یک پیام معرفی کوتاه (حداکثر ۵۰۰ نویسه) بنویسید:':locale==='uz'?'Qisqa tanishtiruv xabarini yozing (500 belgigacha):':'Write a short introduction (up to 500 characters):');
     if (!introText?.trim()) return;
     introText=introText.trim().slice(0,500);
