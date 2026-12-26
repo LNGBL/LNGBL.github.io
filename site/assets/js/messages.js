@@ -210,15 +210,23 @@ async function loadConversations() {
     updateRequestCount();
     return;
   }
-  const [profiles,states] = await Promise.all([
+  const [profiles,states,recentMessages] = await Promise.all([
     supabase.from('community_profiles').select('id,username,display_name').in('id',otherIds),
     supabase.from('community_direct_conversation_state').select('conversation_id,user_id,last_read_at,archived_at,muted_until')
-      .eq('user_id',currentUser.id).in('conversation_id',conversations.map(c=>c.id))
+      .eq('user_id',currentUser.id).in('conversation_id',conversations.map(c=>c.id)),
+    supabase.from('community_direct_messages').select('id,conversation_id,sender_id,body,created_at')
+      .in('conversation_id',conversations.map(c=>c.id)).order('created_at',{ascending:false}).limit(300)
   ]);
   if (profiles.error) throw profiles.error;
   if (states.error) throw states.error;
+  if (recentMessages.error) throw recentMessages.error;
   memberCache = new Map((profiles.data || []).map(profile=>[profile.id,profile]));
   conversationStates = new Map((states.data || []).map(state=>[state.conversation_id,state]));
+  const latestByConversation = new Map();
+  for (const message of recentMessages.data || []) {
+    if (!latestByConversation.has(message.conversation_id)) latestByConversation.set(message.conversation_id,message);
+  }
+  conversations = conversations.map(conversation=>({...conversation,_lastMessage:latestByConversation.get(conversation.id)||null}));
   renderConversationList();
   updateRequestCount();
 }
@@ -263,24 +271,28 @@ function renderConversationList() {
     top.append(element('time','',formatDay(row.last_message_at||row.created_at)));
     copy.append(top,element('span','conversation-preview',conversationPreview(row)));
     if (row.status!=='accepted') copy.append(element('span','conversation-badge',statusLabel(row)));
+    const state=conversationStates.get(row.id);
+    const unread=Boolean(row._lastMessage&&row._lastMessage.sender_id!==currentUser.id
+      &&(!state?.last_read_at||new Date(row._lastMessage.created_at)>new Date(state.last_read_at)));
+    if (unread) copy.append(element('span','conversation-badge','● New'));
     button.append(avatar,copy);box.append(button);
   }
 }
 async function loadConversationMessages(conversationId) {
   const {data,error}=await supabase.from('community_direct_messages')
     .select('id,conversation_id,sender_id,body,created_at')
-    .eq('conversation_id',conversationId).order('created_at',{ascending:true}).limit(150);
+    .eq('conversation_id',conversationId).order('created_at',{ascending:false}).limit(150);
   if (error) throw error;
-  return data || [];
+  return (data || []).reverse();
 }
 async function markConversationRead(conversationId) {
   const now=new Date().toISOString();
   const {error}=await supabase.from('community_direct_conversation_state')
-    .upsert({conversation_id:conversationId,user_id:currentUser.id,last_read_at:now,archived_at:null,updated_at:now},
+    .upsert({conversation_id:conversationId,user_id:currentUser.id,last_read_at:now,updated_at:now},
       {onConflict:'conversation_id,user_id'});
   if (error) throw error;
   const old=conversationStates.get(conversationId)||{};
-  conversationStates.set(conversationId,{...old,conversation_id:conversationId,user_id:currentUser.id,last_read_at:now,archived_at:null});
+  conversationStates.set(conversationId,{...old,conversation_id:conversationId,user_id:currentUser.id,last_read_at:now});
 }
 function renderMessages() {
   const box=$('messageTimeline');
@@ -371,6 +383,7 @@ async function startConversation(profile) {
   if (!currentUser||!profile?.id||profile.id===currentUser.id) return;
   const [low,high]=[currentUser.id,profile.id].sort();
   let conversation=conversations.find(row=>row.user_low_id===low&&row.user_high_id===high&&row.status!=='declined');
+  let createdNew=false;
   if (!conversation) {
     const {data,error}=await supabase.from('community_direct_conversations')
       .insert({user_low_id:low,user_high_id:high,requested_by:currentUser.id})
@@ -380,25 +393,17 @@ async function startConversation(profile) {
       if (error.code==='23505') {
         const existing=await supabase.from('community_direct_conversations')
           .select('id,user_low_id,user_high_id,requested_by,status,created_at,updated_at,accepted_at,last_message_at')
-          .eq('user_low_id',low).eq('user_high_id',high).eq('status','accepted').maybeSingle();
-        if (existing.data) conversation=existing.data;
-        else {setStatus(error.message,true);return;}
+          .eq('user_low_id',low).eq('user_high_id',high).in('status',['pending','accepted']).maybeSingle();
+        if (existing.error||!existing.data) {setStatus(existing.error?.message||error.message,true);return;}
+        conversation=existing.data;
       } else {setStatus(error.message,true);return;}
-    } else conversation=data;
+    } else {conversation=data;createdNew=true;}
   }
-  if (conversation) {
-    if (!conversations.some(row=>row.id===conversation.id)) conversations.unshift(conversation);
+  if (!createdNew) {
     memberCache.set(profile.id,profile);
-    if (conversation.status==='accepted') {
-      await loadConversations();
-      await openConversation(conversation.id);
-      return;
-    }
-    if (conversation.requested_by!==currentUser.id) {
-      await loadConversations();await openConversation(conversation.id);return;
-    }
-  } else {
-    conversations.unshift(conversation);
+    await loadConversations();
+    await openConversation(conversation.id);
+    return;
   }
   memberCache.set(profile.id,profile);
   selectedConversation=conversation;
