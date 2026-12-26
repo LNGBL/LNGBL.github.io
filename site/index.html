@@ -118,16 +118,6 @@
         <button class="tab" type="button" data-feed="mine" role="tab" aria-selected="false">My posts</button>
         <button class="tab" type="button" data-feed="explore" role="tab" aria-selected="false">Explore</button><button class="tab" type="button" data-feed="saved" role="tab" aria-selected="false">Saved</button>
       </div>
-      <form class="room-search card" id="roomSearchForm" role="search">
-        <label for="roomSearchInput">Search conversations</label>
-        <div class="room-search-row">
-          <input id="roomSearchInput" type="search" maxlength="120" autocomplete="off" placeholder="Search posts, replies, topics…">
-          <button class="secondary-button" type="submit">Search</button>
-          <button class="quiet-button" type="button" id="clearRoomSearch" hidden>Clear</button>
-        </div>
-        <p id="roomSearchStatus" class="muted-copy" aria-live="polite">Search posts and replies by exact phrase or keywords. Your search stays inside LangBlue and is not sent to an external search service.</p>
-      </form>
-
       <form class="composer card" id="composer">
         <div class="composer-top"><div class="avatar">Y</div><label class="sr-only" for="postText">Write a post</label><textarea id="postText" disabled maxlength="30000" placeholder="Share an academic, scientific or research contribution. / یک مطلب علمی یا پژوهشی منتشر کنید." required></textarea><div class="writing-tools" id="writingTools" aria-label="Writing helpers"><button type="button" data-insert="prompt">Writing prompt</button><button type="button" data-insert="quote">Quote format</button><button type="button" data-insert="outline">Outline</button><button type="button" id="analyzePostText">Analyze locally</button></div><div id="postInsights" class="text-insights" hidden aria-live="polite"></div></div>
         <div class="composer-bottom"><label class="language-label" for="postLanguage">Post language</label><select id="postLanguage" disabled><option value="en">English</option><option value="fa">فارسی</option><option value="uz">Oʻzbekcha</option></select><span class="counter" id="counter">0 words / 1200</span><button class="primary-button" id="composerSubmit" type="submit" disabled>Post</button></div>
