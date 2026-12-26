@@ -85,7 +85,7 @@ grant insert(conversation_id,sender_id,body)
   on public.community_direct_messages to authenticated;
 
 grant select,insert on public.community_direct_conversation_state to authenticated;
-grant update(last_read_at,archived_at,muted_until)
+grant update(last_read_at,archived_at,muted_until,updated_at)
   on public.community_direct_conversation_state to authenticated;
 
 grant select,insert on public.community_direct_message_reports to authenticated;
