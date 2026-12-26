@@ -127,6 +127,13 @@ async def health():
 async def create_checkout(payload: CheckoutRequest, request: Request, authorization: str | None = Header(default=None)):
     user = await current_user(authorization)
     ip = client_ip(request)
+    now_iso = datetime.now(timezone.utc).isoformat()
+    open_orders = await sb("GET", "langblue_international_orders", params={
+        "select": "id", "user_id": f"eq.{user['id']}", "status": "eq.pending",
+        "expires_at": f"gt.{now_iso}", "limit": "1"
+    })
+    if open_orders:
+        raise HTTPException(409, "You already have an active international checkout. Finish it in Telegram or wait for it to expire.")
     geo = await inspect_ip(ip)
     country = geo["country"]
     if country in BLOCKED:
@@ -168,12 +175,19 @@ async def telegram_webhook(request: Request, x_telegram_bot_api_secret_token: st
         if phone.startswith("+98"):
             await telegram("sendMessage", {"chat_id": chat_id, "text": "This international service is unavailable for +98 phone numbers."})
             return {"ok": True}
-        await sb("PATCH", "langblue_international_orders", params={"telegram_user_id": f"eq.{sender.get('id')}", "status": "eq.pending"}, body={"phone_verified": True})
-        orders = await sb("GET", "langblue_international_orders", params={"select": "*", "telegram_user_id": f"eq.{sender.get('id')}", "status": "eq.pending", "phone_verified": "eq.true", "limit": "1"})
-        if not orders:
-            await telegram("sendMessage", {"chat_id": chat_id, "text": "No active website checkout was found. Please start again from LangBlue."})
+        orders = await sb("GET", "langblue_international_orders", params={
+            "select": "*", "telegram_user_id": f"eq.{sender.get('id')}",
+            "status": "eq.pending", "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}",
+            "limit": "2"
+        })
+        if len(orders) != 1:
+            await telegram("sendMessage", {"chat_id": chat_id, "text": "No single active website checkout was found. Please restart from LangBlue."})
             return {"ok": True}
         order = orders[0]
+        await sb("PATCH", "langblue_international_orders", params={
+            "id": f"eq.{order['id']}", "status": "eq.pending",
+            "telegram_user_id": f"eq.{sender.get('id')}"
+        }, body={"phone_verified": True})
         await telegram("sendInvoice", {
             "chat_id": chat_id,
             "title": f"LangBlue {order['plan_id']} subscription",
@@ -194,7 +208,14 @@ async def telegram_webhook(request: Request, x_telegram_bot_api_secret_token: st
         if order.get("expires_at") and datetime.fromisoformat(order["expires_at"].replace("Z","+00:00")) < datetime.now(timezone.utc):
             await telegram("sendMessage", {"chat_id": chat_id, "text": "This checkout link has expired. Please start again from the website."})
             return {"ok": True}
-        await sb("PATCH", "langblue_international_orders", params={"id": f"eq.{order['id']}", "status": "eq.pending"}, body={"telegram_user_id": sender["id"]})
+        claimed = await sb("PATCH", "langblue_international_orders", params={
+            "id": f"eq.{order['id']}", "status": "eq.pending",
+            "expires_at": f"gt.{datetime.now(timezone.utc).isoformat()}",
+            "or": f"(telegram_user_id.is.null,telegram_user_id.eq.{sender['id']})"
+        }, body={"telegram_user_id": sender["id"]}, headers={"Prefer": "return=representation"})
+        if not claimed:
+            await telegram("sendMessage", {"chat_id": chat_id, "text": "This checkout link has already been claimed. Please create a new checkout from LangBlue."})
+            return {"ok": True}
         await telegram("sendMessage", {"chat_id": chat_id, "text": f"LangBlue International\nPlan: {order['plan_id']}\nPrice: {order['final_stars']} Stars\n\nShare your own Telegram contact to verify your number before payment.", "reply_markup": {"keyboard": [[{"text": "Share my phone number", "request_contact": True}]], "resize_keyboard": True, "one_time_keyboard": True}})
         return {"ok": True}
     if update.get("pre_checkout_query"):
@@ -211,11 +232,28 @@ async def telegram_webhook(request: Request, x_telegram_bot_api_secret_token: st
         sp = payment
         parts = (sp.get("invoice_payload") or "").split(":")
         if len(parts) == 2 and parts[0] == "lbi" and sp.get("currency") == "XTR":
-            rows = await sb("GET", "langblue_international_orders", params={"select": "*", "id": f"eq.{parts[1]}", "status": "eq.pending", "telegram_user_id": f"eq.{sender.get('id')}", "limit": "1"})
+            rows = await sb("GET", "langblue_international_orders", params={"select": "*", "id": f"eq.{parts[1]}", "status": "in.(pending,paid)", "telegram_user_id": f"eq.{sender.get('id')}", "limit": "1"})
             if rows and rows[0]["final_stars"] == sp["total_amount"]:
-                code = secrets.token_urlsafe(24)
-                updated = await sb("PATCH", "langblue_international_orders", params={"id": f"eq.{parts[1]}", "status": "eq.pending"}, body={"status": "paid", "telegram_payment_charge_id": sp["telegram_payment_charge_id"], "provider_payment_charge_id": sp.get("provider_payment_charge_id"), "activation_code_hash": token_hash(code), "paid_at": datetime.now(timezone.utc).isoformat()}, headers={"Prefer": "return=representation"})
-                await telegram("sendMessage", {"chat_id": chat_id, "text": f"Payment confirmed. Your one-time activation code is:\n{code}\n\nReturn to LangBlue and enter this code to activate your subscription."})
+                order_id = parts[1]
+                charge_id = sp["telegram_payment_charge_id"]
+                code_digest = hmac.new(
+                    ADMIN_SECRET.encode(),
+                    f"langblue-international:{order_id}:{charge_id}".encode(),
+                    hashlib.sha256
+                ).hexdigest()
+                code = "LBI-" + code_digest[:40].upper()
+                result = await sb("POST", "rpc/langblue_record_international_payment", body={
+                    "p_order_id": order_id,
+                    "p_telegram_user_id": sender["id"],
+                    "p_currency": sp["currency"],
+                    "p_total_amount": sp["total_amount"],
+                    "p_charge_id": charge_id,
+                    "p_code_hash": token_hash(code)
+                })
+                if result and result.get("ok"):
+                    await telegram("sendMessage", {"chat_id": chat_id, "text": f"Payment confirmed. Your one-time activation code is:\n{code}\n\nReturn to LangBlue and enter this code to activate your subscription."})
+                else:
+                    await telegram("sendMessage", {"chat_id": chat_id, "text": "We could not confirm this payment against the checkout. Please contact LangBlue support with your Telegram payment receipt."})
         return {"ok": True}
     if text == "/help":
         await telegram("sendMessage", {"chat_id": chat_id, "text": "Start checkout from your signed-in LangBlue website account."})
@@ -230,9 +268,26 @@ async def verify_activation(request: Request, x_langblue_admin_secret: str | Non
     account_id = str(body.get("account_id", ""))
     if not code or not account_id:
         raise HTTPException(400, "code and account_id are required")
-    rows = await sb("GET", "langblue_international_orders", params={"select": "*", "activation_code_hash": f"eq.{token_hash(code)}", "user_id": f"eq.{account_id}", "status": "eq.paid", "limit": "1"})
-    if not rows:
+    order_id = str(body.get("order_id", ""))
+    if not order_id:
+        raise HTTPException(400, "order_id is required")
+    result = await sb("POST", "rpc/langblue_redeem_international_order", body={
+        "p_order_id": order_id,
+        "p_account_id": account_id,
+        "p_code_hash": token_hash(code)
+    })
+    if not result or not result.get("ok"):
         raise HTTPException(404, "Invalid, expired, or already-used activation code")
-    order = rows[0]
-    await sb("PATCH", "langblue_international_orders", params={"id": f"eq.{order['id']}", "status": "eq.paid"}, body={"status": "redeemed", "redeemed_at": datetime.now(timezone.utc).isoformat()})
-    return {"ok": True, "account_id": account_id, "plan_id": order["plan_id"], "duration_days": order["duration_days"], "order_id": order["id"]}
+    return result
+
+@APP.post("/internal/register-webhook")
+async def register_webhook(x_langblue_admin_secret: str | None = Header(default=None)):
+    if not x_langblue_admin_secret or not hmac.compare_digest(x_langblue_admin_secret, ADMIN_SECRET):
+        raise HTTPException(401, "Unauthorized")
+    result = await telegram("setWebhook", {
+        "url": f"{PUBLIC_BASE_URL}/telegram/webhook",
+        "secret_token": WEBHOOK_SECRET,
+        "allowed_updates": ["message", "pre_checkout_query"],
+        "drop_pending_updates": False
+    })
+    return {"ok": True, "telegram_result": result}
