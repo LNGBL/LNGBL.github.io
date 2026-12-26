@@ -29,6 +29,9 @@ class PricingRulesTests(unittest.TestCase):
         self.assertEqual(app.final_price(17, 7), 19)
         self.assertEqual(app.final_price(67, 10), 74)
 
+    def test_live_stars_are_disabled_by_default(self):
+        self.assertFalse(app.PAYMENTS_ENABLED)
+
     def test_activation_hash_is_sha256_hex(self):
         value = app.token_hash("test-code")
         self.assertEqual(len(value), 64)
