@@ -128,13 +128,20 @@ with check (
 
 drop policy if exists "direct message participants read messages"
   on public.community_direct_messages;
-create policy "direct message participants read messages"
+create policy "direct message participants and assigned moderators read messages"
 on public.community_direct_messages for select to authenticated
-using (exists(
-  select 1 from public.community_direct_conversations c
-  where c.id=conversation_id
-    and (c.user_low_id=(select auth.uid()) or c.user_high_id=(select auth.uid()))
-));
+using (
+  exists(
+    select 1 from public.community_direct_conversations c
+    where c.id=conversation_id
+      and (c.user_low_id=(select auth.uid()) or c.user_high_id=(select auth.uid()))
+  )
+  or (
+    (select public.is_community_moderator())
+    and exists(select 1 from public.community_direct_message_reports r
+      where r.message_id=community_direct_messages.id)
+  )
+);
 
 drop policy if exists "members send messages in accepted conversations or one request"
   on public.community_direct_messages;
