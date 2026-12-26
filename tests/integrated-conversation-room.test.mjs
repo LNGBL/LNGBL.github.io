@@ -22,6 +22,10 @@ test('room search covers posts and replies using the first-party database',()=>{
   assert.ok(js.includes("supabase.from('community_post_comments')"));
   assert.ok(js.includes('activeRoomSearch'));
   assert.ok(js.includes('roomSearchStatus'));
+  assert.ok(js.includes('buildRoomSearchFilter'));
+  assert.ok(js.includes('scoreRoomSearchMatch'));
+  assert.ok(js.includes('roomSearchTimer'));
+  assert.ok(js.includes('320'));
 });
 
 test('existing conversation threads support live updates and ephemeral typing presence',()=>{
