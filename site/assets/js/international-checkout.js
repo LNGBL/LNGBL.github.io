@@ -34,11 +34,11 @@ $("activate").addEventListener("click", async () => {
   if (!code) { notice("Enter the activation code sent by Telegram.", "error"); return; }
   $("activate").disabled = true;
   try {
-    const { data, error } = await supabase.functions.invoke("langblue-international-activate", { body: { code } });
+    const { data, error } = await supabase.functions.invoke("activate-code", { body: { code } });
     if (error) throw error;
     if (!data?.ok) throw new Error(data?.error || "Activation failed.");
     $("activationCode").value = "";
-    notice("Subscription activated successfully. Plan: " + data.plan_id, "ok");
+    notice("Subscription activated successfully. Plan: " + (data.plan?.label || data.plan?.id || "active"), "ok");
   } catch (error) { notice(error.message || "Activation failed.", "error"); }
   finally { $("activate").disabled = false; }
 });
