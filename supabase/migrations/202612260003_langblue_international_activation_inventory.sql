@@ -24,7 +24,7 @@ declare
 begin
   if coalesce(p_charge_id, '') = ''
      or coalesce(p_code_hash, '') !~ '^[0-9a-f]{64}$'
-     or p_currency <> 'XTR' then
+     or p_currency is distinct from 'XTR' then
     return jsonb_build_object('ok', false, 'error', 'INVALID_PAYMENT');
   end if;
 
@@ -53,7 +53,7 @@ begin
      or v_order.expires_at <= now()
      or v_order.telegram_user_id is distinct from p_telegram_user_id
      or v_order.phone_verified is not true
-     or v_order.final_stars <> p_total_amount then
+     or v_order.final_stars is distinct from p_total_amount then
     return jsonb_build_object('ok', false, 'error', 'PAYMENT_VALIDATION_FAILED');
   end if;
 
