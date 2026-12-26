@@ -9,44 +9,44 @@ const sql=readFileSync(new URL('../supabase/migrations/20261226090000_independen
 const home=readFileSync(new URL('../site/index.html',import.meta.url),'utf8');
 
 test('messaging is a separate first-party LangBlue workspace',()=>{
-  assert.match(home,/href="\\/messages\\.html"/);
-  assert.match(html,/assets\\/js\\/messages\\.js/);
-  assert.match(html,/assets\\/css\\/messages\\.css/);
-  assert.match(js,/createClient\\(SUPABASE_URL/);
+  assert.ok(home.includes('href="/messages.html"'));
+  assert.ok(html.includes('assets/js/messages.js'));
+  assert.ok(html.includes('assets/css/messages.css'));
+  assert.ok(js.includes('createClient(SUPABASE_URL'));
   assert.doesNotMatch(js,/api\\.telegram|api\\.slack|api\\.line|openai\\.com/);
 });
 
 test('messaging interface supports English, Persian and Uzbek',()=>{
-  assert.match(js,/fa:/);
-  assert.match(js,/uz:/);
-  assert.match(js,/en:/);
-  assert.match(js,/document\\.documentElement\\.dir/);
-  assert.match(html,/data-i18n="title"/);
+  assert.ok(js.includes('en:'));
+  assert.ok(js.includes('fa:'));
+  assert.ok(js.includes('uz:'));
+  assert.ok(js.includes('document.documentElement.dir'));
+  assert.ok(html.includes('data-i18n="title"'));
 });
 
 test('first-contact requests require recipient acceptance',()=>{
-  assert.match(sql,/status text not null default 'pending'/);
-  assert.match(sql,/requested_by/);
-  assert.match(sql,/recipient responds to a pending direct request/);
-  assert.match(sql,/status='pending'/);
-  assert.match(sql,/Only one short introductory message is allowed/);
-  assert.match(js,/acceptRequest/);
-  assert.match(js,/declineRequest/);
+  assert.ok(sql.includes("status text not null default 'pending'"));
+  assert.ok(sql.includes('requested_by'));
+  assert.ok(sql.includes('recipient responds to a pending direct request'));
+  assert.ok(sql.includes("status='pending'"));
+  assert.ok(sql.includes('Only one short introductory message is allowed'));
+  assert.ok(js.includes('acceptRequest'));
+  assert.ok(js.includes('declineRequest'));
 });
 
 test('blocking, reporting and server-side rate limits are enforced',()=>{
-  assert.match(sql,/community_blocks/);
-  assert.match(sql,/community_direct_message_reports/);
-  assert.match(sql,/request_count>=8/);
-  assert.match(sql,/recent_count>=30/);
-  assert.match(js,/blockMember/);
-  assert.match(js,/reportMessage/);
+  assert.ok(sql.includes('community_blocks'));
+  assert.ok(sql.includes('community_direct_message_reports'));
+  assert.ok(sql.includes('request_count>=8'));
+  assert.ok(sql.includes('recent_count>=30'));
+  assert.ok(js.includes('blockMember'));
+  assert.ok(js.includes('reportMessage'));
 });
 
 test('message content is rendered as text rather than HTML',()=>{
-  assert.match(js,/node\\.textContent=text/);
-  assert.match(js,/element\\('div','message-bubble',message\\.body\\)/);
+  assert.ok(js.includes('node.textContent=text'));
+  assert.ok(js.includes("element('div','message-bubble',message.body)"));
   assert.doesNotMatch(js,/innerHTML\\s*=\\s*message\\.body/);
-  assert.match(css,/\\.message-bubble/);
+  assert.ok(css.includes('.message-bubble'));
   assert.ok(existsSync(new URL('../site/assets/js/messages.js',import.meta.url)));
 });
