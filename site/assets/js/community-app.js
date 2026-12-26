@@ -1424,7 +1424,12 @@ function prepareRoomSearch(value){
 $('roomSearchForm').addEventListener('submit',async event=>{
   event.preventDefault();
   if(roomSearchTimer){clearTimeout(roomSearchTimer);roomSearchTimer=null;}
-  prepareRoomSearch($('roomSearchInput').value);
+  const value=$('roomSearchInput').value.trim();
+  if(value.length===1){
+    $('roomSearchStatus').textContent='Type at least two characters to search posts and replies.';
+    return;
+  }
+  prepareRoomSearch(value);
   await loadFeed();
 });
 $('roomSearchInput').addEventListener('input',()=>{
