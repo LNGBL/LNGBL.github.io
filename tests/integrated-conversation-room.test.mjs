@@ -9,7 +9,8 @@ const css=readFileSync(new URL('../site/assets/css/community.css',import.meta.ur
 
 test('conversation tools are integrated into the existing home room',()=>{
   assert.ok(html.includes('id="feed"'));
-  assert.ok(html.includes('id="roomSearchForm"'));
+  assert.ok(!html.includes('id="roomSearchForm"'));
+  assert.ok(!html.includes('Search conversations'));
   assert.ok(html.includes('id="commentDialog"'));
   assert.ok(html.includes('id="threadTypingStatus"'));
   assert.ok(!html.includes('href="/messages.html"'));
@@ -17,15 +18,16 @@ test('conversation tools are integrated into the existing home room',()=>{
   assert.ok(!existsSync(new URL('../site/messages.html',import.meta.url)));
 });
 
-test('room search covers posts and replies using the first-party database',()=>{
+test('the first-party ranked room-search engine remains available without a duplicate feed control',()=>{
   assert.ok(js.includes("supabase.from('community_posts')"));
   assert.ok(js.includes("supabase.from('community_post_comments')"));
   assert.ok(js.includes('activeRoomSearch'));
-  assert.ok(js.includes('roomSearchStatus'));
+  assert.ok(!js.includes('roomSearchForm'));
+  assert.ok(!js.includes('roomSearchInput'));
+  assert.ok(!js.includes('roomSearchStatus'));
   assert.ok(js.includes('buildRoomSearchFilter'));
   assert.ok(js.includes('scoreRoomSearchMatch'));
-  assert.ok(js.includes('roomSearchTimer'));
-  assert.ok(js.includes('320'));
+  assert.ok(!js.includes('roomSearchTimer'));
 });
 
 test('existing conversation threads support live updates and ephemeral typing presence',()=>{
