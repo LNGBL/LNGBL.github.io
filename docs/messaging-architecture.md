@@ -8,6 +8,7 @@ The messaging workspace is a first-party LangBlue feature. It does not integrate
 
 - One-to-one, text-only conversations.
 - Public-profile member search; private profiles are not discoverable through the messaging search.
+- New conversations are available only between mutual followers, reducing unsolicited contact.
 - A first-contact request with one short introductory message (maximum 500 characters).
 - The recipient explicitly accepts or declines before ordinary messaging is enabled.
 - Conversation list, request inbox, archive state, read timestamp, local conversation filtering, and in-conversation text search.
