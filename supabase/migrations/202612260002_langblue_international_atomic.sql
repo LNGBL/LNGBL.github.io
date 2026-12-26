@@ -37,7 +37,7 @@ end;
 $$;
 
 create or replace function public.langblue_redeem_international_order(
-  p_order_id text, p_account_id uuid, p_code_hash text
+  p_account_id uuid, p_code_hash text
 ) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
@@ -48,7 +48,7 @@ declare
   v_products text[];
   v_subscription public.subscriptions%rowtype;
 begin
-  select * into v_order from public.langblue_international_orders where id=p_order_id for update;
+  select * into v_order from public.langblue_international_orders where user_id=p_account_id and activation_code_hash=p_code_hash and status='paid' order by created_at desc limit 1 for update;
   if not found or v_order.user_id is distinct from p_account_id
      or v_order.status <> 'paid' or v_order.activation_code_hash is distinct from p_code_hash then
     return jsonb_build_object('ok', false, 'error', 'INVALID_OR_USED_CODE');
@@ -73,7 +73,7 @@ begin
   returning * into v_subscription;
   update public.langblue_international_orders set status='redeemed',redeemed_at=now()
   where id=p_order_id and status='paid';
-  return jsonb_build_object('ok',true,'order_id',p_order_id,'account_id',p_account_id,
+  return jsonb_build_object('ok',true,'order_id',v_order.id,'account_id',p_account_id,
     'plan_id',v_order.plan_id,'subscription',jsonb_build_object(
       'id',v_subscription.id,'plan_id',v_subscription.plan_id,
       'product_ids',to_jsonb(v_subscription.product_ids),'status',v_subscription.status,
@@ -82,6 +82,6 @@ end;
 $$;
 
 revoke all on function public.langblue_record_international_payment(text,bigint,text,integer,text,text) from public, anon, authenticated;
-revoke all on function public.langblue_redeem_international_order(text,uuid,text) from public, anon, authenticated;
+revoke all on function public.langblue_redeem_international_order(uuid,text) from public, anon, authenticated;
 grant execute on function public.langblue_record_international_payment(text,bigint,text,integer,text,text) to service_role;
 grant execute on function public.langblue_redeem_international_order(text,uuid,text) to service_role;
