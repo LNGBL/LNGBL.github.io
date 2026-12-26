@@ -27,6 +27,14 @@ let currentFollowIds = new Set();
 let activePublicProfile = null;
 let activeNetwork = 'following';
 let activeCommentPost = null;
+let activeCommentChannel = null;
+let activeCommentRows = [];
+let activeCommentNames = new Map();
+let activeRoomSearch = '';
+let activeThreadSearch = '';
+let commentTypingTimer = null;
+let commentRefreshTimer = null;
+let commentPollTimer = null;
 let activeQuotePost = null;
 let maintenanceEndsAt = null;
 let activeProfileTimeline = 'posts';
@@ -299,6 +307,24 @@ async function loadFeed() {
     .limit(40);
   if (currentFeed === 'mine' && currentUser) query = query.eq('author_id', currentUser.id);
   if(activeHashtag) query=query.contains('hashtags',[activeHashtag]);
+  if(activeRoomSearch){
+    const pattern='%'+activeRoomSearch+'%';
+    const [postMatches,replyMatches]=await Promise.all([
+      supabase.from('community_posts').select('id').eq('status','published').ilike('body',pattern).limit(80),
+      currentUser
+        ? supabase.from('community_post_comments').select('post_id').ilike('body',pattern).limit(120)
+        : Promise.resolve({data:[],error:null})
+    ]);
+    if(postMatches.error){showError(postMatches.error);return;}
+    if(replyMatches.error){showError(replyMatches.error);return;}
+    const matchedIds=[...new Set([
+      ...(postMatches.data||[]).map(row=>row.id),
+      ...(replyMatches.data||[]).map(row=>row.post_id)
+    ])];
+    query=matchedIds.length
+      ? query.in('id',matchedIds)
+      : query.eq('id','00000000-0000-0000-0000-000000000000');
+  }
   if(currentFeed==='saved'&&currentUser){
     const {data:bookmarks,error:bookmarkError}=await supabase.from('community_post_bookmarks').select('post_id').eq('user_id',currentUser.id).order('created_at',{ascending:false}).limit(40);
     if(bookmarkError){showError(bookmarkError);return;}
@@ -317,7 +343,8 @@ async function loadFeed() {
   if (!posts?.length) {
     const empty = document.createElement('p');
     empty.className = 'empty-state';
-    empty.textContent = currentFeed === 'mine' ? 'You have not published any posts yet.' : currentFeed === 'explore' ? 'No posts have been suggested for Explore yet.' : 'No public posts yet. Start the conversation.';
+    empty.textContent = activeRoomSearch ? 'No conversations matched your search.' : currentFeed === 'mine' ? 'You have not published any posts yet.' : currentFeed === 'explore' ? 'No posts have been suggested for Explore yet.' : 'No public posts yet. Start the conversation.';
+    if($('roomSearchStatus')&&activeRoomSearch)$('roomSearchStatus').textContent='No matches for “'+activeRoomSearch+'”.';
     postList.append(empty);
     postList.setAttribute('aria-busy', 'false');
     return;
@@ -338,6 +365,7 @@ async function loadFeed() {
     initialFeed.append(article);
   }
   postList.append(initialFeed);
+  if($('roomSearchStatus')&&activeRoomSearch)$('roomSearchStatus').textContent='Showing '+posts.length+' matching conversation'+(posts.length===1?'':'s')+' from the existing room.';
   const quotedIds = [...new Set((posts || []).map(post => post.repost_of_id).filter(Boolean))];
   const authorIds = [...new Set((posts || []).map(post => post.author_id))];
   const postIds = (posts || []).map(post => post.id);
@@ -1281,9 +1309,14 @@ postList.addEventListener('click', async (event) => {
   if(button.dataset.action==='comment'){
     if(!currentUser){openAuth('signup');return;}
     activeCommentPost=button.dataset.postId;
+    activeThreadSearch='';
+    $('threadSearchInput').value='';
     $('commentBody').value='';
+    $('replyResearchAttestation').checked=false;
+    $('threadLiveStatus').textContent='Connecting to the room…';
     $('commentDialog').showModal();
     await loadCommentThread(activeCommentPost);
+    await joinCommentRoom(activeCommentPost);
     return;
   }
   if(button.dataset.action==='quote'){
@@ -1345,6 +1378,33 @@ $('reportForm').addEventListener('submit', async (event) => {
   activeReportPost = null;
   $('reportDetails').value = '';
 });
+$('roomSearchForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  activeRoomSearch=$('roomSearchInput').value.trim();
+  if(activeRoomSearch){
+    currentFeed='latest';
+    document.querySelectorAll('.tab').forEach(tab=>{
+      const active=tab.dataset.feed==='latest';
+      tab.classList.toggle('active',active);
+      tab.setAttribute('aria-selected',String(active));
+    });
+  }
+  activeHashtag=null;
+  $('clearRoomSearch').hidden=!activeRoomSearch;
+  $('roomSearchStatus').textContent=activeRoomSearch?'Searching posts and replies in LangBlue…':'Showing the latest room conversations.';
+  await loadFeed();
+});
+$('clearRoomSearch').addEventListener('click',async()=>{
+  activeRoomSearch='';$('roomSearchInput').value='';$('clearRoomSearch').hidden=true;
+  $('roomSearchStatus').textContent='Search the existing room, including replies, without sending your text to an external search service.';
+  await loadFeed();
+});
+$('analyzePostText').addEventListener('click',()=>{
+  const value=$('postText').value.trim();
+  if(!value){notify('Write a little text before analyzing it.');return;}
+  renderTextInsights('postInsights',analyzeConversationText(value));
+});
+$('postText').addEventListener('input',()=>{if(!$('postText').value.trim())$('postInsights').hidden=true;});
 $('memberSearch').addEventListener('input', async () => { await searchMembers($('memberSearch').value.trim()); });
 $('datingOptIn').addEventListener('change', async () => {
   if (!currentUser || !discoveryAccess.can_date) { $('datingOptIn').checked = false; return; }
@@ -1370,25 +1430,119 @@ if($('redeemCommunityCode')) $('redeemCommunityCode').addEventListener('click',a
 });
 $('postPollToggle').disabled=true;
 $('postPollToggle').closest('label')?.setAttribute('hidden','');
-$('cancelComment').addEventListener('click',()=>{$('commentDialog').close();$('replyResearchAttestation').checked=false;activeCommentPost=null;});
-async function loadCommentThread(postId) {
+async function leaveCommentRoom(){
+  if(commentTypingTimer){clearTimeout(commentTypingTimer);commentTypingTimer=null;}
+  if(commentRefreshTimer){clearTimeout(commentRefreshTimer);commentRefreshTimer=null;}
+  if(commentPollTimer){clearInterval(commentPollTimer);commentPollTimer=null;}
+  const channel=activeCommentChannel;activeCommentChannel=null;
+  if(channel)await supabase.removeChannel(channel);
+  if($('threadTypingStatus'))$('threadTypingStatus').textContent='';
+}
+function updateThreadPresence(){
+  if(!activeCommentChannel||!currentUser)return;
+  const states=activeCommentChannel.presenceState();
+  const peers=Object.values(states).flat();
+  const typing=peers.some(peer=>peer.user_id!==currentUser.id&&peer.typing);
+  if($('threadTypingStatus'))$('threadTypingStatus').textContent=typing?'A member is typing…':'';
+}
+async function setThreadTyping(typing){
+  if(!activeCommentChannel||!currentUser)return;
+  try{await activeCommentChannel.track({user_id:currentUser.id,typing:Boolean(typing),updated_at:Date.now()});}
+  catch(error){console.warn('Room presence unavailable:',error?.message||error);}
+}
+async function joinCommentRoom(postId){
+  await leaveCommentRoom();
+  if(!currentUser)return;
+  const channel=supabase.channel('langblue-public-room:'+postId,{config:{presence:{key:currentUser.id}}});
+  activeCommentChannel=channel;
+  channel
+    .on('postgres_changes',{event:'INSERT',schema:'public',table:'community_post_comments',filter:'post_id=eq.'+postId},()=>{
+      if(commentRefreshTimer)clearTimeout(commentRefreshTimer);
+      commentRefreshTimer=setTimeout(()=>{if(activeCommentPost===postId)void loadCommentThread(postId);},180);
+    })
+    .on('presence',{event:'sync'},updateThreadPresence)
+    .subscribe(async status=>{
+      if($('threadLiveStatus'))$('threadLiveStatus').textContent=status==='SUBSCRIBED'?'Live room connected':status==='CHANNEL_ERROR'?'Live updates unavailable; checking periodically…':'Connecting to the room…';
+      if(status==='SUBSCRIBED')await setThreadTyping(false);
+    });
+  commentPollTimer=setInterval(()=>{
+    if(activeCommentPost===postId&&document.visibilityState==='visible')void loadCommentThread(postId);
+  },15000);
+}
+function analyzeConversationText(text){
+  const source=String(text||'');
+  const words=source.toLocaleLowerCase().match(/[\p{L}\p{N}]{3,}/gu)||[];
+  const stop=new Set(['the','and','for','that','with','this','from','have','your','you','are','was','were','but','not','what','when','where','which','will','would','about','into','their','they','them','then','there','here','من','برای','این','آن','است','های','که','با','به','را','از','در','می','شود','کرد','اما','اگر','بود']);
+  const counts=new Map();
+  for(const word of words){if(!stop.has(word))counts.set(word,(counts.get(word)||0)+1);}
+  const topics=[...new Set(source.match(/#[\p{L}\p{N}_-]{2,40}/gu)||[])].slice(0,8);
+  const links=[...new Set(source.match(/https?:\/\/[^\s<>()]+/g)||[])].slice(0,4);
+  const keywords=[...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,5).map(([word])=>word);
+  const language=/[\u0600-\u06FF]/.test(source)?'Persian-script content':'Latin-script content';
+  const wordCount=source.trim()?source.trim().split(/\s+/).length:0;
+  return {words:wordCount,minutes:Math.max(1,Math.ceil(wordCount/180)),language,topics,links,keywords};
+}
+function renderTextInsights(targetId,analysis){
+  const panel=$(targetId);if(!panel)return;
+  panel.replaceChildren();
+  const add=(label,items)=>{
+    if(!items.length)return;
+    const row=document.createElement('p');const strong=document.createElement('strong');strong.textContent=label+': ';
+    const value=document.createElement('span');value.textContent=items.join(' · ');
+    row.append(strong,value);panel.append(row);
+  };
+  const summary=document.createElement('p');
+  summary.textContent=analysis.words+' words · about '+analysis.minutes+' min · '+analysis.language+' · analyzed on this device';
+  panel.append(summary);add('Topics',analysis.topics);add('Links',analysis.links);add('Key terms',analysis.keywords);
+  panel.hidden=false;
+}
+function renderCommentRows(){
   const box=$('commentThread');if(!box)return;
   box.replaceChildren();
-  const {data,error}=await supabase.from('community_post_comments')
-    .select('author_id,body,created_at').eq('post_id',postId).order('created_at',{ascending:true}).limit(30);
-  if(error){showError(error);return;}
-  const ids=[...new Set((data||[]).map(row=>row.author_id))];
-  const profiles=ids.length?await supabase.from('community_profiles').select('id,username,display_name').in('id',ids):{data:[],error:null};
-  if(profiles.error){showError(profiles.error);return;}
-  const names=new Map((profiles.data||[]).map(row=>[row.id,row.display_name||row.username||'Member']));
-  if(!data?.length){box.textContent='No replies yet. Start the discussion.';return;}
-  for(const row of data){
+  const needle=activeThreadSearch.trim().toLocaleLowerCase();
+  const rows=activeCommentRows.filter(row=>!needle||row.body.toLocaleLowerCase().includes(needle));
+  if(!rows.length){box.textContent=needle?'No replies match this search.':'No replies yet. Start the discussion.';return;}
+  const names=activeCommentNames;
+  for(const row of rows){
     const item=document.createElement('div');item.className='comment-thread-item';
     const author=document.createElement('strong');author.textContent=names.get(row.author_id)||'Member';
     const body=document.createElement('p');body.textContent=row.body;
     const time=document.createElement('time');time.textContent=new Date(row.created_at).toLocaleString();
     item.append(author,body,time);box.append(item);
   }
+}
+$('cancelComment').addEventListener('click',()=>{$('commentDialog').close();$('replyResearchAttestation').checked=false;});
+$('commentDialog').addEventListener('close',async()=>{activeCommentPost=null;await leaveCommentRoom();if($('threadLiveStatus'))$('threadLiveStatus').textContent='Room closed';});
+$('threadSearchInput').addEventListener('input',()=>{
+  activeThreadSearch=$('threadSearchInput').value.trim();renderCommentRows();
+});
+$('commentBody').addEventListener('input',()=>{
+  if(!activeCommentChannel)return;
+  void setThreadTyping(true);
+  if(commentTypingTimer)clearTimeout(commentTypingTimer);
+  commentTypingTimer=setTimeout(()=>void setThreadTyping(false),1600);
+});
+$('structureReply').addEventListener('click',()=>{
+  const area=$('commentBody');
+  const scaffold='Point:\nEvidence or example:\nQuestion for the room:';
+  if(!area.value.trim())area.value=scaffold;
+  else if(!area.value.includes('Evidence or example:'))area.value+='\\n\\n'+scaffold;
+  area.focus();
+});
+async function loadCommentThread(postId) {
+  const box=$('commentThread');if(!box)return;
+  box.replaceChildren();
+  const {data,error}=await supabase.from('community_post_comments')
+    .select('author_id,body,created_at').eq('post_id',postId).order('created_at',{ascending:true}).limit(60);
+  if(error){showError(error);return;}
+  activeCommentRows=data||[];
+  const ids=[...new Set(activeCommentRows.map(row=>row.author_id))];
+  const profiles=ids.length?await supabase.from('community_profiles').select('id,username,display_name').in('id',ids):{data:[],error:null};
+  if(profiles.error){showError(profiles.error);return;}
+  activeCommentNames=new Map((profiles.data||[]).map(row=>[row.id,row.display_name||row.username||'Member']));
+  renderCommentRows();
+  const analysis=analyzeConversationText(activeCommentRows.map(row=>row.body).join('\\n'));
+  renderTextInsights('threadInsights',analysis);
 }
 $('commentForm').addEventListener('submit',async event=>{
   event.preventDefault();
@@ -1404,6 +1558,7 @@ $('commentForm').addEventListener('submit',async event=>{
   if(error){showError(error);return;}
   $('commentBody').value='';
   $('replyResearchAttestation').checked=false;
+  void setThreadTyping(false);
   notify('Reply published.');
   await loadCommentThread(activeCommentPost);
 });

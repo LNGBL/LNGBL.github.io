@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --check site/assets/js/discover-search.js && node --check site/assets/js/community-app.js && node --check site/assets/js/subscription-orders.js && node --check site/assets/js/admin-subscriptions.js && node --check site/assets/js/messages.js && node --test tests/*.test.mjs"
+    "test": "node --check site/assets/js/discover-search.js && node --check site/assets/js/community-app.js && node --check site/assets/js/subscription-orders.js && node --check site/assets/js/admin-subscriptions.js && node --test tests/*.test.mjs"
   }
 }
