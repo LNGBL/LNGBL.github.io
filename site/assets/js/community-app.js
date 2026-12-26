@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
-import { buildRoomSearchFilter, scoreRoomSearchMatch } from './room-search.js';
+import { buildRoomSearchFilter, normalizeRoomSearchText, scoreRoomSearchMatch } from './room-search.js';
 
 const SUPABASE_URL = 'https://ocxeyponzzcvlrvwndji.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Ciwi3i81I-1_h-rtFF5Djw_ZPthKnRg';
@@ -774,12 +774,25 @@ async function toggleReaction(postId,reaction){
  if(result.error){showError(result.error);return;}await loadFeed();
 }
 async function searchHashtags(query){
- const box=$('hashtagResults');box.replaceChildren();const tag=query.replace(/^#/,'').toLowerCase();
- if(tag.length<1){box.textContent='Search a hashtag to find related posts.';return;}
- const {data,error}=await supabase.from('community_hashtags').select('tag').ilike('tag',tag+'%').order('tag').limit(8);
+ const box=$('hashtagResults');if(!box)return;box.replaceChildren();
+ const normalized=normalizeRoomSearchText(String(query||'').replace(/^#/,'')).replace(/\s+/g,'');
+ if(normalized.length<1){const hint=document.createElement('p');hint.textContent='Search a hashtag to find related topics.';box.append(hint);return;}
+ const {data,error}=await supabase.from('community_hashtags').select('tag').ilike('tag','%'+normalized+'%').limit(80);
  if(error){showError(error);return;}
- if(!data?.length){box.textContent='No matching hashtags yet.';return;}
- for(const row of data){const button=document.createElement('button');button.type='button';button.className='member-name';button.textContent='#'+row.tag;button.addEventListener('click',async()=>{activeHashtag=row.tag;currentFeed='latest';await loadFeed();$('hashtagSearchInput').value='#'+row.tag;});box.append(button);}
+ const ranked=(data||[]).map(row=>({tag:row.tag,score:scoreRoomSearchMatch(row.tag,normalized)}))
+   .filter(row=>row.score>0)
+   .sort((a,b)=>b.score-a.score||a.tag.localeCompare(b.tag))
+   .slice(0,12);
+ if(!ranked.length){const empty=document.createElement('p');empty.textContent='No matching hashtags yet.';box.append(empty);return;}
+ for(const row of ranked){
+   const button=document.createElement('button');button.type='button';button.className='discover-hashtag-result';button.textContent='#'+row.tag;
+   button.addEventListener('click',async()=>{
+     activeHashtag=row.tag;currentFeed='latest';await loadFeed();
+     $('hashtagSearchInput').value='#'+row.tag;
+     window.dispatchEvent(new CustomEvent('langblue:hashtag-selected',{detail:{tag:row.tag}}));
+   });
+   box.append(button);
+ }
 }
 
 async function castPollVote(pollId,optionId){
