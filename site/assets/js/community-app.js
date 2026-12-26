@@ -370,7 +370,6 @@ async function loadFeed() {
     const empty = document.createElement('p');
     empty.className = 'empty-state';
     empty.textContent = activeRoomSearch ? 'No conversations matched your search.' : currentFeed === 'mine' ? 'You have not published any posts yet.' : currentFeed === 'explore' ? 'No posts have been suggested for Explore yet.' : 'No public posts yet. Start the conversation.';
-    if($('roomSearchStatus')&&activeRoomSearch)$('roomSearchStatus').textContent='No matches for “'+activeRoomSearch+'”.';
     postList.append(empty);
     postList.setAttribute('aria-busy', 'false');
     return;
@@ -391,7 +390,6 @@ async function loadFeed() {
     initialFeed.append(article);
   }
   postList.append(initialFeed);
-  if($('roomSearchStatus')&&activeRoomSearch)$('roomSearchStatus').textContent='Showing '+posts.length+' matching conversation'+(posts.length===1?'':'s')+' from the existing room.';
   const quotedIds = [...new Set((posts || []).map(post => post.repost_of_id).filter(Boolean))];
   const authorIds = [...new Set((posts || []).map(post => post.author_id))];
   const postIds = (posts || []).map(post => post.id);
@@ -1403,54 +1401,6 @@ $('reportForm').addEventListener('submit', async (event) => {
   reportDialog.close();
   activeReportPost = null;
   $('reportDetails').value = '';
-});
-let roomSearchTimer=null;
-function prepareRoomSearch(value){
-  activeRoomSearch=String(value||'').trim().replace(/\s+/g,' ').slice(0,120);
-  if(activeRoomSearch){
-    currentFeed='latest';
-    document.querySelectorAll('.tab').forEach(tab=>{
-      const active=tab.dataset.feed==='latest';
-      tab.classList.toggle('active',active);
-      tab.setAttribute('aria-selected',String(active));
-    });
-  }
-  activeHashtag=null;
-  $('clearRoomSearch').hidden=!activeRoomSearch;
-  $('roomSearchStatus').textContent=activeRoomSearch
-    ? 'Searching posts and replies by phrase and keyword relevance…'
-    : 'Search the existing room, including replies, without sending your text to an external search service.';
-}
-$('roomSearchForm').addEventListener('submit',async event=>{
-  event.preventDefault();
-  if(roomSearchTimer){clearTimeout(roomSearchTimer);roomSearchTimer=null;}
-  const value=$('roomSearchInput').value.trim();
-  if(value.length===1){
-    $('roomSearchStatus').textContent='Type at least two characters to search posts and replies.';
-    return;
-  }
-  prepareRoomSearch(value);
-  await loadFeed();
-});
-$('roomSearchInput').addEventListener('input',()=>{
-  if(roomSearchTimer){clearTimeout(roomSearchTimer);roomSearchTimer=null;}
-  const value=$('roomSearchInput').value.trim();
-  if(value.length===1){
-    $('roomSearchStatus').textContent='Type at least two characters to search posts and replies.';
-    return;
-  }
-  roomSearchTimer=setTimeout(async()=>{
-    roomSearchTimer=null;
-    if(value===activeRoomSearch)return;
-    prepareRoomSearch(value);
-    await loadFeed();
-  },320);
-});
-$('clearRoomSearch').addEventListener('click',async()=>{
-  if(roomSearchTimer){clearTimeout(roomSearchTimer);roomSearchTimer=null;}
-  $('roomSearchInput').value='';
-  prepareRoomSearch('');
-  await loadFeed();
 });
 $('analyzePostText').addEventListener('click',()=>{
   const value=$('postText').value.trim();
