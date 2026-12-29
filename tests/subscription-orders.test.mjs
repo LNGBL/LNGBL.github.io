@@ -4,6 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 
 const migration = readFileSync(new URL('../supabase/migrations/20261219120000_subscription_order_workflow.sql', import.meta.url), 'utf8');
 const edge = readFileSync(new URL('../supabase/functions/langblue-subscription-orders/index.ts', import.meta.url), 'utf8');
+const customer = readFileSync(new URL('../site/assets/js/subscription-orders.js', import.meta.url), 'utf8');
 const worker = readFileSync(new URL('../.github/workflows/subscription-order-worker.yml', import.meta.url), 'utf8');
 const membership = readFileSync(new URL('../supabase/migrations/20261219143744_community_membership_private_order_messaging.sql', import.meta.url), 'utf8');
 const membershipRls = readFileSync(new URL('../supabase/migrations/20261219143820_restrict_membership_inbox_reads_to_order_owner.sql', import.meta.url), 'utf8');
@@ -13,13 +14,30 @@ const config = readFileSync(new URL('../supabase/config.toml', import.meta.url),
 const membershipDelivery = readFileSync(new URL('../supabase/migrations/202612240001_membership_code_auto_delivery.sql', import.meta.url), 'utf8');
 const membershipFeedbackMigration = readFileSync(new URL('../supabase/migrations/20261229160000_membership_feedback_archive.sql', import.meta.url), 'utf8');
 
-test('paid plan catalogue is restricted to the five current plans', () => {
-  for (const id of ['irt_21d','irt_1m','irt_3m','irt_6m','irt_12m']) {
-    assert.ok(migration.includes("'" + id + "'"));
+const pricingMigration = readFileSync(new URL('../supabase/migrations/20261229180000_daily_plan_renewal_pricing.sql', import.meta.url), 'utf8');
+
+test('paid catalogue includes all daily, monthly and annual plans', () => {
+  for (const id of ['irt_7d','irt_14d','irt_21d','irt_28d5h','irt_1m','irt_3m','irt_4m','irt_6m','irt_12m','irt_1y','irt_2y','irt_3y']) {
+    assert.ok(pricingMigration.includes("'" + id + "'"));
     assert.ok(edge.includes('"' + id + '"'));
   }
-  assert.match(migration, /update public\.plans set active=false where id in \('irt_7d','irt_14d'\)/);
-  assert.match(edge, /const PAID_PLANS = new Set\(\["irt_21d","irt_1m","irt_3m","irt_6m","irt_12m"\]\)/);
+  assert.match(pricingMigration, /subscription_requests_plan_valid/);
+  assert.match(edge, /duration_hours,category,price_irt/);
+});
+
+test('daily renewal pricing is anchored to the first successful payment for that exact plan', () => {
+  assert.match(pricingMigration, /min\(r\.payment_confirmed_at\)/);
+  assert.match(pricingMigration, /interval '6 months'/);
+  assert.match(pricingMigration, /v_multiplier := 1\.5/);
+  assert.match(pricingMigration, /v_multiplier := 4\.5/);
+  assert.match(edge, /subscription_order_set_quote/);
+  assert.doesNotMatch(edge, /Number\(body\.amountIrt\)/);
+});
+
+test('daily plans preserve the additional five hours through activation', () => {
+  assert.match(pricingMigration, /duration_hours/);
+  assert.match(pricingMigration, /v_plan\.duration_hours/);
+  assert.match(customer, /قیمت پایه/);
 });
 
 test('weekly order capacity is 50 plus one owner-approved random draw of at most 10', () => {
