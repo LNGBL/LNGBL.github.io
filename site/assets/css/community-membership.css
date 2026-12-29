@@ -105,3 +105,9 @@ html[data-theme="dark"] .membership-plans-shell:before{opacity:.42}
 @keyframes membership-pulse{50%{opacity:.45;box-shadow:0 0 3px #1d9bf0}}
 @media(max-width:600px){.membership-topbar-actions{gap:9px}.membership-topbar-actions>a{font-size:11px}.membership-live-mark{font-size:8px}.membership-summary-hint{display:none}}
 @media(prefers-reduced-motion:reduce){.membership-live-mark i{animation:none}.membership-theme-toggle,.membership-plans-disclosure>summary,#membershipPlans .order-plan{transition:none}}
+
+
+/* Fixed neon outline frames the entire Extended Access viewport. */
+.order-page:before{content:"";position:fixed;inset:9px;z-index:30;pointer-events:none;border:1px solid transparent;border-radius:17px;background:linear-gradient(var(--xa-bg,#fff),var(--xa-bg,#fff)) padding-box,conic-gradient(from 0deg,#1d9bf0,#8a5cff,#00d4ff,#1d9bf0) border-box;opacity:.72;box-shadow:0 0 12px #1d9bf044,inset 0 0 12px #1d9bf022}
+html[data-theme="dark"] .order-page:before{opacity:.9;box-shadow:0 0 18px #1d9bf066,inset 0 0 16px #1d9bf033}
+@media(max-width:600px){.order-page:before{inset:5px;border-radius:12px}}
