@@ -61,7 +61,23 @@ function renderMembershipRoadmap(order){
 function renderMessages(order,messages){const box=document.createElement('div');box.className='order-card';const h=document.createElement('div');h.className='order-toolbar';const title=document.createElement('strong');title.textContent=order.request_ref+' · '+(plans.find(p=>p.plan_id===order.plan_id)?.label||order.plan_id);const status=document.createElement('span');status.className='order-status';status.textContent=stage(order.order_stage);h.append(title,status);box.append(h);const details=document.createElement('p');details.className='order-muted';details.textContent='پلن: '+money(order.plan_price_toman)+(order.quote_toman?' · مبلغ نهایی: '+money(order.quote_toman):'');box.append(details);
 const thread=document.createElement('div');thread.className='membership-thread';for(const m of messages.filter(x=>x.order_id===order.id)){const item=document.createElement('div');item.className='membership-message '+(m.sender_user_id===user.id?'mine':'theirs');const p=document.createElement('p');p.textContent=m.body;const time=document.createElement('small');time.textContent=new Date(m.created_at).toLocaleString('fa-IR');item.append(p,time);thread.append(item);}box.append(thread);
 box.append(renderMembershipRoadmap(order));
-if(order.conversation_closed_at){const closed=document.createElement('p');closed.className='order-muted';closed.textContent='این گفت‌وگو پس از ۱۴ روز عدم فعالیت بسته شده و پیام‌های قبلی آن حذف شده‌اند.';box.append(closed);}
+if(order.feedback_rating){const feedback=document.createElement('p');feedback.className='order-ok';feedback.textContent=order.feedback_rating==='like'?'بازخورد شما ثبت شد: 👍 لایک. سپاس از ارزیابی شما.':'بازخورد شما ثبت شد: 👎 دیسلایک. سپاس از اینکه اطلاع دادید.';box.append(feedback);}
+else if(order.order_stage==='delivered'){
+ const feedback=document.createElement('section');feedback.className='order-card membership-feedback';
+ const prompt=document.createElement('p');prompt.textContent='آیا کد و فرایند فعال‌سازی برای شما درست و رضایت‌بخش بود؟ یکی از گزینه‌ها را انتخاب کنید تا درخواست از صف پیگیری مدیر خارج و گفت‌وگو بسته شود.';feedback.append(prompt);
+ const actions=document.createElement('div');actions.className='order-actions';
+ const like=document.createElement('button');like.type='button';like.textContent='👍 لایک · همه‌چیز درست بود';
+ const dislike=document.createElement('button');dislike.type='button';dislike.textContent='👎 دیسلایک · مشکل داشتم';
+ async function submitFeedback(rating){
+  like.disabled=true;dislike.disabled=true;
+  try{await call('membership_feedback',{orderId:order.id,rating});notice('بازخورد ثبت شد؛ درخواست از صف انتظار مدیر خارج شد.');await loadThreads();}
+  catch(err){like.disabled=false;dislike.disabled=false;notice(err.message||'ثبت بازخورد انجام نشد.',true);}
+ }
+ like.addEventListener('click',()=>submitFeedback('like'));
+ dislike.addEventListener('click',()=>submitFeedback('dislike'));
+ actions.append(like,dislike);feedback.append(actions);box.append(feedback);
+}
+if(order.conversation_closed_at){const closed=document.createElement('p');closed.className='order-muted';closed.textContent=order.feedback_rating?'این گفت‌وگو پس از ثبت بازخورد بسته شده است. کد و پیام‌های قبلی همچنان در سابقه شما قابل مشاهده‌اند.':'این گفت‌وگو پس از ۱۴ روز عدم فعالیت بسته شده است.';box.append(closed);}
 if(!order.conversation_closed_at&&order.order_stage!=='cancelled'){
  if(order.order_stage==='requested'&&order.requested_items==='در انتظار توضیحات کاربر'){box.append(createGuidedRequestForm(order));}
  else{const form=document.createElement('form');form.className='membership-send';const input=document.createElement('textarea');input.maxLength=5000;input.required=true;input.placeholder='پیام خود را در این گفت‌وگوی خصوصی بنویسید…';const send=document.createElement('button');send.type='submit';send.textContent='ارسال پیام';form.append(input,send);form.onsubmit=async e=>{e.preventDefault();try{await call('membership_send_message',{orderId:order.id,message:input.value});input.value='';await loadThreads();}catch(err){notice(err.message,true);}};box.append(form);}
