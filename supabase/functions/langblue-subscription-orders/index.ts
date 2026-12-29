@@ -78,8 +78,37 @@ function trustedIranIp(req: Request) {
   }
   return { country, ip };
 }
+const MAX_REQUEST_BODY_BYTES = 16 * 1024;
 async function readJson(req: Request) {
-  try { return await req.json(); } catch { throw new Error("INVALID_JSON"); }
+  const declaredLength = Number(req.headers.get("content-length") || "0");
+  if (Number.isFinite(declaredLength) && declaredLength > MAX_REQUEST_BODY_BYTES) {
+    throw new Error("REQUEST_TOO_LARGE");
+  }
+  const reader = req.body?.getReader();
+  if (!reader) throw new Error("INVALID_JSON");
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > MAX_REQUEST_BODY_BYTES) {
+      await reader.cancel();
+      throw new Error("REQUEST_TOO_LARGE");
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  let parsed: unknown;
+  try { parsed = JSON.parse(new TextDecoder().decode(bytes)); }
+  catch { throw new Error("INVALID_JSON"); }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("INVALID_JSON");
+  return parsed as Record<string, any>;
 }
 function safeError(error: unknown) {
   const message = error instanceof Error ? error.message : "INTERNAL_ERROR";
@@ -91,7 +120,8 @@ function safeError(error: unknown) {
     "PAYMENT_NOT_CONFIRMED","AUTO_DELIVERY_NOT_DUE","NO_MATCHING_CODE_STOCK","NO_MATCHING_COMMUNITY_CODE",
     "CODE_VAULT_KEY_NOT_CONFIGURED","IP_HASH_KEY_NOT_CONFIGURED","IP_RATE_LIMITED","CODE_NOT_FOUND_OR_INACTIVE","CODE_ALREADY_INVENTORIED",
     "CODE_PLAN_MISMATCH","INVALID_AMOUNT","RECEIPT_PATH_INVALID","RECEIPT_FILE_MISSING",
-    "RANDOM_SELECTION_ALREADY_DONE","WEEK_NOT_FOUND","WEEK_NOT_CURRENT","OPEN_ORDER_EXISTS","CONVERSATION_CLOSED","REQUEST_NOT_ALLOWED","METHOD_NOT_ALLOWED"
+    "RANDOM_SELECTION_ALREADY_DONE","WEEK_NOT_FOUND","WEEK_NOT_CURRENT","OPEN_ORDER_EXISTS","CONVERSATION_CLOSED",
+    "RATE_LIMITED","RATE_LIMIT_UNAVAILABLE","REQUEST_TOO_LARGE","REQUEST_NOT_ALLOWED","METHOD_NOT_ALLOWED"
   ]);
   return allowed.has(message) ? message : "INTERNAL_ERROR";
 }
@@ -117,6 +147,14 @@ async function isAdmin(db: any, userId: string) {
   if (grant.error) throw new Error("INTERNAL_ERROR");
   if (!grant.data) throw new Error("ADMIN_UNAUTHORIZED");
   return grant.data.role as string;
+}
+async function enforceRateLimit(db: any, scope: string, userId: string, limit: number, windowSeconds: number) {
+  const keyHash = await sha256("langblue:" + scope + ":" + userId);
+  const result = await db.rpc("langblue_consume_rate_limit", {
+    p_key_hash: keyHash, p_limit: limit, p_window_seconds: windowSeconds
+  });
+  if (result.error) throw new Error("RATE_LIMIT_UNAVAILABLE");
+  if (result.data !== true) throw new Error("RATE_LIMITED");
 }
 async function audit(db: any, requestId: string, actorId: string | null, eventType: string, previous: string | null, next: string | null, metadata: Record<string, unknown> = {}) {
   const result = await db.from("subscription_order_events").insert({
@@ -253,11 +291,13 @@ Deno.serve(async (req: Request) => {
     });
 
     if (action === "community_membership_catalog") {
+      await enforceRateLimit(db, "membership-catalog-minute", user.id, 60, 60);
       const result = await db.rpc("community_membership_quote", { p_user_id: user.id });
       if (result.error) throw new Error("INTERNAL_ERROR");
       return reply({ ok: true, plans: result.data || [] });
     }
     if (action === "membership_create_order") {
+      await enforceRateLimit(db, "membership-create-day", user.id, 5, 86400);
       const planId = String(body.planId || "");
       const quoted = await db.rpc("community_membership_quote", { p_user_id: user.id });
       if (quoted.error) throw new Error("INTERNAL_ERROR");
@@ -277,6 +317,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "membership_thread") {
+      await enforceRateLimit(db, "membership-thread-minute", user.id, 30, 60);
       const orders = await db.from("community_membership_orders")
         .select("id,request_ref,plan_id,plan_price_toman,renewal_count,requested_items,quantity,order_stage,quote_toman,payment_instructions,payment_reported_at,payment_confirmed_at,delivery_due_at,delivered_at,conversation_closed_at,created_at")
         .eq("requester_user_id", user.id).order("created_at", { ascending: false }).limit(20);
@@ -290,6 +331,8 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "membership_send_message") {
+      await enforceRateLimit(db, "membership-message-minute", user.id, 12, 60);
+      await enforceRateLimit(db, "membership-message-hour", user.id, 100, 3600);
       const orderId = String(body.orderId || "");
       const message = String(body.message || "").trim();
       const order = await db.from("community_membership_orders")
@@ -309,6 +352,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "membership_report_payment") {
+      await enforceRateLimit(db, "membership-payment-report-hour", user.id, 5, 3600);
       const orderId = String(body.orderId || "");
       const order = await db.from("community_membership_orders").select("id,requester_user_id,order_stage")
         .eq("id", orderId).eq("requester_user_id", user.id).maybeSingle();
@@ -324,6 +368,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "membership_admin_queue") {
       if (!role) throw new Error("ADMIN_UNAUTHORIZED");
+      await enforceRateLimit(db, "membership-admin-queue-minute", user.id, 30, 60);
       const orders = await db.from("community_membership_orders")
         .select("id,request_ref,requester_user_id,plan_id,plan_price_toman,renewal_count,requested_items,quantity,order_stage,quote_toman,payment_instructions,payment_reported_at,payment_confirmed_at,delivery_due_at,delivered_at,conversation_closed_at,created_at")
         .order("created_at", { ascending: false }).limit(100);
@@ -343,6 +388,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "membership_admin_quote") {
       if (!role) throw new Error("ADMIN_UNAUTHORIZED");
+      await enforceRateLimit(db, "membership-admin-quote-minute", user.id, 10, 60);
       const orderId = String(body.orderId || "");
       const amount = Number(body.amountToman);
       const instructions = String(body.paymentInstructions || "").trim();
@@ -359,6 +405,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "membership_admin_confirm_payment") {
       if (!role) throw new Error("ADMIN_UNAUTHORIZED");
+      await enforceRateLimit(db, "membership-admin-confirm-minute", user.id, 10, 60);
       const orderId = String(body.orderId || "");
       const order = await db.from("community_membership_orders").select("order_stage,official_user_id").eq("id", orderId).maybeSingle();
       if (order.error || !order.data || order.data.order_stage !== "payment_reported") throw new Error("INVALID_ORDER_STAGE");
@@ -382,6 +429,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "membership_admin_send_message") {
       if (!role) throw new Error("ADMIN_UNAUTHORIZED");
+      await enforceRateLimit(db, "membership-admin-message-minute", user.id, 30, 60);
       const orderId = String(body.orderId || "");
       const order = await db.from("community_membership_orders").select("id").eq("id", orderId).maybeSingle();
       if (order.error || !order.data) throw new Error("ORDER_NOT_FOUND");
@@ -758,9 +806,11 @@ Deno.serve(async (req: Request) => {
     const code = safeError(error);
     const status = code === "AUTH_REQUIRED" ? 401
       : code === "ADMIN_UNAUTHORIZED" || code === "IP_BLOCKED" || code === "IRAN_IP_REQUIRED" ? 403
+      : code === "RATE_LIMITED" ? 429
+      : code === "REQUEST_TOO_LARGE" ? 413
+      : code === "RATE_LIMIT_UNAVAILABLE" || code === "INTERNAL_ERROR" ? 503
       : code === "CONTACT_WINDOW_CLOSED" ? 423
-      : code === "NO_MATCHING_CODE_STOCK" ? 409
-      : code === "INTERNAL_ERROR" ? 500 : 400;
+      : code === "NO_MATCHING_CODE_STOCK" ? 409 : 400;
     console.error("Subscription order action failed:", action, code);
     return reply({ ok: false, error: code }, status);
   }
