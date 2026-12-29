@@ -121,7 +121,8 @@ function safeError(error: unknown) {
     "CODE_VAULT_KEY_NOT_CONFIGURED","IP_HASH_KEY_NOT_CONFIGURED","IP_RATE_LIMITED","CODE_NOT_FOUND_OR_INACTIVE","CODE_ALREADY_INVENTORIED",
     "CODE_PLAN_MISMATCH","INVALID_AMOUNT","RECEIPT_PATH_INVALID","RECEIPT_FILE_MISSING",
     "RANDOM_SELECTION_ALREADY_DONE","WEEK_NOT_FOUND","WEEK_NOT_CURRENT","OPEN_ORDER_EXISTS","CONVERSATION_CLOSED",
-    "RATE_LIMITED","RATE_LIMIT_UNAVAILABLE","REQUEST_TOO_LARGE","REQUEST_NOT_ALLOWED","METHOD_NOT_ALLOWED"
+    "RATE_LIMITED","RATE_LIMIT_UNAVAILABLE","REQUEST_TOO_LARGE","REQUEST_NOT_ALLOWED","METHOD_NOT_ALLOWED",
+    "INVALID_FEEDBACK","FEEDBACK_NOT_AVAILABLE","FEEDBACK_ALREADY_SUBMITTED"
   ]);
   return allowed.has(message) ? message : "INTERNAL_ERROR";
 }
@@ -319,7 +320,7 @@ Deno.serve(async (req: Request) => {
     if (action === "membership_thread") {
       await enforceRateLimit(db, "membership-thread-minute", user.id, 30, 60);
       const orders = await db.from("community_membership_orders")
-        .select("id,request_ref,plan_id,plan_price_toman,renewal_count,requested_items,quantity,order_stage,quote_toman,payment_instructions,payment_reported_at,payment_confirmed_at,delivery_due_at,delivered_at,conversation_closed_at,created_at")
+        .select("id,request_ref,plan_id,plan_price_toman,renewal_count,requested_items,quantity,order_stage,quote_toman,payment_instructions,payment_reported_at,payment_confirmed_at,delivery_due_at,delivered_at,conversation_closed_at,feedback_rating,feedback_at,created_at")
         .eq("requester_user_id", user.id).order("created_at", { ascending: false }).limit(20);
       if (orders.error) throw new Error("INTERNAL_ERROR");
       const ids = (orders.data || []).map((o: any) => o.id);
@@ -366,11 +367,41 @@ Deno.serve(async (req: Request) => {
       return reply({ ok: true });
     }
 
+    if (action === "membership_feedback") {
+      await enforceRateLimit(db, "membership-feedback-hour", user.id, 10, 3600);
+      const orderId = String(body.orderId || "");
+      const rating = String(body.rating || "");
+      if (!["like","dislike"].includes(rating)) throw new Error("INVALID_FEEDBACK");
+      const now = new Date().toISOString();
+      const saved = await db.from("community_membership_orders").update({
+        feedback_rating: rating,
+        feedback_at: now,
+        conversation_closed_at: now,
+        updated_at: now
+      }).eq("id", orderId)
+        .eq("requester_user_id", user.id)
+        .eq("order_stage", "delivered")
+        .is("feedback_rating", null)
+        .select("id").maybeSingle();
+      if (saved.error) throw new Error("INTERNAL_ERROR");
+      if (!saved.data) {
+        const existing = await db.from("community_membership_orders")
+          .select("order_stage,feedback_rating").eq("id", orderId)
+          .eq("requester_user_id", user.id).maybeSingle();
+        if (existing.error || !existing.data || existing.data.order_stage !== "delivered") {
+          throw new Error("FEEDBACK_NOT_AVAILABLE");
+        }
+        throw new Error("FEEDBACK_ALREADY_SUBMITTED");
+      }
+      return reply({ ok: true, feedback_rating: rating, archived: true });
+    }
+
     if (action === "membership_admin_queue") {
       if (!role) throw new Error("ADMIN_UNAUTHORIZED");
       await enforceRateLimit(db, "membership-admin-queue-minute", user.id, 30, 60);
       const orders = await db.from("community_membership_orders")
-        .select("id,request_ref,requester_user_id,plan_id,plan_price_toman,renewal_count,requested_items,quantity,order_stage,quote_toman,payment_instructions,payment_reported_at,payment_confirmed_at,delivery_due_at,delivered_at,conversation_closed_at,created_at")
+        .select("id,request_ref,requester_user_id,plan_id,plan_price_toman,renewal_count,requested_items,quantity,order_stage,quote_toman,payment_instructions,payment_reported_at,payment_confirmed_at,delivery_due_at,delivered_at,conversation_closed_at,feedback_rating,feedback_at,created_at")
+        .or("order_stage.neq.delivered,feedback_at.is.null")
         .order("created_at", { ascending: false }).limit(100);
       if (orders.error) throw new Error("INTERNAL_ERROR");
       const ids = (orders.data || []).map((o: any) => o.id);
@@ -807,6 +838,7 @@ Deno.serve(async (req: Request) => {
     const status = code === "AUTH_REQUIRED" ? 401
       : code === "ADMIN_UNAUTHORIZED" || code === "IP_BLOCKED" || code === "IRAN_IP_REQUIRED" ? 403
       : code === "RATE_LIMITED" ? 429
+      : code === "FEEDBACK_ALREADY_SUBMITTED" ? 409
       : code === "REQUEST_TOO_LARGE" ? 413
       : code === "RATE_LIMIT_UNAVAILABLE" || code === "INTERNAL_ERROR" ? 503
       : code === "CONTACT_WINDOW_CLOSED" ? 423
