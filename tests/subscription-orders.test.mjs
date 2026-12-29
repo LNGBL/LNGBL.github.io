@@ -11,6 +11,7 @@ const membershipUi = readFileSync(new URL('../site/assets/js/community-membershi
 const membershipPricing = readFileSync(new URL('../supabase/migrations/20261219180000_community_membership_independent_catalog_and_renewal_pricing.sql', import.meta.url), 'utf8');
 const config = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 const membershipDelivery = readFileSync(new URL('../supabase/migrations/202612240001_membership_code_auto_delivery.sql', import.meta.url), 'utf8');
+const membershipFeedbackMigration = readFileSync(new URL('../supabase/migrations/20261229160000_membership_feedback_archive.sql', import.meta.url), 'utf8');
 
 test('paid plan catalogue is restricted to the five current plans', () => {
   for (const id of ['irt_21d','irt_1m','irt_3m','irt_6m','irt_12m']) {
@@ -106,6 +107,21 @@ test('Extended Access bounds request bodies, rate-limits private messaging, and 
   assert.match(edge, /membership-create-day/);
   assert.match(membershipUi, /delivery_blocked:'ارسال کد فعلاً متوقف است/);
   assert.match(membershipUi, /کد وریفای در همین گفت‌وگو ارسال شد/);
+});
+
+test('delivered membership orders require one-time owner feedback before leaving the admin queue', () => {
+  const adminUi = readFileSync(new URL('../site/assets/js/admin-subscriptions.js', import.meta.url), 'utf8');
+  assert.match(membershipFeedbackMigration, /feedback_rating in \('like','dislike'\)/);
+  assert.match(edge, /action === "membership_feedback"/);
+  assert.match(edge, /\.eq\("requester_user_id", user\.id\)/);
+  assert.match(edge, /\.eq\("order_stage", "delivered"\)/);
+  assert.match(edge, /\.is\("feedback_rating", null\)/);
+  assert.match(edge, /conversation_closed_at: now/);
+  assert.match(edge, /order_stage\.neq\.delivered,feedback_at\.is\.null/);
+  assert.match(membershipUi, /membership_feedback/);
+  assert.match(membershipUi, /👍 لایک/);
+  assert.match(membershipUi, /👎 دیسلایک/);
+  assert.match(adminUi, /پس از ثبت بازخورد، سفارش و اتاق از صف مدیر خارج می‌شوند/);
 });
 
 test('membership payment confirmation requires a user payment report', () => {
