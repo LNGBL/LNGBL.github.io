@@ -201,7 +201,20 @@
     <div class="modal-actions"><button type="button" class="secondary-button" id="cancelComment">Close</button><button type="submit" class="primary-button">Publish reply</button></div>
   </form></dialog>
   <dialog id="quoteDialog" class="modal compact"><form id="quoteForm"><p class="eyebrow">QUOTE REPOST</p><h2>Add your perspective</h2><p>Your text will appear above the original research post in your feed.</p><label for="quoteBody">Your text</label><textarea id="quoteBody" rows="5" maxlength="30000" required></textarea><label class="check-label"><input id="quoteResearchAttestation" type="checkbox" required> I confirm my text is academic, educational or research content, not political activity.</label><div class="modal-actions"><button type="button" class="secondary-button" id="cancelQuote">Cancel</button><button type="submit" class="primary-button">Publish quote</button></div></form></dialog>
-  <footer class="site-footer"><span>© 2026 LangBlue</span><span>Thoughtful conversation. Respectful community.</span><a href="https://t.me/LangBlue" rel="noopener noreferrer">Community contact</a></footer>
+  <footer class="site-footer">
+    <span>© 2026 LangBlue</span>
+    <span>Thoughtful conversation. Respectful community.</span>
+    <nav class="site-footer-social" aria-label="LangBlue social links">
+      <a class="footer-social-link footer-social-x" href="https://x.com/LangBluePlat" target="_blank" rel="noopener noreferrer" aria-label="LangBlue on X">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23.2 22h-6.3L12 14.6 5.6 22H2.5l7.3-8.4L1.8 2h6.5l4.5 6.8L18.9 2Zm-1.1 18h1.7L7.3 3.9H5.5L17.8 20Z"/></svg>
+        <span>@LangBluePlat</span>
+      </a>
+      <a class="footer-social-link footer-social-telegram" href="https://t.me/LangBlue" target="_blank" rel="noopener noreferrer" aria-label="LangBlue on Telegram">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21.6 3.5 18.4 20c-.2 1.2-.9 1.5-1.8.9l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.3-8.4c.4-.4-.1-.6-.6-.2L5.8 13.6.9 12c-1.1-.3-1.1-1 .2-1.5L20.2 3c.9-.3 1.7.2 1.4 1.5Z"/></svg>
+        <span>t.me/LangBlue</span>
+      </a>
+    </nav>
+  </footer>
   <script type="module" src="assets/js/community-app.js?v=20261226-ranked-room-search"></script>
   <script type="module" src="assets/js/discover-search.js?v=20261213-links"></script>
   <script type="module" src="assets/js/writing-tools.js"></script>
