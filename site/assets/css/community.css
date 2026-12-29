@@ -437,3 +437,13 @@ html[data-theme="dark"] .order-button{color:#14232D}
 .order-actions button.secondary{background:var(--surface-2);border:1px solid var(--line-strong);color:var(--ink)}
 .order-actions button.danger{background:var(--burgundy);border-color:var(--burgundy);color:#fff}
 html[data-theme="dark"] .order-actions button.danger{color:#fff}
+
+
+/* Official LangBlue social links in the site footer. */
+.site-footer{gap:14px 22px}
+.site-footer-social{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.site-footer .footer-social-link{display:inline-flex;align-items:center;gap:8px;padding:8px 11px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:11px;font-weight:700;text-decoration:none;transition:background .18s,border-color .18s,color .18s}
+.site-footer .footer-social-link:hover{border-color:var(--gold);background:var(--accent-soft);color:var(--accent-strong)}
+.footer-social-link svg{display:block;width:17px;height:17px;fill:currentColor;flex:0 0 auto}
+.footer-social-telegram svg{color:#2798D5}
+@media(max-width:680px){.site-footer{flex-direction:column;gap:12px;padding:20px 16px 30px}.site-footer-social{width:100%;gap:9px}.site-footer .footer-social-link{justify-content:center;min-width:0;flex:1}}
