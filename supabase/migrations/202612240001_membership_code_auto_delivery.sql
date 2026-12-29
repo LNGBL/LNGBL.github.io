@@ -254,6 +254,7 @@ declare
   v_checked integer := 0;
   v_assigned integer := 0;
   v_blocked integer := 0;
+  v_purged integer := 0;
 begin
   perform public.subscription_order_rollover_waitlist();
   for r in
@@ -286,7 +287,46 @@ begin
       v_blocked:=v_blocked+1;
     end;
   end loop;
-  return jsonb_build_object('ok',true,'checked',v_checked,'assigned',v_assigned,'stock_blocked',v_blocked);
+  -- Preserve the existing 14-day private-thread retention policy without
+  -- ever advancing a membership order to delivered based on elapsed time.
+  with stale as (
+    select o.id
+    from public.community_membership_orders o
+    left join lateral (
+      select max(m.created_at) as last_message_at
+      from public.community_membership_messages m
+      where m.order_id=o.id
+    ) msg on true
+    where o.order_stage='delivered'
+      and o.conversation_closed_at is null
+      and o.delivered_at is not null
+      and greatest(o.delivered_at, coalesce(msg.last_message_at,o.delivered_at)) <= now() - interval '14 days'
+    order by o.delivered_at asc
+    limit 100
+    for update of o skip locked
+  ),
+  closed as (
+    update public.community_membership_orders o
+    set conversation_closed_at=now(), updated_at=now()
+    from stale s
+    where o.id=s.id and o.conversation_closed_at is null
+    returning o.id
+  ),
+  deleted as (
+    delete from public.community_membership_messages m
+    using closed c
+    where m.order_id=c.id
+    returning m.id
+  )
+  select count(distinct c.id) into v_purged from closed c;
+
+  return jsonb_build_object(
+    'ok',true,
+    'checked',v_checked,
+    'assigned',v_assigned,
+    'stock_blocked',v_blocked,
+    'membership_conversations_purged',v_purged
+  );
 end;
 $function$;
 
