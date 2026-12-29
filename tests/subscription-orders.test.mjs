@@ -7,6 +7,7 @@ const edge = readFileSync(new URL('../supabase/functions/langblue-subscription-o
 const worker = readFileSync(new URL('../.github/workflows/subscription-order-worker.yml', import.meta.url), 'utf8');
 const membership = readFileSync(new URL('../supabase/migrations/20261219143744_community_membership_private_order_messaging.sql', import.meta.url), 'utf8');
 const membershipRls = readFileSync(new URL('../supabase/migrations/20261219143820_restrict_membership_inbox_reads_to_order_owner.sql', import.meta.url), 'utf8');
+const membershipUi = readFileSync(new URL('../site/assets/js/community-membership.js', import.meta.url), 'utf8');
 const membershipPricing = readFileSync(new URL('../supabase/migrations/20261219180000_community_membership_independent_catalog_and_renewal_pricing.sql', import.meta.url), 'utf8');
 const config = readFileSync(new URL('../supabase/config.toml', import.meta.url), 'utf8');
 const membershipDelivery = readFileSync(new URL('../supabase/migrations/202612240001_membership_code_auto_delivery.sql', import.meta.url), 'utf8');
@@ -92,6 +93,17 @@ test('Community Membership has a private order-scoped inbox with owner-only RLS'
   assert.match(edge, /membership_thread/);
   assert.match(edge, /membership_admin_queue/);
   assert.match(edge, /LB-C8F5670A/);
+});
+
+test('Extended Access bounds request bodies, rate-limits private messaging, and reports blocked delivery clearly', () => {
+  assert.match(edge, /MAX_REQUEST_BODY_BYTES = 16 \* 1024/);
+  assert.match(edge, /getReader\(\)/);
+  assert.match(edge, /langblue_consume_rate_limit/);
+  assert.match(edge, /membership-message-minute/);
+  assert.match(edge, /membership-message-hour/);
+  assert.match(edge, /membership-create-day/);
+  assert.match(membershipUi, /delivery_blocked:'ارسال کد فعلاً متوقف است/);
+  assert.match(membershipUi, /کد وریفای در همین گفت‌وگو ارسال شد/);
 });
 
 test('membership payment confirmation requires a user payment report', () => {
