@@ -49,8 +49,8 @@ let composerPreviewUrls = [];
 let discoveryAccess = { verified_age_band: null, can_discover_friends: false, can_date: false, verification_status: 'unverified' };
 
 function applyTheme(theme) {
-  const allowed = ['light','dark','teal','mustard','burgundy','cream'];
-  const selected = allowed.includes(theme) ? theme : 'light';
+  const allowed = ['orthodox','dark','teal','mustard','burgundy','cream'];
+  const selected = allowed.includes(theme) ? theme : 'orthodox';
   document.documentElement.dataset.theme = selected;
   if ($('themeSelect')) $('themeSelect').value = selected;
   try { localStorage.setItem('langblue-theme', selected); } catch {}
@@ -1656,7 +1656,7 @@ supabase.auth.onAuthStateChange((event, session) => {
   if (!['INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT', 'USER_UPDATED', 'PASSWORD_RECOVERY'].includes(event)) return;
   window.setTimeout(() => { void refreshSession(session).catch(showError); }, 0);
 });
-applyTheme((()=>{try{return localStorage.getItem('langblue-theme')||'light';}catch{return 'light';}})());
+applyTheme((()=>{try{return localStorage.getItem('langblue-theme')||'orthodox';}catch{return 'light';}})());
 function applyEyeComfort(){const active=new Date().getHours()>=19;document.documentElement.classList.toggle('eye-comfort',active);$('comfortShieldNote').hidden=!active;}
 applyEyeComfort();window.setInterval(applyEyeComfort,60000);
 window.setInterval(async()=>{if(currentUser&&document.visibilityState==='visible')await refreshFocusState();},60000);
