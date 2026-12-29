@@ -17,7 +17,13 @@ async function call(action,extra={}){const {data,error}=await supabase.functions
 function esc(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 async function loadCatalog(){
  const data=await call('catalog');plans=data.plans||[];products=data.products||[];
- $('planChoices').innerHTML=plans.map((p,i)=>'<label class="order-plan"><input type="radio" name="plan" value="'+esc(p.id)+'" '+(i===0?'checked':'')+'><span><strong>'+esc(p.label)+'</strong><br><small class="order-muted">'+(p.months?esc(p.months)+' ماه':'۲۱ روز')+'</small></span></label>').join('');
+ const groups=[['daily','پلن‌های روزانه'],['monthly','پلن‌های ماهانه'],['annual','پلن‌های سالانه']];
+ $('planChoices').innerHTML=groups.map(([key,title])=>{
+  const items=plans.filter(p=>p.category===key);
+  if(!items.length)return '';
+  return '<section class="order-plan-group"><h3>'+title+'</h3><div class="order-grid">'+items.map(p=>'<label class="order-plan"><input type="radio" name="plan" value="'+esc(p.id)+'"><span><strong>'+esc(p.label)+'</strong><br><small class="order-muted">قیمت پایه: '+Number(p.price_irt).toLocaleString('fa-IR')+' تومان</small></span></label>').join('')+'</div></section>';
+ }).join('');
+ const firstPlan=$('planChoices').querySelector('input[name="plan"]');if(firstPlan)firstPlan.checked=true;
  $('productChoices').innerHTML=products.map(p=>'<label class="order-plan"><input type="checkbox" name="product" value="'+esc(p.id)+'"><span>'+esc(p.label)+'</span></label>').join('');
 }
 function statusLabel(row){
@@ -34,7 +40,7 @@ async function loadOrders(){
   const heading=document.createElement('div');heading.className='order-toolbar';
   const title=document.createElement('strong');title.textContent=row.request_ref+' · '+(plans.find(p=>p.id===row.plan_id)?.label||row.plan_id);
   const badge=document.createElement('span');badge.className='order-status';badge.textContent=statusLabel(row);heading.append(title,badge);card.append(heading);
-  const meta=document.createElement('p');meta.className='order-muted';meta.textContent='ثبت: '+new Date(row.created_at).toLocaleString('fa-IR')+' · مبلغ اعلام‌شده: '+(row.amount_irt>0?Number(row.amount_irt).toLocaleString('fa-IR')+' ریال':'در انتظار اعلام ادمین');card.append(meta);
+  const meta=document.createElement('p');meta.className='order-muted';meta.textContent='ثبت: '+new Date(row.created_at).toLocaleString('fa-IR')+' · مبلغ اعلام‌شده: '+(row.amount_irt>0?Number(row.amount_irt).toLocaleString('fa-IR')+' تومان':'در انتظار اعلام ادمین');card.append(meta);
   if(row.capacity_status==='waitlisted'){const p=document.createElement('p');p.className='order-alert';p.textContent='درخواست شما حذف نشده و در صف هفتگی باقی می‌ماند.';card.append(p);}
   if(row.order_stage==='contact_requested'){
    const note=document.createElement('p');note.className='order-muted';note.textContent='ادمین درخواست ارتباط ثبت کرده است. پذیرش فقط در ساعات رسیدگی امکان‌پذیر است.';card.append(note);

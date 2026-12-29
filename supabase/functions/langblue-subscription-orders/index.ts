@@ -3,7 +3,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const ORIGIN = "https://lngbl.github.io";
 const BUCKET = "langblue-payment-receipts";
-const PAID_PLANS = new Set(["irt_21d","irt_1m","irt_3m","irt_6m","irt_12m"]);
+const PAID_PLANS = new Set(["irt_7d","irt_14d","irt_21d","irt_28d5h","irt_1m","irt_3m","irt_4m","irt_6m","irt_12m","irt_1y","irt_2y","irt_3y"]);
 const COMMUNITY_PLAN_IDS = new Set(["community_21d","community_3m","community_6m","community_12m"]);
 const HEADERS = {
   "Access-Control-Allow-Origin": ORIGIN,
@@ -472,7 +472,7 @@ Deno.serve(async (req: Request) => {
     if (action === "catalog") {
       const geo = await requireIranAndNotBlocked(req, db);
       const [plans, products] = await Promise.all([
-        db.from("plans").select("id,label,days,months").in("id", [...PAID_PLANS]).eq("active", true).order("days"),
+        db.from("plans").select("id,label,days,months,duration_hours,category,price_irt").in("id", [...PAID_PLANS]).eq("active", true).order("days"),
         db.from("products").select("id,label").eq("active", true).order("label")
       ]);
       if (plans.error || products.error) throw new Error("INTERNAL_ERROR");
@@ -611,17 +611,12 @@ Deno.serve(async (req: Request) => {
       }
       if (action === "admin_set_quote") {
         if (!contactWindowOpen()) throw new Error("CONTACT_WINDOW_CLOSED");
-        const amount = Number(body.amountIrt);
-        if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error("INVALID_AMOUNT");
-        const current = await db.from("subscription_requests").select("order_stage,amount_irt").eq("id", requestId).maybeSingle();
-        if (current.error || !current.data) throw new Error("ORDER_NOT_FOUND");
-        if (current.data.order_stage !== "contact_accepted") throw new Error("INVALID_ORDER_STAGE");
-        const update = await db.from("subscription_requests").update({
-          amount_irt: amount, order_stage: "awaiting_payment", updated_at: new Date().toISOString()
-        }).eq("id", requestId).eq("order_stage", "contact_accepted").select("id").maybeSingle();
-        if (update.error || !update.data) throw new Error("INVALID_ORDER_STAGE");
-        await audit(db, requestId, user.id, "quote_set", "contact_accepted", "awaiting_payment", { amount_irt: amount });
-        return reply({ ok: true });
+        const result = await db.rpc("subscription_order_set_quote", {
+          p_request_id: requestId,
+          p_admin_user_id: user.id
+        });
+        if (result.error) throw new Error(result.error.message.split(":")[0].trim());
+        return reply(result.data);
       }
       if (action === "admin_confirm_payment") {
         if (!contactWindowOpen()) throw new Error("CONTACT_WINDOW_CLOSED");

@@ -2,8 +2,9 @@
 
 ## Implemented backend scope
 
-- Paid plan allowlist: `irt_21d`, `irt_1m`, `irt_3m`, `irt_6m`, `irt_12m`.
-- Legacy 7-day and 14-day paid plans and their unused activation codes are retired; trial plans remain separate.
+- Paid catalogue: daily (`irt_7d`, `irt_14d`, `irt_21d`, `irt_28d5h`), monthly (`irt_1m`, `irt_3m`, `irt_4m`, `irt_6m`, `irt_12m`), and annual (`irt_1y`, `irt_2y`, `irt_3y`) plans. Trial plans remain separate.
+- Daily plan prices are based on the first successful payment for the same user and same plan: first payment is base price; every repeat payment until six calendar months after that first payment is 1.5× base; after that point every repeat payment is 4.5× base. The multiplier does not compound with repeat count. Monthly and annual plans always remain at base price.
+- Only `payment_confirmed_at` records count as successful payments. Unpaid, cancelled-before-payment, and failed requests do not start or advance the pricing history.
 - Orders use the existing `subscription_requests` table.
 - Each Iran-local week starts on Saturday. The queue admits the first 50 eligible orders and waitlists the rest.
 - An owner-authorized random selection can select at most 10 waitlisted orders once per week.
