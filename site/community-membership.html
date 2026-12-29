@@ -5,15 +5,34 @@
 <meta name="robots" content="noindex,nofollow"><title>Community Membership | LangBlue</title>
 <link rel="stylesheet" href="/assets/css/community.css?v=20261218-private-connection-settings">
 <link rel="stylesheet" href="/assets/css/subscription-orders.css?v=20261219-membership-dm">
-<link rel="stylesheet" href="/assets/css/community-membership.css?v=1">
+<link rel="stylesheet" href="/assets/css/community-membership.css?v=20261229-neon-x">
 </head>
 <body>
-<header class="topbar"><a class="brand" href="/"><span class="brand-mark">L</span><span>LangBlue</span></a><a href="/">بازگشت به جامعه</a></header>
+<header class="topbar"><a class="brand" href="/"><span class="brand-mark">L</span><span>LangBlue</span></a><div class="membership-topbar-actions"><button id="membershipThemeToggle" class="membership-theme-toggle" type="button" aria-label="Switch to dark mode" aria-pressed="false"><span class="theme-toggle-icon" aria-hidden="true">☾</span><span class="theme-toggle-label">Dark</span></button><a href="/">بازگشت به جامعه</a></div></header>
 <main class="order-page">
-<div class="order-head"><div><p class="eyebrow">LANGBLUE / COMMUNITY MEMBERSHIP</p><h1>Extended access</h1><p class="order-muted">پس از انتخاب مدت، گفت‌وگوی خصوصی شما با حساب رسمی LangBlue باز می‌شود.</p></div></div>
+<div class="order-head"><div><p class="eyebrow">LANGBLUE / COMMUNITY MEMBERSHIP</p><h1>Extended access</h1><p class="order-muted">پس از انتخاب مدت، گفت‌وگوی خصوصی شما با حساب رسمی LangBlue باز می‌شود.</p></div><span class="membership-live-mark"><i></i> LANGBLUE ACCESS</span></div>
 <div id="membershipNotice" aria-live="polite"></div>
-<section class="order-card"><h2>انتخاب مدت عضویت</h2><p class="order-muted">رایگان: حداکثر ۱۰۰ نشانک و ۱٬۲۰۰ واژه در هر پست.</p><div id="membershipPlans" class="order-grid"><p>در حال دریافت پلن‌ها…</p></div></section>
+<section class="order-card membership-plans-shell"><div class="membership-plans-intro"><div><p class="eyebrow">CHOOSE YOUR ACCESS</p><h2>پلن‌های عضویت</h2><p class="order-muted">رایگان: حداکثر ۱۰۰ نشانک و ۱٬۲۰۰ واژه در هر پست.</p></div><span class="membership-plan-count">PLANS</span></div><details class="membership-plans-disclosure"><summary><span>More ...</span><span class="membership-summary-hint">برای مشاهده پلن‌ها کلیک کنید</span></summary><div id="membershipPlans" class="order-grid"><p>در حال دریافت پلن‌ها…</p></div></details></section>
 <section class="order-card" id="membershipChatCard"><div class="order-toolbar"><h2>دایرکت خصوصی با LangBlue</h2><span class="order-status">LB-C8F5670A</span></div><div id="membershipThreads"><p class="order-muted">برای شروع، یکی از پلن‌ها را انتخاب کنید.</p></div></section>
 </main>
+<script>
+(() => {
+  const root=document.documentElement;
+  const toggle=document.getElementById('membershipThemeToggle');
+  const stored=localStorage.getItem('langblue-membership-theme');
+  const initial=stored==='dark'?'dark':'light';
+  function applyTheme(theme){
+    root.dataset.theme=theme;
+    const dark=theme==='dark';
+    toggle.setAttribute('aria-pressed',String(dark));
+    toggle.setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode');
+    toggle.querySelector('.theme-toggle-icon').textContent=dark?'☀':'☾';
+    toggle.querySelector('.theme-toggle-label').textContent=dark?'Light':'Dark';
+    localStorage.setItem('langblue-membership-theme',theme);
+  }
+  applyTheme(initial);
+  toggle.addEventListener('click',()=>applyTheme(root.dataset.theme==='dark'?'light':'dark'));
+})();
+</script>
 <script type="module" src="/assets/js/community-membership.js?v=20261219-1"></script>
 </body></html>
