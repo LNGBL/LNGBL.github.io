@@ -61,7 +61,7 @@ function buildMembershipWindow(root,dock,card,order){
 async function loadMembership(){
  const data=await call('membership_admin_queue');
  const root=$('membershipAdminOrders');if(!root)return;root.innerHTML='';const workspace=document.createElement('div');workspace.className='membership-window-grid';const dock=document.createElement('div');dock.className='membership-window-dock';root.append(workspace,dock);
- if(!(data.orders||[]).length){root.textContent='هنوز درخواست عضویتی ثبت نشده است.';return;}
+ if(!(data.orders||[]).length){root.textContent='در حال حاضر درخواستی برای پیگیری در صف مدیر وجود ندارد؛ سفارش‌های تکمیل‌شده پس از ثبت لایک یا دیسلایک از این صف خارج می‌شوند.';return;}
  for(const order of data.orders){
   const card=document.createElement('article');card.className='order-card';
   const head=document.createElement('div');head.className='order-toolbar';
@@ -80,7 +80,7 @@ async function loadMembership(){
   if(order.order_stage==='payment_reported'){const b=document.createElement('button');b.textContent='تأیید پرداخت و شروع مهلت ۱۰ ساعته';b.onclick=async()=>{try{const r=await call('membership_admin_confirm_payment',{orderId:order.id});say('پرداخت تأیید شد؛ ارسال خودکار کد برای '+new Date(r.delivery_due_at).toLocaleString('fa-IR')+' زمان‌بندی شد.');await loadMembership();}catch(e){say(e.message,true);}};card.append(b);}
   if(order.delivery_due_at){const due=document.createElement('p');due.className='order-muted';due.textContent='موعد تأیید خودکار ربات: '+new Date(order.delivery_due_at).toLocaleString('fa-IR');card.append(due);}
   if(['delivery_wait','delivery_blocked'].includes(order.order_stage)){const p=document.createElement('p');p.className='order-muted';p.textContent=order.order_stage==='delivery_blocked'?'کد متناسب با این پلن فعلاً در مخزن موجود نیست؛ ربات هر دقیقه دوباره تلاش می‌کند.':'پس از پایان ۱۰ ساعت، اگر کد هنوز ارسال نشده باشد، ربات آن را خودکار در همین گفت‌وگو می‌فرستد.';card.append(p);}
-  if(order.order_stage==='delivered'){const p=document.createElement('p');p.className='order-ok';p.textContent='کد وریفای در همین گفت‌وگو ارسال شده است.';card.append(p);}
+  if(order.order_stage==='delivered'){const p=document.createElement('p');p.className='order-ok';p.textContent='کد وریفای در همین گفت‌وگو ارسال شده است.';card.append(p);if(!order.feedback_at){const waiting=document.createElement('p');waiting.className='order-muted';waiting.textContent='در انتظار انتخاب لایک یا دیسلایک از سوی عضو؛ پس از ثبت بازخورد، سفارش و اتاق از صف مدیر خارج می‌شوند.';card.append(waiting);}}
   buildMembershipWindow(workspace,dock,card,order);
  }
 }
