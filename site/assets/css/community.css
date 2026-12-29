@@ -431,3 +431,9 @@ html[data-theme="dark"] .membership-message.theirs{background:var(--surface-2);c
 .site-footer{background:var(--paper);border-color:var(--line);color:var(--muted)}
 ::selection{background:#D9C18D;color:#263744}
 html[data-theme="dark"] ::selection{background:#526477;color:#fff}
+
+html[data-theme="dark"] .primary-button,html[data-theme="dark"] .order-actions button,
+html[data-theme="dark"] .order-button{color:#14232D}
+.order-actions button.secondary{background:var(--surface-2);border:1px solid var(--line-strong);color:var(--ink)}
+.order-actions button.danger{background:var(--burgundy);border-color:var(--burgundy);color:#fff}
+html[data-theme="dark"] .order-actions button.danger{color:#fff}
