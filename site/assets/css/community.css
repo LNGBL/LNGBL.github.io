@@ -312,3 +312,122 @@ body.maintenance-active{overflow:hidden}
 body.discover-search-mode .discover-galaxy{min-height:calc(100vh - 110px)}
 @media(max-width:680px){.discover-hashtag-search{margin-top:24px}.discover-hashtag-results{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.discover-hashtag-result{transition:none}}
+
+
+/* Eastern Orthodox heritage palette — default LangBlue color system.
+   Inspired by Georgian, Russian and Holy Land icon traditions; tuned for calm,
+   readable product surfaces rather than reproducing icon colors literally. */
+:root{
+  color-scheme:light;
+  --paper:#F6F2E9;
+  --surface:#FFFCF6;
+  --surface-2:#F0E9DC;
+  --surface-soft:#F7F2E9;
+  --card:var(--surface);
+  --input:var(--surface);
+  --border:var(--line);
+  --ink:#263744;
+  --muted:#6D7475;
+  --line:#E4D9C7;
+  --line-strong:#C5B79E;
+  --accent:#294D70;
+  --accent-strong:#203E5B;
+  --accent-soft:#E7EEF4;
+  --blue:#294D70;
+  --deep:#203E5B;
+  --mint:#52664D;
+  --coral:#A65B35;
+  --gold:#B58A35;
+  --burgundy:#7B3540;
+  --olive:#52664D;
+  --earth:#704334;
+  --danger:#7B3540;
+  --success:#52664D;
+  --warning:#A65B35;
+  --shadow:0 10px 28px rgba(49,45,34,.06);
+  --radius:10px;
+  accent-color:#294D70;
+}
+html[data-theme="orthodox"]{color-scheme:light}
+html[data-theme="dark"]{
+  color-scheme:dark;
+  --paper:#141A1D;
+  --surface:#1D262B;
+  --surface-2:#27343A;
+  --surface-soft:#202C31;
+  --card:var(--surface);
+  --input:var(--surface);
+  --border:var(--line);
+  --ink:#F0EDE5;
+  --muted:#B0B5B1;
+  --line:#3C494D;
+  --line-strong:#657477;
+  --accent:#A9C3D7;
+  --accent-strong:#D1DFE8;
+  --accent-soft:#293C49;
+  --blue:#A9C3D7;
+  --deep:#D1DFE8;
+  --mint:#AFC0A5;
+  --coral:#D59A7C;
+  --gold:#D6B66C;
+  --burgundy:#C88C96;
+  --olive:#AFC0A5;
+  --earth:#C49A7C;
+  --danger:#D99AA2;
+  --success:#AFC0A5;
+  --warning:#D59A7C;
+  --shadow:none;
+  accent-color:#A9C3D7;
+}
+body{background:var(--paper);color:var(--ink)}
+.topbar,.left-rail,.right-rail .side-card,.card,.side-card,.modal{
+  background:var(--surface);border-color:var(--line);
+}
+.topbar{backdrop-filter:blur(12px)}
+.brand,.brand:hover{color:var(--ink)}
+.brand-mark{
+  background:linear-gradient(145deg,#294D70,#203E5B)!important;
+  color:#fff;border:1px solid rgba(181,138,53,.42);
+}
+.rail-link{color:var(--ink)}
+.rail-link:hover,.rail-link.active{background:var(--accent-soft);border-left-color:var(--gold);color:var(--accent-strong)}
+.rail-heading,.theme-label,.eyebrow{color:#8B6B2F}
+html[data-theme="dark"] .rail-heading,html[data-theme="dark"] .theme-label,
+html[data-theme="dark"] .eyebrow{color:#D6B66C}
+.theme-select,.directory-search,input,textarea,select{
+  border-color:var(--line-strong)!important;background:var(--surface)!important;color:var(--ink)!important;
+}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{
+  outline:3px solid var(--gold);outline-offset:2px;
+}
+.primary-button,.order-actions button,.order-button{
+  background:var(--accent);border-color:var(--accent);color:#fff;
+}
+.primary-button:hover,.order-actions button:hover,.order-button:hover{background:var(--accent-strong);border-color:var(--accent-strong)}
+.secondary-button{background:var(--surface-2);border-color:var(--line-strong);color:var(--ink)}
+.status-pill{background:#F1E8D5;border-color:#DCC99F;color:#73551F}
+html[data-theme="dark"] .status-pill{background:#3C3424;border-color:#6D5B35;color:#E8D39D}
+.avatar{background:#E7EEF4;color:#294D70}
+.avatar-green{background:#E8EEE4;color:#43583E}
+.avatar-coral{background:#F5E8DF;color:#8C4930}
+.token-card{background:#F3EBD9;border-color:#E2D3B4}
+.token-card h2{color:#765A26}
+.notice{border-left-color:var(--coral);background:#F8EEE5;color:#6D5D50}
+.notice strong{color:#87452E}
+.feed-tabs,.network-tabs{border-color:var(--line)}
+.tab.active,.network-tab.active{border-bottom-color:var(--gold);color:var(--accent-strong)}
+.profile-open-button,.member-name:hover,.text-button,.site-footer a{color:var(--accent)}
+.toast{background:var(--accent-strong)}
+.order-card{background:var(--surface);border-color:var(--line)}
+.order-status{background:var(--surface-2);color:var(--ink)}
+.order-alert{background:#F8EEE5;color:#87452E}
+.order-ok{background:#E8EEE4;color:#43583E}
+.membership-thread{background-color:#EEE9DD;border-color:#D8CFBD}
+.membership-message.mine{background:#E8EFE5;border-color:#CFDCC9;color:#344637}
+.membership-message.theirs{background:var(--surface);color:var(--ink)}
+html[data-theme="dark"] .membership-thread{background-color:#26352F;border-color:#46564B}
+html[data-theme="dark"] .membership-message.mine{background:#34483A;border-color:#526A55;color:#EEF3E9}
+html[data-theme="dark"] .membership-message.theirs{background:var(--surface-2);color:var(--ink)}
+.site-footer{background:var(--paper);border-color:var(--line);color:var(--muted)}
+::selection{background:#D9C18D;color:#263744}
+html[data-theme="dark"] ::selection{background:#526477;color:#fff}
