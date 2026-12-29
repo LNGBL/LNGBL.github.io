@@ -1656,7 +1656,7 @@ supabase.auth.onAuthStateChange((event, session) => {
   if (!['INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT', 'USER_UPDATED', 'PASSWORD_RECOVERY'].includes(event)) return;
   window.setTimeout(() => { void refreshSession(session).catch(showError); }, 0);
 });
-applyTheme((()=>{try{return localStorage.getItem('langblue-theme')||'orthodox';}catch{return 'light';}})());
+applyTheme((()=>{try{return localStorage.getItem('langblue-theme')||'orthodox';}catch{return 'orthodox';}})());
 function applyEyeComfort(){const active=new Date().getHours()>=19;document.documentElement.classList.toggle('eye-comfort',active);$('comfortShieldNote').hidden=!active;}
 applyEyeComfort();window.setInterval(applyEyeComfort,60000);
 window.setInterval(async()=>{if(currentUser&&document.visibilityState==='visible')await refreshFocusState();},60000);
