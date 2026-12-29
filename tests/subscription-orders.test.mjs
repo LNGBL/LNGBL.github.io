@@ -78,7 +78,9 @@ test('membership delivery reserves a code atomically and never marks delivery by
   assert.match(mark, /CODE_NOT_ASSIGNED_TO_ORDER/);
   assert.match(mark, /insert into public\.community_membership_messages/);
   assert.match(mark, /order_stage='delivered'/);
-  assert.doesNotMatch(dbWorker, /community_membership_orders/);
+  assert.match(dbWorker, /conversation_closed_at=now\(\)/);
+  assert.match(dbWorker, /delete from public\.community_membership_messages/);
+  assert.doesNotMatch(dbWorker, /set order_stage='delivered'/);
   assert.match(edge, /community_membership_claim_code/);
   assert.match(edge, /community_membership_mark_code_delivered/);
   assert.match(edge, /decryptCode\(claimed\.data\.ciphertext, claimed\.data\.iv\)/);
