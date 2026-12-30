@@ -1,115 +1,131 @@
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.120.0';
-
-const SUPABASE_URL = 'https://ocxeyponzzcvlrvwndji.supabase.co';
-const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Ciwi3i81I-1-h-rtFF5Djw_ZPthKnRg';
-const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-});
-const ANNOUNCEMENT_KEY = 'langblue-new-year-2027';
-const ANNOUNCEMENT_END = new Date(2027, 0, 4, 23, 59, 59, 999);
-const EFFECT_END = new Date(2027, 0, 7, 23, 59, 59, 999);
-const ANNOUNCEMENT_START = new Date(2027, 0, 1, 0, 0, 0, 0);
-const localNow = () => new Date();
-const activeBetween = (start, end, now) => now >= start && now <= end;
-
-function addSnow() {
-  if (document.getElementById('lbNewYearSnow')) return;
-  const layer = document.createElement('div');
-  layer.id = 'lbNewYearSnow';
-  layer.className = 'lb-new-year-snow';
-  layer.setAttribute('aria-hidden', 'true');
-  const count = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 34;
-  for (let i = 0; i < count; i++) {
-    const flake = document.createElement('i');
-    flake.className = 'lb-snowflake';
-    flake.style.setProperty('--x', (Math.random() * 100).toFixed(2) + 'vw');
-    flake.style.setProperty('--delay', (-Math.random() * 14).toFixed(2) + 's');
-    flake.style.setProperty('--duration', (9 + Math.random() * 12).toFixed(2) + 's');
-    flake.style.setProperty('--drift', (Math.random() * 90 - 45).toFixed(0) + 'px');
-    flake.style.setProperty('--size', (2 + Math.random() * 4).toFixed(1) + 'px');
-    layer.appendChild(flake);
+/* LangBlue New Year 2027 — local-device-time synchronized celebration. */
+(() => {
+  'use strict';
+  const START = new Date(2026, 11, 31, 23, 58, 59, 0).getTime();
+  const VERSE = new Date(2026, 11, 31, 23, 59, 29, 0).getTime();
+  const NATIVITY = new Date(2026, 11, 31, 23, 59, 30, 0).getTime();
+  const MIDNIGHT = new Date(2027, 0, 1, 0, 0, 0, 0).getTime();
+  const END = new Date(2027, 0, 7, 23, 59, 59, 999).getTime();
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let overlay, canvas, ctx, flakes = [], ground = [], raf = 0, last = 0, phase = '';
+  let windX = 0, windY = 0, pointerX = innerWidth / 2, pointerY = innerHeight / 2;
+  const random = (a,b) => a + Math.random() * (b-a);
+  const active = () => { const t = Date.now(); return t >= START && t <= END; };
+  function makeFlake(w,h) {
+    return {x:random(0,w), y:random(-h,h), r:random(1.2,3.2), vy:random(.45,1.6), vx:random(-.25,.25), rot:random(0,Math.PI), spin:random(-.025,.025), crystal:Math.random()>.48};
   }
-  document.body.appendChild(layer);
-  document.body.dataset.newYear2027 = 'active';
-}
-
-function createAnnouncement() {
-  if (document.getElementById('lbNewYearAnnouncement')) return;
-  const overlay = document.createElement('div');
-  overlay.id = 'lbNewYearAnnouncement';
-  overlay.className = 'lb-new-year-overlay';
-  overlay.innerHTML = `
-    <section class="lb-new-year-dialog" role="dialog" aria-modal="true" aria-labelledby="lbNewYearTitle" aria-describedby="lbNewYearCopy">
-      <div class="lb-new-year-stars" aria-hidden="true">✦ ✧ ❄ ✧ ✦</div>
-      <p class="lb-new-year-eyebrow">LANGBLUE · NEW YEAR 2027</p>
-      <h2 id="lbNewYearTitle">به نام آغازهای تازه</h2>
-      <div id="lbNewYearCopy" class="lb-new-year-copy">
-        <p>با فرارسیدن نخستین لحظات سال ۲۰۲۷، خانوادهٔ لنگ‌بلو سالی تازه را آغاز می‌کند؛ سالی که امیدواریم برای همهٔ همراهان، کاربران و اعضای این مجموعه، سرشار از فرصت‌های نو، پیشرفت و تجربه‌های ارزشمند باشد.</p>
-        <p>سال گذشته، بخشی از مسیر شکل‌گیری و توسعهٔ لنگ‌بلو بود؛ مسیری که با همراهی شما معنا پیدا کرد و انگیزه‌ای شد برای ساختن تجربه‌ای بهتر، مطمئن‌تر و گسترده‌تر.</p>
-        <p>در سال جدید، ما همچنان به مسیر خود ادامه خواهیم داد؛ با تمرکز بر توسعهٔ خدمات، بهبود زیرساخت‌ها، ارتقای امنیت و فراهم‌کردن تجربه‌ای شایسته‌تر برای کاربرانمان.</p>
-        <p>ما باور داریم که هر آغاز تازه، فرصتی برای ساختن چیزی بهتر است.</p>
-        <p>از اینکه بخشی از مسیر لنگ‌بلو هستید، سپاسگزاریم.</p>
-      </div>
-      <strong class="lb-new-year-signoff">به استقبال ۲۰۲۷؛ سالی برای ساختن، پیشرفت کردن و فراتر رفتن.</strong>
-      <p class="lb-new-year-team">LANGBLUE TEAM ✦</p>
-      <button type="button" class="lb-new-year-dismiss">ادامه در لنگ‌بلو</button>
-    </section>`;
-  document.body.appendChild(overlay);
-  const close = async () => {
-    const button = overlay.querySelector('button');
-    button.disabled = true;
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (session?.user?.id) {
-        const { error } = await supabase.from('user_announcement_dismissals')
-          .insert({ user_id: session.user.id, announcement_key: ANNOUNCEMENT_KEY });
-        if (error && error.code !== '23505') console.warn('Announcement dismissal could not be saved:', error.message);
-      } else {
-        localStorage.setItem(ANNOUNCEMENT_KEY, 'dismissed');
-      }
-    } catch (error) {
-      console.warn('Announcement dismissal could not be saved:', error);
+  function buildScene() {
+    if (overlay) return;
+    overlay = document.createElement('div');
+    overlay.id = 'lbNY27Scene';
+    overlay.className = 'lb-ny27-scene';
+    overlay.innerHTML = `
+      <canvas class="lb-ny27-canvas" aria-hidden="true"></canvas>
+      <div class="lb-ny27-vignette" aria-hidden="true"></div>
+      <div class="lb-ny27-content" aria-live="polite">
+        <div class="lb-ny27-brand">LANGBLUE · WINTER CELEBRATION</div>
+        <section class="lb-ny27-panel lb-ny27-countdown">
+          <div class="lb-ny27-kicker">A NEW YEAR IS APPROACHING</div>
+          <div class="lb-ny27-clock" id="lbNY27Clock">00:00</div>
+          <p>در سکوت زمستان، به استقبال آغازی تازه می‌رویم.</p>
+          <div class="lb-ny27-hint">با حرکت اشاره‌گر یا لمس صفحه، کولاکی از برف بسازید</div>
+        </section>
+        <section class="lb-ny27-panel lb-ny27-verse" hidden>
+          <div class="lb-ny27-cross">✧</div>
+          <p class="lb-ny27-verse-text">جلال بر خدا در اعلی‌علیین، و صلح و سلامتی بر زمین، در میان مردمانی که مورد پسند اویند.</p>
+          <small>انجیل لوقا، ۲:۱۴</small>
+        </section>
+        <section class="lb-ny27-panel lb-ny27-nativity" hidden>
+          <div class="lb-ny27-halo"></div>
+          <div class="lb-ny27-mary" aria-hidden="true"><i class="lb-ny27-mary-head"></i><i class="lb-ny27-mary-veil"></i><i class="lb-ny27-mary-body"></i><i class="lb-ny27-child-halo"></i><i class="lb-ny27-child"></i></div>
+          <div class="lb-ny27-sacred-caption">صلح و روشنایی بر جهان</div>
+        </section>
+        <section class="lb-ny27-panel lb-ny27-newyear" hidden>
+          <div class="lb-ny27-lights" aria-hidden="true">✦ · ✧ · ✦ · ✧ · ✦ · ✧ · ✦</div>
+          <div class="lb-ny27-tree" aria-hidden="true"><i>✦</i><b></b><b></b><b></b><em></em></div>
+          <div class="lb-ny27-garland" aria-hidden="true">✧ ✦ ✧ ✦ ✧ ✦ ✧</div>
+          <h1>HAPPY NEW YEAR</h1>
+          <p>۲۰۲۷ · سالی برای ساختن و فراتر رفتن</p>
+          <button type="button" class="lb-ny27-enter">ورود به لنگ‌بلو</button>
+        </section>
+      </div>`;
+    document.body.appendChild(overlay);
+    canvas = overlay.querySelector('canvas');
+    ctx = canvas.getContext('2d', {alpha:true});
+    resize();
+    const onMove = e => {
+      const p = e.touches ? e.touches[0] : e;
+      const dx = p.clientX - pointerX, dy = p.clientY - pointerY;
+      pointerX = p.clientX; pointerY = p.clientY;
+      windX = Math.max(-18, Math.min(18, windX + dx * .045));
+      windY = Math.max(-8, Math.min(8, windY + dy * .025));
+    };
+    overlay.addEventListener('pointermove', onMove, {passive:true});
+    overlay.addEventListener('touchmove', onMove, {passive:true});
+    overlay.querySelector('.lb-ny27-enter').addEventListener('click', () => {
+      overlay.classList.add('lb-ny27-minimized');
+      document.body.classList.remove('lb-ny27-paused');
+    });
+    window.addEventListener('resize', resize);
+    if (!reduced) {
+      flakes = Array.from({length:Math.min(170,Math.round(innerWidth/7))}, () => makeFlake(innerWidth,innerHeight));
+      raf = requestAnimationFrame(draw);
     }
-    overlay.remove();
-  };
-  overlay.querySelector('button').addEventListener('click', close);
-  overlay.addEventListener('click', event => { if (event.target === overlay) close(); });
-  overlay.querySelector('button').focus();
-}
-
-async function shouldShowAnnouncement() {
-  const now = localNow();
-  if (!activeBetween(ANNOUNCEMENT_START, ANNOUNCEMENT_END, now)) return false;
-  try {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (session?.user?.id) {
-      const { data, error } = await supabase.from('user_announcement_dismissals')
-        .select('announcement_key')
-        .eq('user_id', session.user.id)
-        .eq('announcement_key', ANNOUNCEMENT_KEY)
-        .maybeSingle();
-      if (error) {
-        console.warn('Announcement status unavailable:', error.message);
-        return false;
-      }
-      return !data;
+  }
+  function resize() {
+    if (!canvas) return;
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    canvas.width = Math.round(innerWidth*dpr); canvas.height = Math.round(innerHeight*dpr);
+    canvas.style.width = innerWidth+'px'; canvas.style.height = innerHeight+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    if (!flakes.length && !reduced) flakes = Array.from({length:Math.min(170,Math.round(innerWidth/7))}, () => makeFlake(innerWidth,innerHeight));
+  }
+  function drawCrystal(f) {
+    ctx.save(); ctx.translate(f.x,f.y); ctx.rotate(f.rot);
+    ctx.strokeStyle = 'rgba(226,245,255,.88)'; ctx.lineWidth = .8;
+    ctx.shadowColor = 'rgba(160,220,255,.8)'; ctx.shadowBlur = 8;
+    const r = f.r*2.1;
+    for(let k=0;k<6;k++){ctx.rotate(Math.PI/3);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(0,-r);ctx.moveTo(0,-r*.55);ctx.lineTo(-r*.22,-r*.78);ctx.moveTo(0,-r*.55);ctx.lineTo(r*.22,-r*.78);ctx.stroke();}
+    ctx.restore();
+  }
+  function draw(now) {
+    if (!canvas || !active()) return;
+    const dt = Math.min(2,(now-last)/16.67 || 1); last = now;
+    ctx.clearRect(0,0,innerWidth,innerHeight);
+    windX *= .985; windY *= .985;
+    for(const f of flakes){
+      f.x += (f.vx + windX*.22)*dt; f.y += (f.vy + windY*.12)*dt; f.rot += f.spin*dt;
+      if(f.crystal) drawCrystal(f); else {ctx.fillStyle='rgba(239,249,255,.86)';ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fill();}
+      if(f.y > innerHeight-12){ground.push({x:f.x,r:f.r}); if(ground.length>950)ground.shift(); f.y=random(-90,-8); f.x=random(0,innerWidth);}
+      if(f.x < -20) f.x=innerWidth+20; if(f.x>innerWidth+20) f.x=-20;
     }
-    return localStorage.getItem(ANNOUNCEMENT_KEY) !== 'dismissed';
-  } catch (error) {
-    console.warn('Announcement status unavailable:', error);
-    return false;
+    ctx.fillStyle='rgba(225,242,255,.72)';
+    for(const g of ground){ctx.beginPath();ctx.arc(g.x,innerHeight-random(2,8),g.r*1.8,0,Math.PI*2);ctx.fill();}
+    ctx.fillStyle='rgba(215,235,250,.10)';ctx.fillRect(0,innerHeight-8,innerWidth,8);
+    raf=requestAnimationFrame(draw);
   }
-}
-
-async function startNewYearEvent() {
-  const now = localNow();
-  if (activeBetween(ANNOUNCEMENT_START, EFFECT_END, now)) {
-    addSnow();
-  } else {
-    document.getElementById('lbNewYearSnow')?.remove();
-    delete document.body.dataset.newYear2027;
+  function setPhase(next) {
+    if (phase===next) return;
+    phase=next;
+    if(!overlay) buildScene();
+    overlay.classList.toggle('lb-ny27-lock', next==='countdown'||next==='verse'||next==='nativity');
+    document.body.classList.toggle('lb-ny27-paused', next==='countdown'||next==='verse'||next==='nativity');
+    for(const name of ['countdown','verse','nativity','newyear']) overlay.querySelector('.lb-ny27-'+name).hidden = name!==next;
+    if(next==='newyear') overlay.classList.add('lb-ny27-after-midnight');
+    else overlay.classList.remove('lb-ny27-after-midnight');
   }
-  if (await shouldShowAnnouncement()) createAnnouncement();
-}
-startNewYearEvent();
-window.setInterval(startNewYearEvent, 60000);
+  function tick() {
+    const now=Date.now();
+    if(now<START || now>END){ if(overlay){overlay.remove();overlay=null;canvas=null;phase='';document.body.classList.remove('lb-ny27-paused');} return; }
+    if(now<MIDNIGHT){
+      if(now<NATIVITY) setPhase(now>=VERSE?'verse':'countdown');
+      else setPhase('nativity');
+      const remain=Math.max(0,MIDNIGHT-now);
+      const el=overlay?.querySelector('#lbNY27Clock');
+      if(el) el.textContent=String(Math.floor(remain/1000)).padStart(2,'0');
+    } else setPhase('newyear');
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick();});
+  tick();
+  window.setInterval(tick,100);
+})();
