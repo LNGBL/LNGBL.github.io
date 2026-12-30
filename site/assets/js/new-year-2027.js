@@ -101,7 +101,13 @@ async function shouldShowAnnouncement() {
 
 async function startNewYearEvent() {
   const now = localNow();
-  if (activeBetween(ANNOUNCEMENT_START, EFFECT_END, now)) addSnow();
+  if (activeBetween(ANNOUNCEMENT_START, EFFECT_END, now)) {
+    addSnow();
+  } else {
+    document.getElementById('lbNewYearSnow')?.remove();
+    delete document.body.dataset.newYear2027;
+  }
   if (await shouldShowAnnouncement()) createAnnouncement();
 }
 startNewYearEvent();
+window.setInterval(startNewYearEvent, 60000);
