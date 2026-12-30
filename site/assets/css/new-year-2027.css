@@ -1,20 +1,46 @@
-/* LangBlue New Year 2027 — local device calendar time. */
-.lb-new-year-snow{position:fixed;inset:0;z-index:9000;overflow:hidden;pointer-events:none;contain:strict}
-.lb-snowflake{position:absolute;top:-12px;left:var(--x);width:var(--size);height:var(--size);border-radius:50%;background:#fff;opacity:.78;box-shadow:0 0 7px rgba(190,225,255,.8);animation:lb-snow-fall var(--duration) linear var(--delay) infinite}
-@keyframes lb-snow-fall{to{transform:translate3d(var(--drift),110vh,0)}}
-body[data-new-year-2027="active"] .topbar{border-bottom:1px solid rgba(170,220,255,.65);box-shadow:0 2px 18px rgba(112,190,255,.16)}
-body[data-new-year-2027="active"] :is(button,.primary-button,.tab,.network-tab,.membership-theme-toggle){border-radius:999px;background-image:linear-gradient(145deg,rgba(255,255,255,.17),rgba(180,220,255,.07));box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 3px 12px rgba(90,160,220,.12)}
-body[data-new-year-2027="active"] :is(h1,h2,h3,.eyebrow,.rail-heading,.feed-heading){text-shadow:0 0 12px rgba(150,205,255,.22)}
-body[data-new-year-2027="active"] :is(h1,h2,h3)::before{content:"✦  ✧  ✦  ✧  ✦";display:block;margin:0 0 .3em;color:#9dcfff;font-size:.48em;letter-spacing:.22em;text-shadow:0 0 10px rgba(150,205,255,.45)}
-body[data-new-year-2027="active"] :is(h1,h2,h3)::after{content:"  ✦";color:#9dcfff;font-size:.58em;vertical-align:top}
-.lb-new-year-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:20px;background:rgba(5,13,24,.76);backdrop-filter:blur(9px)}
-.lb-new-year-dialog{width:min(560px,100%);max-height:min(88vh,760px);overflow:auto;padding:clamp(22px,5vw,42px);border:1px solid rgba(180,220,255,.62);border-radius:26px;background:radial-gradient(ellipse at top,#203e59,#101d30 58%,#0b1423);color:#f5f9ff;text-align:center;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 18px 70px rgba(0,0,0,.45),0 0 34px rgba(110,190,255,.2)}
-.lb-new-year-stars{color:#b9dcff;letter-spacing:.5em;font-size:1.1rem;margin-bottom:12px}
-.lb-new-year-eyebrow{font-size:.72rem;letter-spacing:.18em;color:#b6d9ff;font-weight:800}
-.lb-new-year-dialog h2{font-size:clamp(1.45rem,4vw,2rem);margin:14px 0 20px;color:#fff}
-.lb-new-year-copy{line-height:2;color:#e4edf8}
-.lb-new-year-signoff{display:block;margin:20px 0 10px;color:#d5eaff}
-.lb-new-year-team{font-size:.78rem;letter-spacing:.15em;color:#a9c9e9}
-.lb-new-year-dismiss{margin-top:18px;padding:12px 24px;border:1px solid rgba(190,225,255,.55);background:linear-gradient(135deg,#dceeff,#8bbce8);color:#102238;font-weight:800;cursor:pointer}
-.lb-new-year-dismiss:focus-visible{outline:3px solid #fff;outline-offset:4px}
-@media(prefers-reduced-motion:reduce){.lb-snowflake{display:none}body[data-new-year-2027="active"] :is(button,.primary-button,.tab,.network-tab,.membership-theme-toggle){transition:none}}
+/* LangBlue 2027 winter event — all times use each visitor's local device clock. */
+.lb-ny27-scene{position:fixed;inset:0;z-index:2147483000;overflow:hidden;background:#02040a;color:#f3f8ff;font-family:inherit;isolation:isolate}
+.lb-ny27-canvas,.lb-ny27-vignette{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.lb-ny27-vignette{background:radial-gradient(ellipse at 50% 48%,rgba(13,27,48,.2),rgba(1,3,9,.92) 78%),linear-gradient(180deg,rgba(0,0,0,.12),transparent 55%,rgba(0,0,0,.42))}
+.lb-ny27-content{position:absolute;inset:0;display:grid;place-items:center;padding:clamp(16px,4vw,48px);pointer-events:none}
+.lb-ny27-brand{position:absolute;top:24px;left:0;right:0;text-align:center;font-size:11px;letter-spacing:.24em;color:#b9d9f7;text-shadow:0 0 14px #73bfff}
+.lb-ny27-panel{position:relative;width:min(680px,94vw);text-align:center;pointer-events:auto}
+.lb-ny27-kicker{font-size:11px;letter-spacing:.24em;color:#9ecdf7}
+.lb-ny27-clock{font-variant-numeric:tabular-nums;font-size:clamp(5rem,18vw,11rem);font-weight:200;line-height:1.15;color:#f5fbff;text-shadow:0 0 12px #9bd6ff,0 0 42px rgba(88,174,255,.55)}
+.lb-ny27-countdown p{font-size:clamp(1rem,2.5vw,1.35rem);color:#dcecff}
+.lb-ny27-hint{margin-top:28px;color:#86a9c8;font-size:.82rem}
+.lb-ny27-verse{padding:30px 24px;border:1px solid rgba(182,220,255,.35);border-radius:22px;background:rgba(8,18,34,.56);box-shadow:0 0 50px rgba(83,159,230,.12);backdrop-filter:blur(8px)}
+.lb-ny27-cross{font-size:3rem;color:#d5eaff;text-shadow:0 0 24px #7cbcff}
+.lb-ny27-verse-text{font-family:Georgia,serif;font-size:clamp(1.15rem,3vw,1.7rem);line-height:2;color:#fff}
+.lb-ny27-verse small{color:#a9cbed;letter-spacing:.08em}
+.lb-ny27-nativity{height:min(66vh,520px);display:grid;place-items:center}
+.lb-ny27-halo{position:absolute;width:min(60vw,360px);aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(255,220,155,.22),rgba(180,202,255,.08) 42%,transparent 70%);filter:blur(5px)}
+.lb-ny27-mary{position:relative;width:230px;height:330px;filter:drop-shadow(0 0 22px rgba(213,183,135,.25))}
+.lb-ny27-mary-head{position:absolute;z-index:3;top:54px;left:86px;width:58px;height:68px;border-radius:48% 48% 46% 46%;background:linear-gradient(120deg,#d6a47c,#f0c49a 65%,#a86f59)}
+.lb-ny27-mary-veil{position:absolute;z-index:4;top:28px;left:53px;width:126px;height:205px;border-radius:65% 65% 34% 34%;border:5px solid #b7c9e2;background:linear-gradient(130deg,#203b65,#526f9d 58%,#182b4b);clip-path:polygon(50% 0,100% 23%,93% 100%,7% 100%,0 23%)}
+.lb-ny27-mary-body{position:absolute;z-index:2;bottom:0;left:24px;width:184px;height:170px;border-radius:80px 80px 20px 20px;background:linear-gradient(110deg,#1b3155,#6d83a5 52%,#243b62);clip-path:polygon(34% 0,66% 0,100% 100%,0 100%)}
+.lb-ny27-child-halo{position:absolute;z-index:5;top:143px;left:143px;width:74px;height:74px;border-radius:50%;background:radial-gradient(circle,rgba(255,230,171,.48),transparent 70%)}
+.lb-ny27-child{position:absolute;z-index:6;top:165px;left:134px;width:84px;height:48px;border-radius:50% 50% 40% 40%;transform:rotate(-25deg);background:linear-gradient(145deg,#f2d2ae,#b87f63);box-shadow:0 0 18px rgba(255,226,178,.24)}
+.lb-ny27-sacred-caption{position:absolute;bottom:0;left:0;right:0;color:#e7d7b6;letter-spacing:.16em;font-size:.85rem}
+.lb-ny27-newyear{padding:22px 10px}
+.lb-ny27-lights,.lb-ny27-garland{color:#f9d88a;letter-spacing:.6em;text-shadow:0 0 9px #ffcb65,0 0 25px #ffb347;font-size:clamp(1rem,3vw,1.6rem)}
+.lb-ny27-tree{position:relative;width:130px;height:170px;margin:12px auto 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0}
+.lb-ny27-tree i{font-style:normal;color:#ffe7a1;font-size:27px;text-shadow:0 0 18px #ffd46b}
+.lb-ny27-tree b{display:block;width:0;height:0;border-left:54px solid transparent;border-right:54px solid transparent;border-bottom:62px solid #1c8b70;filter:drop-shadow(0 0 12px rgba(55,255,190,.3));margin-top:-10px}
+.lb-ny27-tree b:nth-of-type(2){border-left-width:43px;border-right-width:43px;border-bottom-width:52px}
+.lb-ny27-tree b:nth-of-type(3){border-left-width:31px;border-right-width:31px;border-bottom-width:42px}
+.lb-ny27-tree em{width:16px;height:19px;background:#a8794b;margin-top:-2px}
+.lb-ny27-newyear h1{margin:10px 0;color:#fff;font-size:clamp(2.2rem,8vw,5rem);letter-spacing:.09em;text-shadow:0 0 7px #fff,0 0 22px #58d6ff,0 0 48px #a35cff;animation:lb-ny27-neon 2.2s ease-in-out infinite alternate}
+.lb-ny27-newyear p{color:#d7eaff;font-size:1.05rem}
+.lb-ny27-enter{margin-top:16px;border:1px solid rgba(190,225,255,.65);border-radius:999px;padding:12px 24px;background:linear-gradient(135deg,#d9f1ff,#9cc9ee);color:#10243a;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 0 20px rgba(111,193,255,.28)}
+@keyframes lb-ny27-neon{from{filter:brightness(.9)}to{filter:brightness(1.35)}}
+.lb-ny27-lock{z-index:2147483000}
+body.lb-ny27-paused{overflow:hidden!important}
+body.lb-ny27-paused>*:not(#lbNY27Scene){pointer-events:none!important;user-select:none!important}
+.lb-ny27-after-midnight{background:radial-gradient(ellipse at 50% 45%,rgba(10,37,51,.72),rgba(2,5,13,.82) 72%)}
+.lb-ny27-after-midnight .lb-ny27-content{pointer-events:none}
+.lb-ny27-after-midnight .lb-ny27-enter{pointer-events:auto}
+.lb-ny27-minimized{opacity:.18;pointer-events:none!important;transition:opacity .7s ease}
+.lb-ny27-minimized:hover{opacity:.9}
+@media(prefers-reduced-motion:reduce){.lb-ny27-newyear h1{animation:none}.lb-ny27-scene *{scroll-behavior:auto!important}}
+@media(max-width:520px){.lb-ny27-brand{top:16px;font-size:9px}.lb-ny27-nativity{transform:scale(.85)}.lb-ny27-verse{padding:20px 16px}}
