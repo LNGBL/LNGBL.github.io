@@ -1,4 +1,4 @@
-const CACHE='langblue-community-v10-new-year-2027';
+const CACHE='langblue-community-v11-new-year-2027';
 const SHELL=['/','/index.html','/assets/css/community.css','/assets/css/seasonal-themes.css','/assets/js/seasonal-themes.js','/assets/css/new-year-2027.css','/assets/js/new-year-2027.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
