@@ -5,6 +5,7 @@
 body[data-new-year-2027="active"] .topbar{border-bottom:1px solid rgba(170,220,255,.65);box-shadow:0 2px 18px rgba(112,190,255,.16)}
 body[data-new-year-2027="active"] :is(button,.primary-button,.tab,.network-tab,.membership-theme-toggle){border-radius:999px;background-image:linear-gradient(145deg,rgba(255,255,255,.17),rgba(180,220,255,.07));box-shadow:inset 0 1px 0 rgba(255,255,255,.38),0 3px 12px rgba(90,160,220,.12)}
 body[data-new-year-2027="active"] :is(h1,h2,h3,.eyebrow,.rail-heading,.feed-heading){text-shadow:0 0 12px rgba(150,205,255,.22)}
+body[data-new-year-2027="active"] :is(h1,h2,h3)::before{content:"✦  ✧  ✦  ✧  ✦";display:block;margin:0 0 .3em;color:#9dcfff;font-size:.48em;letter-spacing:.22em;text-shadow:0 0 10px rgba(150,205,255,.45)}
 body[data-new-year-2027="active"] :is(h1,h2,h3)::after{content:"  ✦";color:#9dcfff;font-size:.58em;vertical-align:top}
 .lb-new-year-overlay{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:20px;background:rgba(5,13,24,.76);backdrop-filter:blur(9px)}
 .lb-new-year-dialog{width:min(560px,100%);max-height:min(88vh,760px);overflow:auto;padding:clamp(22px,5vw,42px);border:1px solid rgba(180,220,255,.62);border-radius:26px;background:radial-gradient(ellipse at top,#203e59,#101d30 58%,#0b1423);color:#f5f9ff;text-align:center;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 18px 70px rgba(0,0,0,.45),0 0 34px rgba(110,190,255,.2)}
