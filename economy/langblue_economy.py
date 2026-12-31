@@ -22,7 +22,8 @@ def evaluate_price(*, market: Market, old_price_irt: int, buyers: int,
                    increase_step_pct: Decimal = Decimal("5"),
                    low_sales_drop_pct: Decimal = Decimal("8"),
                    lifetime_increase_cap_pct: Decimal | None = None,
-                   base_price_irt: int | None = None) -> PriceDecision:
+                   base_price_irt: int | None = None,
+                   unit_cost_irt: int | None = None) -> PriceDecision:
     if market not in ("A", "B"):
         raise ValueError("market must be A or B")
     if min(old_price_irt, buyers, popularity_threshold, low_sales_threshold) < 0:
@@ -45,6 +46,8 @@ def evaluate_price(*, market: Market, old_price_irt: int, buyers: int,
         return PriceDecision(old_price_irt, proposed, buyers, reason, change)
     if buyers <= low_sales_threshold and low_sales_drop_pct > 0:
         proposed = int((Decimal(old_price_irt) * (1 - low_sales_drop_pct / 100)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+        if unit_cost_irt is not None and proposed < unit_cost_irt:
+            return PriceDecision(old_price_irt, old_price_irt, buyers, "no_change", Decimal("0"))
         return PriceDecision(old_price_irt, max(0, proposed), buyers, "low_sales_adjustment", Decimal("-") * low_sales_drop_pct)
     return PriceDecision(old_price_irt, old_price_irt, buyers, "no_change", Decimal("0"))
 
