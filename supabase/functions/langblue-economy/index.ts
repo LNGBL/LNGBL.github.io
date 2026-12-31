@@ -49,6 +49,8 @@ async function countSuccessfulBuyers(db: any, marketId: "A" | "B", productId: st
       .not("payment_confirmed_at", "is", null)
       .gte("payment_confirmed_at", start)
       .lt("payment_confirmed_at", end)
+      .order("payment_confirmed_at", { ascending: true })
+      .order("id", { ascending: true })
       .range(offset, offset + 999);
     if (orders.error) throw new Error("ORDER_METRICS_LOOKUP_FAILED");
     for (const order of orders.data || []) {
@@ -100,8 +102,9 @@ async function evaluatePrice(db: any, body: Record<string, unknown>) {
   if (newPrice !== oldPrice) {
     const update = await db.from("economy_product_prices")
       .update({ current_price_irt: newPrice, updated_at: new Date().toISOString() })
-      .eq("market_id", marketId).eq("product_id", productId).eq("current_price_irt", oldPrice);
-    if (update.error) throw new Error("PRICE_UPDATE_FAILED");
+      .eq("market_id", marketId).eq("product_id", productId).eq("current_price_irt", oldPrice)
+      .select("product_id").maybeSingle();
+    if (update.error || !update.data) throw new Error("PRICE_CONCURRENT_UPDATE");
   }
   const event = await db.from("economy_price_events").insert({
     market_id: marketId, product_id: productId, period_start: start, period_end: end,
@@ -133,10 +136,14 @@ async function evaluatePlanX(db: any, body: Record<string, unknown>) {
     payable = Number(rule.reset_payable_price_irt);
     support = Math.max(0, marketPrice - payable);
   }
-  const saved = await db.from("economy_plan_x_events").upsert({
+  const prior = await db.from("economy_plan_x_events").select("*")
+    .eq("product_id", productId).eq("cycle_number", cycle).maybeSingle();
+  if (prior.error) throw new Error("PLAN_X_AUDIT_READ_FAILED");
+  if (prior.data) return { ...prior.data, already_evaluated: true };
+  const saved = await db.from("economy_plan_x_events").insert({
     product_id: productId, market_id: "B", cycle_number: cycle, threshold_irt: threshold,
     market_price_irt: marketPrice, payable_price_irt: payable, support_amount_irt: support, outcome
-  }, { onConflict: "product_id,cycle_number" });
+  });
   if (saved.error) throw new Error("PLAN_X_AUDIT_WRITE_FAILED");
   return { product_id: productId, market_id: "B", cycle_number: cycle, market_price_irt: marketPrice, payable_price_irt: payable, support_amount_irt: support, outcome };
 }
@@ -155,6 +162,7 @@ async function awardLn(db: any, body: Record<string, unknown>) {
   const userId = order.data.requester_user_id || order.data.learner_user_id;
   if (!userId) throw new Error("ORDER_USER_MISSING");
   const amount = Number(policy.data.reward_ln_per_successful_purchase);
+  if (!Number.isFinite(amount) || amount <= 0) return { issued: false, reason: "ln_reward_amount_not_configured" };
   const inserted = await db.from("ln_token_ledger").insert({
     user_id: userId, order_id: orderId, entry_type: "purchase_reward",
     amount_ln: amount, idempotency_key: "purchase:" + orderId,
