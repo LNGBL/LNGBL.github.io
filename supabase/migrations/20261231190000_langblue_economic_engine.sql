@@ -23,7 +23,7 @@ create policy economy_market_membership_update_own on public.economy_market_memb
   with check ((select auth.uid()) = user_id);
 
 create or replace function public.economy_lock_market_after_purchase()
-returns trigger language plpgsql security invoker set search_path = ''
+returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
   if new.market_id is distinct from old.market_id and exists (
@@ -37,6 +37,7 @@ begin
   return new;
 end;
 $$;
+revoke all on function public.economy_lock_market_after_purchase() from public, anon, authenticated;
 drop trigger if exists economy_market_lock_after_purchase on public.economy_market_memberships;
 create trigger economy_market_lock_after_purchase
 before update on public.economy_market_memberships
