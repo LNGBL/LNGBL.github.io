@@ -138,7 +138,7 @@ create table if not exists public.ln_token_policy (
   reward_ln_per_successful_purchase numeric(18,6),
   toman_per_ln numeric(18,2),
   updated_at timestamptz not null default now(),
-  check (reward_ln_per_successful_purchase is null or reward_ln_per_successful_purchase >= 0),
+  check (reward_ln_per_successful_purchase is null or reward_ln_per_successful_purchase > 0),
   check (toman_per_ln is null or toman_per_ln > 0)
 );
 insert into public.ln_token_policy(singleton) values (true) on conflict (singleton) do nothing;
