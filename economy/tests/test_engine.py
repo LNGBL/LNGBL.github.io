@@ -1,6 +1,6 @@
 import unittest
 from decimal import Decimal
-from langblue_economy import evaluate_price, evaluate_plan_x
+from economy import evaluate_price, evaluate_plan_x
 
 class PricingTests(unittest.TestCase):
     def test_popularity_increase_is_five_percent(self):
@@ -12,6 +12,11 @@ class PricingTests(unittest.TestCase):
         result = evaluate_price(market="B", old_price_irt=100000, buyers=3)
         self.assertEqual(result.new_price_irt, 92000)
         self.assertEqual(result.reason, "low_sales_adjustment")
+
+    def test_cost_floor_prevents_low_sales_price_cut(self):
+        result = evaluate_price(market="B", old_price_irt=100000, buyers=1, unit_cost_irt=95000)
+        self.assertEqual(result.new_price_irt, 100000)
+        self.assertEqual(result.reason, "no_change")
 
     def test_middle_band_does_not_change_price(self):
         result = evaluate_price(market="A", old_price_irt=100000, buyers=8)
