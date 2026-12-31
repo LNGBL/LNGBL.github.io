@@ -3,7 +3,7 @@
   "use strict";
 
   const SEASONS = [
-    { id: "christmas", start: "2026-12-22", end: "2027-01-06", mark: "✦", title: "Season's greetings", detail: "A little warmth, curiosity and good conversation this season.", color: "#102c29" },
+    { id: "christmas", start: "2026-12-22", end: "2027-01-07", mark: "✦", title: "Season's greetings", detail: "A little warmth, curiosity and good conversation this season.", color: "#102c29" },
     { id: "valentines", start: "2027-02-07", end: "2027-02-14", mark: "♡", title: "A little more kindness", detail: "Celebrate friendship, thoughtful words and meaningful connections.", color: "#351d31" },
     { id: "nowruz", start: "2027-03-10", end: "2027-03-21", mark: "🌱", title: "Nowruz · نوروز", detail: "A new season for fresh ideas, learning and renewal.", color: "#123b39" }
   ];
