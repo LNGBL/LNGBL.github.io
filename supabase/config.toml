@@ -32,3 +32,6 @@ verify_jwt = false
 
 [functions.langblue-subscription-orders]
 verify_jwt = false
+
+[functions.langblue-economy]
+verify_jwt = true

@@ -11,6 +11,7 @@ on:
       - "supabase/functions/langblue-guardian-subscription-consent/**"
       - "supabase/functions/langblue-traffic-guardian/**"
       - "supabase/functions/langblue-subscription-orders/**"
+      - "supabase/functions/langblue-economy/**"
       - ".github/workflows/langblue-traffic-guardian.yml"
       - "supabase/migrations/**"
       - "tests/temporary-service-protection.test.mjs"
@@ -59,3 +60,6 @@ jobs:
 
       - name: Type-check subscription orders Edge Function
         run: deno check --node-modules-dir=auto supabase/functions/langblue-subscription-orders/index.ts
+
+      - name: Type-check economic engine Edge Function
+        run: deno check --node-modules-dir=auto supabase/functions/langblue-economy/index.ts

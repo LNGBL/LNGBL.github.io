@@ -24,5 +24,7 @@ jobs:
           python-version: "3.12"
       - name: Run Python search-feed tests
         run: python -m unittest discover -s tests -p 'test_search_feed.py' -v
+      - name: Run Python economic engine tests
+        run: python -m unittest discover -s economy/tests -v
       - name: Run JavaScript tests and syntax checks
         run: npm test
