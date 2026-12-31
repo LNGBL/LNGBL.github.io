@@ -48,7 +48,7 @@ def evaluate_price(*, market: Market, old_price_irt: int, buyers: int,
         proposed = int((Decimal(old_price_irt) * (1 - low_sales_drop_pct / 100)).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
         if unit_cost_irt is not None and proposed < unit_cost_irt:
             return PriceDecision(old_price_irt, old_price_irt, buyers, "no_change", Decimal("0"))
-        return PriceDecision(old_price_irt, max(0, proposed), buyers, "low_sales_adjustment", Decimal("-") * low_sales_drop_pct)
+        return PriceDecision(old_price_irt, max(0, proposed), buyers, "low_sales_adjustment", -low_sales_drop_pct)
     return PriceDecision(old_price_irt, old_price_irt, buyers, "no_change", Decimal("0"))
 
 @dataclass(frozen=True)
