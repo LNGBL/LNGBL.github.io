@@ -26,7 +26,15 @@ create or replace function public.economy_lock_market_after_purchase()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
-  if new.market_id is distinct from old.market_id and exists (
+  if tg_op = 'INSERT' then
+    if exists (
+      select 1 from public.subscription_requests sr
+      where coalesce(sr.requester_user_id, sr.learner_user_id) = new.user_id
+        and sr.payment_confirmed_at is not null
+    ) then
+      raise exception 'MARKET_MUST_BE_SET_BEFORE_FIRST_PURCHASE';
+    end if;
+  elsif new.market_id is distinct from old.market_id and exists (
     select 1 from public.subscription_requests sr
     where coalesce(sr.requester_user_id, sr.learner_user_id) = old.user_id
       and sr.payment_confirmed_at is not null
@@ -40,7 +48,7 @@ $$;
 revoke all on function public.economy_lock_market_after_purchase() from public, anon, authenticated;
 drop trigger if exists economy_market_lock_after_purchase on public.economy_market_memberships;
 create trigger economy_market_lock_after_purchase
-before update on public.economy_market_memberships
+before insert or update on public.economy_market_memberships
 for each row execute function public.economy_lock_market_after_purchase();
 
 create table if not exists public.economy_pricing_rules (
