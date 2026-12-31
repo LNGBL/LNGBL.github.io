@@ -42,21 +42,24 @@ async function countSuccessfulBuyers(db: any, marketId: "A" | "B", productId: st
   if (memberships.error) throw new Error("MARKET_LOOKUP_FAILED");
   const members = new Set((memberships.data || []).map((row: any) => row.user_id));
   if (!members.size) return 0;
-  const orders = await db.from("subscription_requests")
-    .select("requester_user_id,learner_user_id,product_ids")
-    .not("payment_confirmed_at", "is", null)
-    .gte("payment_confirmed_at", start)
-    .lt("payment_confirmed_at", end)
-    .limit(5000);
-  if (orders.error) throw new Error("ORDER_METRICS_LOOKUP_FAILED");
   const buyers = new Set<string>();
-  for (const order of orders.data || []) {
-    const buyer = order.requester_user_id || order.learner_user_id;
-    if (buyer && members.has(buyer) && Array.isArray(order.product_ids) && order.product_ids.includes(productId)) {
-      buyers.add(buyer);
+  for (let offset = 0; offset < 50000; offset += 1000) {
+    const orders = await db.from("subscription_requests")
+      .select("requester_user_id,learner_user_id,product_ids")
+      .not("payment_confirmed_at", "is", null)
+      .gte("payment_confirmed_at", start)
+      .lt("payment_confirmed_at", end)
+      .range(offset, offset + 999);
+    if (orders.error) throw new Error("ORDER_METRICS_LOOKUP_FAILED");
+    for (const order of orders.data || []) {
+      const buyer = order.requester_user_id || order.learner_user_id;
+      if (buyer && members.has(buyer) && Array.isArray(order.product_ids) && order.product_ids.includes(productId)) {
+        buyers.add(buyer);
+      }
     }
+    if ((orders.data || []).length < 1000) return buyers.size;
   }
-  return buyers.size;
+  throw new Error("ORDER_METRICS_WINDOW_TOO_LARGE");
 }
 async function evaluatePrice(db: any, body: Record<string, unknown>) {
   const marketId = body.market_id;
